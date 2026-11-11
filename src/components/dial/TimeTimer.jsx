@@ -43,6 +43,7 @@ export default function TimeTimer({
   onDurationCommit,
   distraction = null,
   immersed = false,
+  tool = null,
 }) {
   const {
     timer: { clockwise, scaleMode, currentActivity, currentDuration },
@@ -319,6 +320,7 @@ export default function TimeTimer({
             duration={timer.duration}
             remaining={timer.remaining}
             elapsed={timer.elapsed}
+            tool={tool}
             hideHandle={immersed || currentMode === 'focus'}
             color={currentColor}
             size={circleSize}

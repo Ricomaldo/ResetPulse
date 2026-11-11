@@ -50,6 +50,8 @@ import {
   ENOW_HANDLE,
   ENOW_HUB_PIVOT,
   ENOW_SCREEN_TAPS,
+  ENOW_DRAIN_TOOL,
+  ENOW_HOME_DIAL,
 } from '../../config/enow-sketch';
 import Svg, { Circle, Line, Defs, RadialGradient, Stop } from 'react-native-svg';
 
@@ -85,6 +87,8 @@ function TimerDial({
   // EN PLEIN GESTE (escalade mécanique B), ré-ancre le suivi tactile sur la
   // nouvelle échelle sans saut de durée. false = comportement actuel intact.
   resyncTouchOnScaleChange = false,
+  // T3-3 : 'home' (cadran au repos), 'limit' (se vide), 'maintain' (monte), null = T3-2.
+  tool = null,
 }) {
   const theme = useTheme();
   const t = useTranslation();
@@ -104,7 +108,14 @@ function TimerDial({
   // Remplissage ABSOLU sur l'échelle (écoulé / tour), pas une proportion de
   // la cible : un drag en séance ne fait plus sauter l'arc (retour Eric 21/09).
   // T3-2 (ENOW_SESSION_DIAL) : le cadran entier = la séance, pas de fantôme.
-  const displayProgress = isCompleted
+  const isDrain = ENOW_DRAIN_TOOL && tool === 'limit';
+  const frontClockwise = isDrain ? !clockwise : clockwise;
+  const displayProgress = tool === 'home'
+    ? (ENOW_HOME_DIAL === 'full' ? 1 : 0)
+    : isDrain
+      // T3-3 : outil gauche — part plein, finit vide (butée). Secteur coloré = le restant.
+      ? (isCompleted ? 0 : (duration > 0 ? 1 - Math.min(1, elapsed / duration) : 0))
+      : isCompleted
     ? 1
     : ENOW_SESSION_DIAL
       ? (duration > 0 ? Math.min(1, elapsed / duration) : 0)
@@ -540,7 +551,7 @@ function TimerDial({
             progress={displayProgress}
             ghostProgress={ghostProgress}
             color={arcColor}
-            isClockwise={clockwise}
+            isClockwise={frontClockwise}
             scaleMode={scaleMode}
             animatedColor={null} // fin = couleur du rituel, disque plein — le vert générique est mort (verdicts CD Q5)
             isRunning={isRunning}
@@ -673,7 +684,7 @@ function TimerDial({
               isRunning={isRunning}
               isCompleted={isCompleted}
               color={arcColor}
-              clockwise={clockwise}
+              clockwise={frontClockwise}
               size={circleSize * 0.34} // hub structurel Ø 34 % du cadran (verdicts CD 25/07)
               haloMaxScale={radiusBackground / ((circleSize * 0.34) / 2)} // onde du halo : du centre à la bordure
               distraction={distraction}
@@ -728,6 +739,7 @@ function TimerDial({
 }
 
 TimerDial.propTypes = {
+  tool: PropTypes.oneOf(['home', 'limit', 'maintain']),
   progress: PropTypes.number,
   duration: PropTypes.number,
   remaining: PropTypes.number,
