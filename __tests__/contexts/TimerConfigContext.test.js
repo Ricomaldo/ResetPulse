@@ -118,11 +118,11 @@ describe('TimerConfigContext — plus de garde-fossile shouldPulse (consolidée 
     expect(result.current.display.emojiMotion).toBe(true);
   });
 
-  it('défauts display.haloPeriodSec 4 et haloRipple false ; setHaloPeriodSec borne 0.5..60', () => {
+  it('défauts display.haloPeriodSec 6 et haloRipple true (T3-3) ; setHaloPeriodSec borne 0.5..60', () => {
     mockValues = baseValues({ shouldPulse: false, showDigitalTimer: false, showTime: true });
     const { result } = renderHook(() => useTimerConfig(), { wrapper });
-    expect(result.current.display.haloPeriodSec).toBe(4);
-    expect(result.current.display.haloRipple).toBe(false);
+    expect(result.current.display.haloPeriodSec).toBe(6);
+    expect(result.current.display.haloRipple).toBe(true);
     result.current.setHaloPeriodSec(100);
     expect(mockValues.display.haloPeriodSec).toBe(60);
     result.current.setHaloPeriodSec(0.1);

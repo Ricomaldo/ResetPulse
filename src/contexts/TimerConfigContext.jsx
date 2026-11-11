@@ -27,7 +27,7 @@
  */
 
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { ENOW_START_EMPTY, ENOW_DEFAULT_DURATION } from '../config/enow-sketch';
+import { ENOW_START_EMPTY, ENOW_DEFAULT_DURATION, ENOW_HALO_DEFAULT_ON, ENOW_HALO_RIPPLE_DEFAULT, ENOW_HALO_PERIOD_DEFAULT } from '../config/enow-sketch';
 import PropTypes from 'prop-types';
 import logger from '../utils/logger';
 import { usePersistedObject } from '../hooks/usePersistedState';
@@ -74,10 +74,10 @@ export const TimerConfigProvider = ({ children }) => {
           // currentDuration via deriveScaleMode, plus jamais stocké/choisi.
         },
         display: {
-          shouldPulse: false,
+          shouldPulse: ENOW_HALO_DEFAULT_ON,
           emojiMotion: true,
-          haloPeriodSec: 4,
-          haloRipple: false,
+          haloPeriodSec: ENOW_HALO_DEFAULT_ON ? ENOW_HALO_PERIOD_DEFAULT : 4,
+          haloRipple: ENOW_HALO_DEFAULT_ON && ENOW_HALO_RIPPLE_DEFAULT,
           lockedScale: '60min', // défaut = cadran horloge fixe (hyp. Eric 07/08) — l'adaptatif redevient l'exception
           showDigitalTimer: false,
           showTime: true,
@@ -123,10 +123,10 @@ export const TimerConfigProvider = ({ children }) => {
         // désormais, cf. deriveScaleMode plus bas.
       },
       display: {
-        shouldPulse: false,
+        shouldPulse: ENOW_HALO_DEFAULT_ON,
         emojiMotion: true,
-        haloPeriodSec: 4,
-        haloRipple: false,
+        haloPeriodSec: ENOW_HALO_DEFAULT_ON ? ENOW_HALO_PERIOD_DEFAULT : 4,
+        haloRipple: ENOW_HALO_DEFAULT_ON && ENOW_HALO_RIPPLE_DEFAULT,
         lockedScale: null,
         showDigitalTimer: false,
         showTime: true,
@@ -239,8 +239,8 @@ export const TimerConfigProvider = ({ children }) => {
     display: {
       shouldPulse: values.display.shouldPulse,
       emojiMotion: values.display.emojiMotion ?? true,
-      haloPeriodSec: values.display.haloPeriodSec ?? 4,
-      haloRipple: values.display.haloRipple ?? false,
+      haloPeriodSec: values.display.haloPeriodSec ?? (ENOW_HALO_DEFAULT_ON ? ENOW_HALO_PERIOD_DEFAULT : 4),
+      haloRipple: values.display.haloRipple ?? (ENOW_HALO_DEFAULT_ON && ENOW_HALO_RIPPLE_DEFAULT),
       lockedScale: values.display.lockedScale ?? null,
       showDigitalTimer: values.display.showDigitalTimer,
       showTime: values.display.showTime,
