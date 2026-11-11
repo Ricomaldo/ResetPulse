@@ -27,6 +27,20 @@ describe('enow-sketch flags', () => {
     ['ENOW_HUB_TRANSPARENT', 'boolean'],
     ['ENOW_GHOST_OPACITY', 'number'],
     ['ENOW_SNAP_MIN_VELOCITY', 'number'],
+    ['ENOW_HOME', 'boolean'],
+    ['ENOW_HOME_DIAL', 'string'],
+    ['ENOW_DRAIN_TOOL', 'boolean'],
+    ['ENOW_HUB_LAYOUT', 'string'],
+    ['ENOW_ZEN', 'boolean'],
+    ['ENOW_ZEN_TOAST_MS', 'number'],
+    ['ENOW_SWIPE_LOCK_IN_SESSION', 'boolean'],
+    ['ENOW_WHEEL_IN_SESSION', 'boolean'],
+    ['ENOW_TOOL_DURATION_LOCKED', 'boolean'],
+    ['ENOW_RESET_GOES_HOME', 'boolean'],
+    ['ENOW_IMMERSION_KEEP', 'boolean'],
+    ['ENOW_HALO_DEFAULT_ON', 'boolean'],
+    ['ENOW_HALO_RIPPLE_DEFAULT', 'boolean'],
+    ['ENOW_HALO_PERIOD_DEFAULT', 'number'],
   ])('%s est un %s', (name, type) => {
     expect(typeof sketch[name]).toBe(type);
   });

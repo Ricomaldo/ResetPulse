@@ -89,3 +89,46 @@ export const ENOW_OUTER_RING_WIDTH = 0.8;
 
 /** Halo en onde : part du centre, grandit jusqu'à la bordure du cadran et revient (période réglable). */
 export const ENOW_HALO_WAVE = true;
+
+// --- Build T3-3 : l'accueil et les deux outils (collecteur T3-3, 11/11) ---
+
+/** Écran d'accueil à chaque ouverture : durée + intention, démarrage rapide, swipe vers deux outils. */
+export const ENOW_HOME = true;
+
+/** Cadran à l'accueil au repos : 'empty' (vide) ou 'full' (plein). */
+export const ENOW_HOME_DIAL = 'empty';
+
+/** Presets de durée de l'accueil, en minutes. */
+export const ENOW_PRESETS_MIN = [5, 15, 25, 45, 60];
+
+/** Outil gauche « limiter » : le cadran-séance part plein et se vide (butée = vide). */
+export const ENOW_DRAIN_TOOL = true;
+
+/** Disposition du moyeu : 'stacked' = disque + emoji (fantôme/front) en haut + icône lecture/pause en bas ; 'legacy' = pivot T3-2. */
+export const ENOW_HUB_LAYOUT = 'stacked';
+
+/** Un tap hors zones actives = bascule zen / complet ; double et triple tap retirés. */
+export const ENOW_ZEN = true;
+
+/** Durée d'affichage du message « mode zen » / « mode complet », en ms. */
+export const ENOW_ZEN_TOAST_MS = 2500;
+
+/** Swipe verrouillé pendant une séance (running / pause) ; on ne quitte que par reset en pause. */
+export const ENOW_SWIPE_LOCK_IN_SESSION = true;
+
+/** Roue de durée au compteur autorisée en séance (T3-2) ; false = l'accueil seulement. */
+export const ENOW_WHEEL_IN_SESSION = false;
+
+/** En outil, la barre d'activité ne touche jamais la durée (rituels : activité, couleur, son seulement). */
+export const ENOW_TOOL_DURATION_LOCKED = true;
+
+/** Reset (visible en pause seulement) ramène à l'accueil, durée et activité conservées. */
+export const ENOW_RESET_GOES_HOME = true;
+
+/** Immersion auto (chrome effacé après 10 s) conservée ; elle n'affiche pas le message zen. */
+export const ENOW_IMMERSION_KEEP = true;
+
+/** Halo visible par défaut : onde creuse, période en secondes (config neuve seulement). */
+export const ENOW_HALO_DEFAULT_ON = true;
+export const ENOW_HALO_RIPPLE_DEFAULT = true;
+export const ENOW_HALO_PERIOD_DEFAULT = 6;
