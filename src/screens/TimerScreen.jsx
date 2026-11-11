@@ -32,11 +32,14 @@ import { useSessionImmersion } from '../hooks/useSessionImmersion';
 import { useLiveActivity } from '../hooks/useLiveActivity';
 import { rs } from '../styles/responsive';
 import TimeTimer from '../components/dial/TimeTimer';
+import PresetChips from '../components/home/PresetChips';
+import HomeStartButtons from '../components/home/HomeStartButtons';
+import ModeToast from '../components/ModeToast';
 import AsideZone, { CLOSED_VISIBLE } from '../components/layout/AsideZone';
 import FirstRunTips from '../components/first-run/FirstRunTips';
 import FirstRunThreshold from '../components/first-run/FirstRunThreshold';
 import { buildRitualApplyPayload, findRitualToKeep, deriveRitualName } from '../config/rituals';
-import { ENOW_FILL_UP, ENOW_TAP_PAUSE, ENOW_DEFAULT_DURATION, ENOW_DICE, ENOW_NONE_CHIP, ENOW_CHIP_RING, ENOW_SCREEN_TAPS, ENOW_INK_LABELS, ENOW_FURNITURE_INK } from '../config/enow-sketch';
+import { ENOW_HOME, ENOW_PRESETS_MIN, ENOW_ZEN, ENOW_ZEN_TOAST_MS, ENOW_SWIPE_LOCK_IN_SESSION, ENOW_WHEEL_IN_SESSION, ENOW_TOOL_DURATION_LOCKED, ENOW_RESET_GOES_HOME, ENOW_FILL_UP, ENOW_TAP_PAUSE, ENOW_DICE, ENOW_NONE_CHIP, ENOW_CHIP_RING, ENOW_SCREEN_TAPS, ENOW_INK_LABELS, ENOW_FURNITURE_INK } from '../config/enow-sketch';
 import { MOMENT_VIERGE, MOMENT_EVENTS, nextMomentState } from '../config/moment';
 import { useRituals } from '../hooks/useRituals';
 import { useCustomActivities } from '../hooks/useCustomActivities';
@@ -78,7 +81,7 @@ function ScreenTapZone({ enabled, gesture, style, children }) {
   );
 }
 
-function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent }) {
+function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDuration = false }) {
   const theme = useTheme();
   const t = useTranslation();
   const analytics = useAnalytics();
@@ -198,7 +201,9 @@ function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent }) {
               // des favoris. La friction (durée→couleur→activité qui écrase) est
               // assumée, à repenser plus tard.
               setCurrentActivity(payload.activity);
-              setCurrentDuration(payload.duration);
+              if (!lockDuration) {
+                setCurrentDuration(payload.duration);
+              }
               setSelectedSoundId(payload.soundId);
               setColorByValue(payload.color);
               markMomentEvent?.(MOMENT_EVENTS.RITUAL_APPLIED);
@@ -461,24 +466,9 @@ function formatTime(totalSecondsRaw) {
 // temps ni le glyphe ⏱ ne montent (plus de `••:••` fantôme).
 // SKETCH enow (T3-2) : tap sur le temps digital = roue de durée iOS (au repos
 // seulement, géré par l'appelant). Le retour au démarrage vit sur le cadran.
-function TopTime({ seconds, targetSeconds = null, onPress = null, onDoubleTap = null }) {
-  // Tap simple différé de 300 ms, annulé par un second tap (double tap) :
-  // la roue ne s'ouvre pas au-dessus du double tap.
-  const lastTapRef = useRef(0);
-  const pressTimeoutRef = useRef(null);
-  useEffect(() => () => clearTimeout(pressTimeoutRef.current), []);
-  const handlePress = useCallback(() => {
-    const now = Date.now();
-    if (now - lastTapRef.current < 350) {
-      lastTapRef.current = 0;
-      clearTimeout(pressTimeoutRef.current);
-      onDoubleTap?.();
-      return;
-    }
-    lastTapRef.current = now;
-    clearTimeout(pressTimeoutRef.current);
-    pressTimeoutRef.current = setTimeout(() => onPress?.(), 300);
-  }, [onPress, onDoubleTap]);
+function TopTime({ seconds, targetSeconds = null, onPress = null }) {
+  // T3-3 : double tap retiré — le tap est direct.
+  const handlePress = useCallback(() => onPress?.(), [onPress]);
   const theme = useTheme();
   const { display: { showTime } } = useTimerConfig();
 
@@ -600,7 +590,14 @@ function TimerScreenContent() {
     setCurrentActivity,
     setMode,
   } = useTimerConfig();
-  const isFocus = currentMode === 'focus';
+  // T3-3 : page (accueil / outil gauche limiter / outil droite maintenir) et zen (état local, non persisté).
+  const [page, setPage] = useState(ENOW_HOME ? 'home' : 'maintain');
+  const [zen, setZen] = useState(false);
+  const [toast, setToast] = useState(null);
+  const slideX = useSharedValue(0);
+  const { width: screenW } = useWindowDimensions();
+  const isFocus = ENOW_ZEN ? zen : currentMode === 'focus';
+  const tool = ENOW_HOME ? page : null;
   // porte-2 (retour Eric « le mode horizontal est complètement raté ») :
   // en paysage l'écran devient une RANGÉE — disque à gauche, chrome en
   // colonne à droite. La colonne empilée débordait et clippait le disque.
@@ -831,7 +828,6 @@ function TimerScreenContent() {
   // SKETCH enow (temps 3) : tap = pause / reprise, double tap (< 350 ms) =
   // réinitialisation (retour Eric 21/09). Le premier tap agit tout de suite,
   // le second rembobine — aucun délai ajouté au geste simple.
-  const lastDialTapRef = useRef(0);
   // Roue de durée native (T3-2) : ouverte au tap sur le compteur ou sur un moyeu au repos sans durée.
   const openDurationPicker = useCallback((extraProps = {}) => {
     modalStack.push('duration', { snapPoints: ['45%'], ...extraProps });
@@ -842,19 +838,17 @@ function TimerScreenContent() {
     if (!timer) {
       return;
     }
+    if (ENOW_HOME && page === 'home') {
+      return; // à l'accueil, le démarrage passe par « limiter » / « maintenir »
+    }
     if (ENOW_TAP_PAUSE) {
-      const now = Date.now();
-      // T3-2 (ENOW_SCREEN_TAPS) : le double tap appartient à la zone d'écran (Focus).
-      const isDoubleTap = !ENOW_SCREEN_TAPS && now - lastDialTapRef.current < 350;
-      lastDialTapRef.current = now;
-      if (isDoubleTap || timer.isCompleted) {
-        // Retour au repos : la durée et l'activité réglées restent (T3-2).
+      if (timer.isCompleted) {
+        // Retour au repos de l'outil : la durée et l'activité réglées restent.
         timer.resetTimer();
         markMomentEvent(MOMENT_EVENTS.RESET);
       } else if (timer.running) {
         timer.pauseTimer();
       } else if (!timer.isPaused && currentDuration === 0) {
-        // Rien à lancer : la roue de durée s'ouvre à la place (T3-2, lot d).
         openDurationPicker();
       } else {
         timer.startTimer();
@@ -870,46 +864,117 @@ function TimerScreenContent() {
     } else {
       timer.startTimer();
     }
-  }, [markMomentEvent, currentDuration, openDurationPicker]);
+  }, [markMomentEvent, currentDuration, openDurationPicker, page]);
+
+  // T3-3 : pages. Glissement visuel = translateX sur le cadran et le chrome du bas.
+  const goToPage = useCallback((next, dir) => {
+    slideX.value = dir * screenW * 0.6;
+    slideX.value = withTiming(0, { duration: 260 });
+    setPage(next);
+  }, [slideX, screenW]);
+  const slideStyle = useAnimatedStyle(() => ({ transform: [{ translateX: slideX.value }] }));
+  // Démarrage rapide : transmet durée + activité (déjà dans le contexte) et démarre dans l'outil.
+  const startInTool = useCallback((nextTool) => {
+    const timer = timerRef.current;
+    if (!timer || currentDuration <= 0) {
+      return;
+    }
+    goToPage(nextTool, nextTool === 'limit' ? -1 : 1);
+    timer.startTimer();
+  }, [currentDuration, goToPage]);
+  const handleResetPress = useCallback(() => {
+    timerRef.current?.resetTimer();
+    markMomentEvent(MOMENT_EVENTS.RESET);
+    if (ENOW_RESET_GOES_HOME && ENOW_HOME) {
+      goToPage('home', page === 'limit' ? 1 : -1);
+    }
+  }, [markMomentEvent, goToPage, page]);
+
+  // Swipe : finger vers la droite = écran de gauche (limiter) ; vers la gauche = écran de droite (maintenir).
+  const swipe = useCallback((dir) => {
+    if (!ENOW_HOME) {
+      return;
+    }
+    const timer = timerRef.current;
+    const inSessionNow = timer && (timer.running || timer.isPaused || timer.isCompleted);
+    if (ENOW_SWIPE_LOCK_IN_SESSION && inSessionNow) {
+      return;
+    }
+    if (dir === 'right') {
+      if (page === 'home' && currentDuration > 0) { goToPage('limit', -1); }
+      else if (page === 'maintain') { goToPage('home', -1); }
+    } else if (page === 'home' && currentDuration > 0) {
+      goToPage('maintain', 1);
+    } else if (page === 'limit') {
+      goToPage('home', 1);
+    }
+  }, [page, currentDuration, goToPage]);
+
+  // Un tap hors zones actives = bascule zen / complet + message (tap manuel seulement).
+  const toggleZen = useCallback(() => {
+    setZen((z) => {
+      setToast({ id: Date.now(), text: z ? 'mode complet' : 'mode zen' });
+      return !z;
+    });
+  }, []);
+  // Un ancien mode 'focus' persisté ne doit pas survivre au retrait de l'onglet.
+  useEffect(() => {
+    if (ENOW_ZEN && currentMode === 'focus') {
+      setMode('mixte');
+    }
+  }, [currentMode, setMode]);
 
   // T3-2 (ENOW_SCREEN_TAPS) : zone de tap = tout `content` sauf la barre du bas
   // (le compteur est hors `content`). simple = start/pause, double = bascule
   // Focus, triple = retour au repos (durée et activité conservées).
   const belowChromeRectRef = useRef(null);
+  const dialRectRef = useRef(null);
   const screenTapRef = useRef({});
   screenTapRef.current = {
-    single: handleDialTap,
-    double: () => setMode(currentMode === 'focus' ? 'mixte' : 'focus'),
-    triple: () => {
-      timerRef.current?.resetTimer();
-      markMomentEvent(MOMENT_EVENTS.RESET);
+    hub: handleDialTap,
+    zen: toggleZen,
+    inHub: (x, y) => {
+      const r = dialRectRef.current;
+      if (!r) {
+        return false;
+      }
+      const cx = r.x + r.width / 2;
+      const cy = r.y + r.height / 2;
+      const rad = Math.min(r.width, r.height) * 0.22;
+      return Math.hypot(x - cx, y - cy) <= rad;
     },
     inBar: (y) => {
       const r = belowChromeRectRef.current;
       return !isFocus && !!r && y >= r.y && y <= r.y + r.height;
     },
   };
-  const screenTap = useCallback((kind, y) => {
-    if (screenTapRef.current.inBar(y)) {
+  const screenTap = useCallback((x, y) => {
+    const cur = screenTapRef.current;
+    if (cur.inHub(x, y)) {
+      cur.hub();
       return;
     }
-    screenTapRef.current[kind]();
+    if (cur.inBar(y)) {
+      return;
+    }
+    cur.zen();
   }, []);
   const screenGesture = useMemo(() => {
-    const triple = Gesture.Tap().numberOfTaps(3).maxDelay(250).onEnd((e, ok) => {
-      'worklet';
-      if (ok) {runOnJS(screenTap)('triple', e.y);}
-    });
-    const double = Gesture.Tap().numberOfTaps(2).maxDelay(250).onEnd((e, ok) => {
-      'worklet';
-      if (ok) {runOnJS(screenTap)('double', e.y);}
-    });
+    const pan = Gesture.Pan()
+      .activeOffsetX([-30, 30])
+      .failOffsetY([-20, 20])
+      .onEnd((e) => {
+        'worklet';
+        if (Math.abs(e.translationX) > 60 || Math.abs(e.velocityX) > 600) {
+          runOnJS(swipe)(e.translationX > 0 ? 'right' : 'left');
+        }
+      });
     const single = Gesture.Tap().onEnd((e, ok) => {
       'worklet';
-      if (ok) {runOnJS(screenTap)('single', e.y);}
+      if (ok) {runOnJS(screenTap)(e.x, e.y);}
     });
-    return Gesture.Exclusive(triple, double, single);
-  }, [screenTap]);
+    return Gesture.Race(pan, single);
+  }, [screenTap, swipe]);
 
   // Seuil composé Focus (P2-Focus) : « 1re séance accomplie >= 30 min » —
   // posé une fois pour toutes (one-shot, jamais désarmé), lu par
@@ -1276,7 +1341,7 @@ function TimerScreenContent() {
   // écrivent `currentMode` via TimerConfigContext, donc un seul effet ici
   // les capte tous.
   useEffect(() => {
-    if (isFocus) {
+    if (isFocus || ENOW_ZEN) {
       dormantTips.markFocusTried();
     }
   }, [isFocus]);
@@ -1373,6 +1438,14 @@ function TimerScreenContent() {
     chromeBelow: {
       alignItems: 'center',
     },
+    resetBtn: {
+      alignItems: 'center',
+      alignSelf: 'center',
+      height: rs(28, 'min'),
+      justifyContent: 'center',
+      marginBottom: theme.spacing.sm,
+      width: rs(28, 'min'),
+    },
     // Ancre de la ligne coach (bug 1, QA visuelle passe 5) : au-dessus de
     // la bande fermée du sheet (AsideZone, CLOSED_VISIBLE, FIXE = 92pt) +
     // une marge scalée — CLOSED_VISIBLE reste une constante fixe (importée,
@@ -1426,6 +1499,14 @@ function TimerScreenContent() {
   const pendingStartRef = useRef(null);
   const handleTopTimePress = useCallback(() => {
     const timer = timerRef.current;
+    // T3-3 : la roue ne sert qu'à l'accueil ; en outil la durée est fixée (sauf ENOW_WHEEL_IN_SESSION).
+    if (ENOW_HOME && page !== 'home' && !ENOW_WHEEL_IN_SESSION) {
+      return;
+    }
+    if (ENOW_HOME && page === 'home' && !ENOW_WHEEL_IN_SESSION) {
+      openDurationPicker();
+      return;
+    }
     if (timer && (timer.running || timer.isPaused)) {
       if (timer.running) {
         timer.pauseTimer(); // la roue s'ouvre sur une séance en pause
@@ -1446,7 +1527,7 @@ function TimerScreenContent() {
       markMomentEvent(MOMENT_EVENTS.RESET);
     }
     openDurationPicker();
-  }, [openDurationPicker, markMomentEvent, setCurrentDuration]);
+  }, [openDurationPicker, markMomentEvent, setCurrentDuration, page]);
   // Démarrage différé : attend que le timer soit au repos sur la nouvelle durée.
   useEffect(() => {
     const pending = pendingStartRef.current;
@@ -1459,15 +1540,6 @@ function TimerScreenContent() {
       timer.startTimer();
     }
   }, [snapshot, currentDuration]);
-  // Double tap sur le compteur : durée par défaut, hors séance seulement.
-  const handleTopTimeDoubleTap = useCallback(() => {
-    const timer = timerRef.current;
-    if (timer && (timer.running || timer.isPaused || timer.isCompleted)) {
-      return;
-    }
-    setCurrentDuration(ENOW_DEFAULT_DURATION);
-  }, [setCurrentDuration]);
-
   return (
     <SafeAreaView
       style={[styles.container, { backgroundColor: theme.colors.background }]}
@@ -1480,16 +1552,21 @@ function TimerScreenContent() {
             onLayout={(e) => setAboveChromeHeight(e.nativeEvent.layout.height)}
             pointerEvents={immersed ? 'none' : 'auto'}
           >
-            <TopTime seconds={topTimeSeconds} targetSeconds={topTargetSeconds} onPress={handleTopTimePress}
-              onDoubleTap={handleTopTimeDoubleTap} />
+            <TopTime seconds={ENOW_HOME && page === 'home' ? currentDuration : topTimeSeconds}
+              targetSeconds={ENOW_HOME && page === 'home' ? null : topTargetSeconds}
+              onPress={handleTopTimePress} />
           </Animated.View>
         )}
         <ScreenTapZone enabled={ENOW_SCREEN_TAPS} gesture={screenGesture} style={styles.content}>
           {/* Le disque devient décor en immersion : transform pur
               (scale + recentrage vertical), zéro redraw du dial. */}
-          <Animated.View style={dialAnimatedStyle}>
+          <Animated.View
+            style={[dialAnimatedStyle, slideStyle]}
+            onLayout={(e) => { dialRectRef.current = e.nativeEvent.layout; }}
+          >
             <TimeTimer
               immersed={immersed}
+              tool={tool}
               onDialTap={handleDialTap}
               onTimerRef={handleTimerRef}
               onDialRef={handleDialRef}
@@ -1500,44 +1577,70 @@ function TimerScreenContent() {
           </Animated.View>
           {!isFocus && (
             <Animated.View
-              style={[styles.chromeBelow, chromeAnimatedStyle]}
+              style={[styles.chromeBelow, chromeAnimatedStyle, slideStyle]}
               onLayout={(e) => {
                 belowChromeRectRef.current = e.nativeEvent.layout;
                 setBelowChromeHeight(e.nativeEvent.layout.height);
               }}
               pointerEvents={immersed ? 'none' : 'auto'}
             >
-              <View style={styles.completionMessageWrap}>
-                <Text
-                  style={[styles.completionMessage, !snapshot.isCompleted && styles.completionMessageHidden]}
-                  numberOfLines={1}
-                >
-                  {snapshot.displayMessage || ' '}
-                </Text>
-                {/* « fais-le respirer » (>= 2 séances) seule ici. « garde ce
+              {ENOW_HOME && page === 'home' ? (
+                <PresetChips
+                  presetsMin={ENOW_PRESETS_MIN}
+                  currentDuration={currentDuration}
+                  onSelect={(sec) => { setCurrentDuration(sec); markMomentEvent(MOMENT_EVENTS.DURATION_COMMIT_REST); }}
+                />
+              ) : (
+                <>
+                  <View style={styles.completionMessageWrap}>
+                    <Text
+                      style={[styles.completionMessage, !snapshot.isCompleted && styles.completionMessageHidden]}
+                      numberOfLines={1}
+                    >
+                      {snapshot.displayMessage || ' '}
+                    </Text>
+                    {/* « fais-le respirer » (>= 2 séances) seule ici. « garde ce
                     moment ? » (1re séance) a quitté ce slot (Option A, 07/08) :
                     rendue en contrôle persistant à coachAnchor plus bas. */}
-                <Text
-                  style={[
-                    styles.breatheInvitationText,
-                    !showBreatheInvitation && styles.completionMessageHidden,
-                  ]}
-                  numberOfLines={1}
-                  onPress={showBreatheInvitation ? handleBreatheInvitationTap : undefined}
-                  accessible={showBreatheInvitation}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('ambiances.breatheInvitation')}
-                >
-                  {showBreatheInvitation ? t('ambiances.breatheInvitation') : ' '}
-                </Text>
-              </View>
+                    <Text
+                      style={[
+                        styles.breatheInvitationText,
+                        !showBreatheInvitation && styles.completionMessageHidden,
+                      ]}
+                      numberOfLines={1}
+                      onPress={showBreatheInvitation ? handleBreatheInvitationTap : undefined}
+                      accessible={showBreatheInvitation}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('ambiances.breatheInvitation')}
+                    >
+                      {showBreatheInvitation ? t('ambiances.breatheInvitation') : ' '}
+                    </Text>
+                  </View>
+                  {/* Reset : visible en pause seulement, petit, sous le cadran (T3-3). */}
+                  <Pressable
+                    testID="tool.reset"
+                    accessibilityRole="button"
+                    accessibilityLabel="reset"
+                    onPress={handleResetPress}
+                    disabled={!(snapshot.isPaused && !snapshot.running)}
+                    hitSlop={12}
+                    style={[styles.resetBtn, !(snapshot.isPaused && !snapshot.running) && styles.completionMessageHidden]}
+                  >
+                    <Text style={{ color: theme.colors.textSecondary, fontSize: rs(20, 'min') }}>{'\u21BA'}</Text>
+                  </Pressable>
+                </>
+              )}
               <View ref={barRef} onLayout={handleBarLayout}>
                 <CompactRow
                   onActivityTouch={firstRun.markActivityTouched}
                   onColorTouch={firstRun.markColorTouched}
                   markMomentEvent={markMomentEvent}
+                  lockDuration={ENOW_TOOL_DURATION_LOCKED && ENOW_HOME && page !== 'home'}
                 />
               </View>
+              {ENOW_HOME && page === 'home' && (
+                <HomeStartButtons disabled={currentDuration <= 0} onStart={startInTool} />
+              )}
               {/* Une seule voix (Gate 0 26/08) : pendant que « garde ce
                   moment ? » parle à l'ancre coach, le dé s'efface — il
                   chevauchait la pastille, et proposer une distraction au
@@ -1588,10 +1691,11 @@ function TimerScreenContent() {
             {coachChannel.kind === 'dormant' && <DormantTipPill tip={coachChannel.tip} />}
           </View>
         ) : null}
-        {isFocus && !snapshot.running && !snapshot.isCompleted && <FocusHint />}
+        {!ENOW_ZEN && isFocus && !snapshot.running && !snapshot.isCompleted && <FocusHint />}
+        {ENOW_ZEN && <ModeToast toast={toast} durationMs={ENOW_ZEN_TOAST_MS} />}
         <AsideZone
           isTimerRunning={snapshot.running}
-          hidden={immersed}
+          hidden={immersed || (ENOW_ZEN && zen)}
           onPaletteOpened={dormantTips.markPalettesOpened}
           onAmbianceBorrowed={borrowCoach.notifyBorrowed}
           onOpenChange={setSheetOpen}

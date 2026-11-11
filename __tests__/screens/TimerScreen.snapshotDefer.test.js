@@ -23,6 +23,13 @@ import TimeTimer from '../../src/components/dial/TimeTimer';
 // mock officiel du package fournit SafeAreaProvider/SafeAreaView avec des
 // insets par défaut (sans lui, SafeAreaProvider ne rend aucun enfant en
 // environnement jsdom/test-renderer, faute de mesure de layout réelle).
+// T3-3 : ce test porte sur le différé du snapshot, pas sur les pages — on le garde
+// sur le chemin sans accueil (l'accueil affiche la durée réglée, pas l'écoulé).
+jest.mock('../../src/config/enow-sketch', () => ({
+  ...jest.requireActual('../../src/config/enow-sketch'),
+  ENOW_HOME: false,
+}));
+
 jest.mock('react-native-safe-area-context', () =>
   require('react-native-safe-area-context/jest/mock').default,
 );
