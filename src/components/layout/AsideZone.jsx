@@ -58,6 +58,7 @@ import { usePremiumStatus } from '../../hooks/usePremiumStatus';
 import { useAmbiancesPrice } from '../../hooks/useAmbiancesPrice';
 import { useModalStack } from '../../contexts/ModalStackContext';
 import { rs } from '../../styles/responsive';
+import { ENOW_ZEN } from '../../config/enow-sketch';
 import { fontWeights } from '../../theme/tokens';
 import haptics from '../../utils/haptics';
 import RitualsPanel from '../rituals/RitualsPanel';
@@ -650,7 +651,7 @@ export default function AsideZone({ isTimerRunning, hidden = false, onPaletteOpe
                         pas de segmenté (deux tabs pour un mode sans réglage = absurde,
                         porte Eric 25/07) : une seule action, sortir. L'affordance
                         définitive d'entrée/sortie de Focus = question ouverte CD. */}
-                    {isFocus ? (
+                    {ENOW_ZEN ? null : isFocus ? (
                       <TouchableOpacity
                         testID="aside.exit-focus"
                         accessible

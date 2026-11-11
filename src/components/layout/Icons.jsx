@@ -54,3 +54,15 @@ ResetIcon.propTypes = {
   color: PropTypes.string.isRequired,
   size: PropTypes.number,
 };
+export const PauseIcon = React.memo(function PauseIcon({ size = 24, color }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M6 4h4v16H6V4zM14 4h4v16h-4V4z" fill={color} />
+    </Svg>
+  );
+});
+
+PauseIcon.propTypes = {
+  color: PropTypes.string.isRequired,
+  size: PropTypes.number,
+};

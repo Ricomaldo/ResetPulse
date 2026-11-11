@@ -15,11 +15,11 @@ import { StyleSheet, View, Text } from 'react-native';
 import Animated from 'react-native-reanimated';
 import PropTypes from 'prop-types';
 import { useTheme } from '../../theme/ThemeProvider';
-import { PlayIcon, StopIcon, ResetIcon } from '../layout/Icons';
+import { PlayIcon, PauseIcon, ResetIcon } from '../layout/Icons';
 import { rs } from '../../styles/responsive';
 import useEmojiMovement from '../dial/movements/useEmojiMovement';
 import useBreathingHalo from '../dial/movements/useBreathingHalo';
-import { ENOW_HALO_WAVE, ENOW_HUB_PIVOT, ENOW_HUB_TRANSPARENT, ENOW_SWAP_INK, ENOW_FURNITURE_INK } from '../../config/enow-sketch';
+import { ENOW_HALO_WAVE, ENOW_HUB_PIVOT, ENOW_HUB_TRANSPARENT, ENOW_SWAP_INK, ENOW_FURNITURE_INK, ENOW_HUB_LAYOUT } from '../../config/enow-sketch';
 import HubFrontEmoji from '../dial/dial/HubFrontEmoji';
 
 const DEFAULT_TEMPO = 800; // repli si l'activité ne porte pas de pulseDuration
@@ -154,6 +154,35 @@ const PulseButton = React.memo(function PulseButton({
   // === CONTENT ===
   const renderContent = () => {
     const displayEmoji = emoji || activity?.emoji;
+    if (ENOW_HUB_LAYOUT === 'stacked') {
+      // T3-3 : disque visible ; emoji (fantôme + front) en haut, icône lecture/pause en bas.
+      // Sans emoji : icône seule, centrée.
+      const inkColor = theme.colors[ENOW_FURNITURE_INK] || theme.colors.text;
+      const Icon = state === 'running' ? PauseIcon : state === 'complete' ? ResetIcon : PlayIcon;
+      const hasEmoji = Boolean(displayEmoji);
+      const stackedIcon = (
+        <View
+          pointerEvents="none"
+          style={hasEmoji ? { position: 'absolute', bottom: buttonSize * 0.1 } : undefined}
+        >
+          <Icon size={hasEmoji ? buttonSize * 0.22 : buttonSize * 0.42} color={inkColor} />
+        </View>
+      );
+      return (
+        <>
+          {hasEmoji && (
+            <Animated.View style={[{ transform: [{ translateY: -buttonSize * 0.1 }] }, emojiMotion ? emojiAnimatedStyle : null]}>
+              {frontProgress != null ? (
+                <HubFrontEmoji emoji={displayEmoji} size={buttonSize * 0.8} clockwise={clockwise} frontProgress={frontProgress} />
+              ) : (
+                <Text style={[styles.emoji, { fontSize: emojiSize * 0.8 }]}>{displayEmoji}</Text>
+              )}
+            </Animated.View>
+          )}
+          {stackedIcon}
+        </>
+      );
+    }
     if (displayEmoji && frontProgress != null) {
       return (
         <Animated.View style={emojiMotion ? emojiAnimatedStyle : undefined}>
@@ -189,7 +218,7 @@ const PulseButton = React.memo(function PulseButton({
     }
     const iconColor = color || theme.colors.text; // fond surface désormais — icône sombre ou couleur courante
     switch (state) {
-    case 'running':  return <StopIcon  size={iconSize} color={iconColor} />;
+    case 'running':  return <PauseIcon size={iconSize} color={iconColor} />;
     case 'complete': return <ResetIcon size={iconSize} color={iconColor} />;
     default:         return <PlayIcon  size={iconSize} color={iconColor} />;
     }
@@ -213,7 +242,7 @@ const PulseButton = React.memo(function PulseButton({
       <View
         style={[
           styles.button,
-          ENOW_HUB_TRANSPARENT
+          ENOW_HUB_TRANSPARENT && ENOW_HUB_LAYOUT !== 'stacked'
             ? { backgroundColor: 'transparent', borderWidth: 0 }
             : { backgroundColor: bgColor },
         ]}
