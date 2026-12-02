@@ -15,9 +15,17 @@
   rouvert par la cible RP3.1 — à trancher, voir le devlog du 03/10.
 - **Build en main : T3-2**, installé sur l'iPhone d'Eric le 05/10 (tag
   `enow-t3-build-2`, app « enow 2 », bundle `com.irimwebforge.enow2`), à
-  côté de la 3.0 et de T3-1 (`enow-t3-build-1`). En usage, sans retouche,
-  jusqu'au crible. Son log d'intégration :
+  côté de la 3.0 et de T3-1 (`enow-t3-build-1`). Tag déplacé sur `c084cc8`
+  (roue en séance incluse). Crible rempli le 11/11. Son log d'intégration :
   `_cockpit/missions/active/P0-build-t3-2.md`.
+- **En cours : T3-3** (accueil + deux outils, limiter se vide / maintenir
+  monte, icône 4d à deux ronds). Codé le 11/11 (`a94e372` → `fabf93c`,
+  **non poussé**), derrière les interrupteurs de `src/config/enow-sketch.js`.
+  **Pas encore contrôlé au doigt par Eric ni installé** ; six fourches en
+  attente de sa réponse. Reprendre par
+  `_cockpit/missions/active/P0-build-t3-3.md`, section « État au 02/12 ».
+  Le Lot 4 (bundle `com.irimwebforge.enow3`, prebuild `ios/enow3`) n'est
+  pas fait : d'ici là, le simulateur tourne sur `ios/enow2`.
 
 ## Ce qu'on fabrique
 
