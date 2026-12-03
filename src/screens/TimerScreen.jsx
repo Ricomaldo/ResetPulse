@@ -1506,8 +1506,10 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
     // volet fermé (portrait) ou à droite du cadran (paysage).
     chromeSide: {
       alignItems: 'center',
+      // Pas de padding ici : sur une bande flex:1 (base 0), le padding compte
+      // dans la base et décentrerait le cadran. La barre se colle au cadran ;
+      // le volet fermé recouvre le bas de la bande.
       justifyContent: isLandscape ? 'center' : 'flex-start',
-      paddingBottom: isLandscape ? 0 : CLOSED_VISIBLE,
     },
     // Wrappers du chrome fondu en immersion : `alignItems: center` préserve
     // le comportement d'avant (chaque bloc centré, taille intrinsèque) —
@@ -1732,6 +1734,9 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
                     </Text>
                   </View>
                   {/* Reset : outils seulement, visible en pause, petit, sous le cadran (T3-3). */}
+                  {/* Hors limiter / maintenir (accueil, libre), la place du reset
+                      reste réservée : la barre ne bouge pas d'un écran à l'autre (T3-4). */}
+                  {!isTool && <View style={[styles.resetBtn, styles.completionMessageHidden]} />}
                   {isTool && (
                     <Pressable
                       testID="tool.reset"

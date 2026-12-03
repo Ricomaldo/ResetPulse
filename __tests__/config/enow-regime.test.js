@@ -6,7 +6,7 @@ describe('resolveSketch — interrupteurs par régime (accueil dédié, 03/12)',
     expect(resolveSketch(regime)).toBe(SKETCH);
   });
 
-  const POSITIVE = ['ENOW_HANDLE', 'ENOW_GRADUATIONS', 'ENOW_DICE'];
+  const POSITIVE = ['ENOW_HANDLE', 'ENOW_GRADUATIONS', 'ENOW_DICE', 'ENOW_NONE_CHIP'];
 
   it('libre : les booléens T3 à false (minuteur 3.0)', () => {
     const free = resolveSketch('free');
@@ -15,7 +15,7 @@ describe('resolveSketch — interrupteurs par régime (accueil dédié, 03/12)',
       .forEach((key) => expect(free[key]).toBe(false));
   });
 
-  it('libre : poignée, graduations et dé rendus, comme en 3.0', () => {
+  it('libre : poignée, graduations et dé rendus comme en 3.0, pastille « • » comme partout (barre fixe)', () => {
     const free = resolveSketch('free');
     POSITIVE.forEach((key) => expect(free[key]).toBe(true));
   });
