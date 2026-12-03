@@ -6,11 +6,18 @@ describe('resolveSketch — interrupteurs par mode (accueil dédié, 03/12)', ()
     expect(resolveSketch(mode)).toBe(SKETCH);
   });
 
-  it('libre : tous les booléens à false (minuteur 3.0)', () => {
+  const POSITIVE = ['ENOW_HANDLE', 'ENOW_GRADUATIONS', 'ENOW_DICE'];
+
+  it('libre : les booléens T3 à false (minuteur 3.0)', () => {
     const free = resolveSketch('free');
     Object.keys(SKETCH)
-      .filter((key) => typeof SKETCH[key] === 'boolean')
+      .filter((key) => typeof SKETCH[key] === 'boolean' && !POSITIVE.includes(key))
       .forEach((key) => expect(free[key]).toBe(false));
+  });
+
+  it('libre : poignée, graduations et dé rendus, comme en 3.0', () => {
+    const free = resolveSketch('free');
+    POSITIVE.forEach((key) => expect(free[key]).toBe(true));
   });
 
   it('libre : échelle auto-scale et moyeu 3.0', () => {

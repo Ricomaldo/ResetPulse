@@ -6,7 +6,8 @@
  *   - « limiter » et « maintenir » : le sketch T3 tel quel ;
  *   - « libre » : le minuteur 3.0 classique — chaque interrupteur à sa valeur
  *     neutre (« tout à false / null → comportement 3.0 intact », cf. en-tête
- *     de enow-sketch.js).
+ *     de enow-sketch.js — sauf les interrupteurs écrits en positif, cf.
+ *     NEUTRAL_OVERRIDES).
  * Les composants lisent `useSketch()` au lieu d'importer les constantes. Hors
  * provider (tests, écrans tiers), le contexte vaut le sketch entier : rien ne
  * change pour qui ne pose pas de mode.
@@ -17,10 +18,14 @@ import * as SKETCH from './enow-sketch';
 
 export const TIMER_MODES = ['free', 'limit', 'maintain'];
 
-// Valeurs neutres non booléennes : celles qui, à leur valeur T3, changent le rendu.
-// Les réglages numériques (opacités, périodes…) ne jouent que sous un booléen
-// déjà neutralisé ; ils restent tels quels.
+// Exceptions à « booléen → false » : les interrupteurs écrits en positif (« rendu »),
+// dont la 3.0 est la valeur true, et les valeurs non booléennes qui changent le
+// rendu. Les réglages numériques (opacités, périodes…) ne jouent que sous un
+// booléen déjà neutralisé ; ils restent tels quels.
 const NEUTRAL_OVERRIDES = {
+  ENOW_HANDLE: true, // poignée de durée rendue
+  ENOW_GRADUATIONS: true, // graduations et nombres rendus
+  ENOW_DICE: true, // dé 🎲 rendu
   ENOW_LOCKED_SCALE: null, // auto-scale 3.0 (ADR-011)
   ENOW_HUB_LAYOUT: 'legacy',
 };
