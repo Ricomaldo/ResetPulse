@@ -1,13 +1,13 @@
 {
   "expo": {
-    "name": "enow 3",
+    "name": "enow 4",
     "slug": "resetPulse",
     "version": "3.0.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
     "orientation": "default",
-    "icon": "./assets/icon-enow3-jetable.png",
+    "icon": "./assets/icon-enow4-jetable.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
@@ -17,7 +17,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.irimwebforge.enow3",
+      "bundleIdentifier": "com.irimwebforge.enow4",
       "buildNumber": "31",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -29,7 +29,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/icon-enow3-jetable.png",
+          "icon": "./assets/icon-enow4-jetable.png",
           "color": "#4A5568",
           "sounds": [
             "./assets/sounds/aj_heels__timercomplete01.wav",
@@ -68,7 +68,7 @@
       "@react-native-community/datetimepicker"
     ],
     "notification": {
-      "icon": "./assets/icon-enow3-jetable.png",
+      "icon": "./assets/icon-enow4-jetable.png",
       "color": "#4A5568",
       "androidMode": "default",
       "androidCollapsedTitle": "ResetPulse"
@@ -78,7 +78,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#97DFC6"
       },
-      "package": "com.irimwebforge.enow3",
+      "package": "com.irimwebforge.enow4",
       "permissions": [
         "android.permission.SCHEDULE_EXACT_ALARM"
       ],
