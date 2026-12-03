@@ -933,6 +933,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
   // (le compteur est hors `content`). simple = start/pause, double = bascule
   // Focus, triple = retour au repos (durée et activité conservées).
   const belowChromeRectRef = useRef(null);
+  const chromeSideRectRef = useRef(null);
   const dialRectRef = useRef(null);
   const screenTapRef = useRef({});
   screenTapRef.current = {
@@ -948,9 +949,17 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
       const rad = Math.min(r.width, r.height) * 0.22;
       return Math.hypot(x - cx, y - cy) <= rad;
     },
-    inBar: (y) => {
+    // La barre vit dans la bande à côté du cadran (T3-4) : son rectangle est
+    // relatif à la bande, on le ramène au repère de `content`.
+    inBar: (x, y) => {
       const r = belowChromeRectRef.current;
-      return !isFocus && !!r && y >= r.y && y <= r.y + r.height;
+      const side = chromeSideRectRef.current;
+      if (isFocus || !r || !side) {
+        return false;
+      }
+      const top = side.y + r.y;
+      const left = side.x + r.x;
+      return y >= top && y <= top + r.height && x >= left && x <= left + r.width;
     },
   };
   const screenTap = useCallback((x, y) => {
@@ -959,7 +968,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
       cur.hub();
       return;
     }
-    if (cur.inBar(y)) {
+    if (cur.inBar(x, y)) {
       return;
     }
     cur.zen();
@@ -1403,13 +1412,11 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
   // message+rangée+dé) — recentrage vertical du disque en immersion, PUR
   // transform (translateY + scale), zéro redraw du dial (TimerDial/SVG
   // intouchés). Se remesure naturellement à la rotation (onLayout).
-  const [aboveChromeHeight, setAboveChromeHeight] = useState(0);
-  const [belowChromeHeight, setBelowChromeHeight] = useState(0);
   // Paysage : chromeBelow est À CÔTÉ du disque (rangée), pas dessous — seul
   // TopTime compte dans le recentrage d'immersion.
-  const dialOffsetY = isLandscape
-    ? aboveChromeHeight / 2
-    : (aboveChromeHeight - belowChromeHeight) / 2;
+  // T3-4 : le cadran est déjà au centre de l'écran, l'immersion ne fait que
+  // l'agrandir sur place.
+  const dialOffsetY = 0;
 
   const dialAnimatedStyle = useAnimatedStyle(() => {
     const t = immersionValue.value;
@@ -1481,21 +1488,39 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
       alignItems: 'center',
       flex: 1,
       flexDirection: isLandscape ? 'row' : 'column',
-      gap: isLandscape ? theme.spacing.lg : 0,
       justifyContent: 'center',
-      // Centrage OPTIQUE (retour Eric + CD option 2, 04/08) : la bande
+      // T3-4 : centrage GÉOMÉTRIQUE du cadran (Eric 03/12, « l'horloge doit
+      // être au centre de l'écran ») — remplace le centrage optique ci-dessous.
+      // Centrage OPTIQUE (historique) (retour Eric + CD option 2, 04/08) : la bande
       // fermée du sheet (CLOSED_VISIBLE) mange le bas de l'écran — sans ce
       // padding, le groupe cadran+rangée se centre sur une hauteur qui
       // inclut la zone cachée et paraît tassé vers le tray. On centre dans
       // l'espace LIBRE, le cadran respire symétriquement.
-      paddingBottom: CLOSED_VISIBLE,
+    },
+    // Les deux bandes égales de part et d'autre du cadran.
+    centreSide: {
+      alignSelf: 'stretch',
+      flex: 1,
+    },
+    // La bande de la barre : collée au cadran, dans l'espace au-dessus du
+    // volet fermé (portrait) ou à droite du cadran (paysage).
+    chromeSide: {
+      alignItems: 'center',
+      justifyContent: isLandscape ? 'center' : 'flex-start',
+      paddingBottom: isLandscape ? 0 : CLOSED_VISIBLE,
     },
     // Wrappers du chrome fondu en immersion : `alignItems: center` préserve
     // le comportement d'avant (chaque bloc centré, taille intrinsèque) —
     // sans lui, le groupement sous un seul Animated.View les ferait
     // s'étirer en largeur (`stretch`, défaut flexbox).
+    // Le compteur flotte en haut (T3-4) : hors du flux, il ne décentre pas le cadran.
     chromeAbove: {
       alignItems: 'center',
+      left: 0,
+      position: 'absolute',
+      right: 0,
+      top: 0,
+      zIndex: 2,
     },
     chromeBelow: {
       alignItems: 'center',
@@ -1628,7 +1653,6 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
           <ScreenTapZone enabled={pullDownHome} gesture={homeDownTopGesture}>
             <Animated.View
               style={[styles.chromeAbove, chromeAnimatedStyle, centreSlideStyle, isHome && styles.chromeHidden]}
-              onLayout={(e) => setAboveChromeHeight(e.nativeEvent.layout.height)}
               pointerEvents={immersed ? 'none' : 'auto'}
             >
               {/* Libre (3.0) : temps en pur affichage (hotfix-porte-1). */}
@@ -1639,6 +1663,10 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
           </ScreenTapZone>
         )}
         <ScreenTapZone enabled={screenZoneEnabled} gesture={screenZoneGesture} style={styles.content}>
+          {/* Cadran au centre de l'écran (T3-4, Eric 03/12) : deux bandes égales
+              de part et d'autre — au-dessus / à gauche vide, en dessous / à
+              droite la barre. */}
+          <View style={styles.centreSide} pointerEvents="none" />
           {/* Le disque devient décor en immersion : transform pur
               (scale + recentrage vertical), zéro redraw du dial. */}
           <Animated.View
@@ -1665,95 +1693,100 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
               />
             )}
           </Animated.View>
-          {!isFocus && (
-            <Animated.View
-              style={[styles.chromeBelow, chromeAnimatedStyle, isHome && styles.chromeDormant]}
-              onLayout={(e) => {
-                belowChromeRectRef.current = e.nativeEvent.layout;
-                setBelowChromeHeight(e.nativeEvent.layout.height);
-              }}
-              pointerEvents={immersed || isHome ? 'none' : 'auto'}
-            >
-              <View>
-                <View style={styles.completionMessageWrap}>
-                  <Text
-                    style={[styles.completionMessage, !snapshot.isCompleted && styles.completionMessageHidden]}
-                    numberOfLines={1}
-                  >
-                    {snapshot.displayMessage || ' '}
-                  </Text>
-                  {/* « fais-le respirer » (>= 2 séances) seule ici. « garde ce
+          <View
+            style={[styles.centreSide, styles.chromeSide]}
+            pointerEvents="box-none"
+            onLayout={(e) => { chromeSideRectRef.current = e.nativeEvent.layout; }}
+          >
+            {!isFocus && (
+              <Animated.View
+                style={[styles.chromeBelow, chromeAnimatedStyle, isHome && styles.chromeDormant]}
+                onLayout={(e) => {
+                  belowChromeRectRef.current = e.nativeEvent.layout;
+                }}
+                pointerEvents={immersed || isHome ? 'none' : 'auto'}
+              >
+                <View>
+                  <View style={styles.completionMessageWrap}>
+                    <Text
+                      style={[styles.completionMessage, !snapshot.isCompleted && styles.completionMessageHidden]}
+                      numberOfLines={1}
+                    >
+                      {snapshot.displayMessage || ' '}
+                    </Text>
+                    {/* « fais-le respirer » (>= 2 séances) seule ici. « garde ce
                     moment ? » (1re séance) a quitté ce slot (Option A, 07/08) :
                     rendue en contrôle persistant à coachAnchor plus bas. */}
-                  <Text
-                    style={[
-                      styles.breatheInvitationText,
-                      !showBreatheInvitation && styles.completionMessageHidden,
-                    ]}
-                    numberOfLines={1}
-                    onPress={showBreatheInvitation ? handleBreatheInvitationTap : undefined}
-                    accessible={showBreatheInvitation}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('ambiances.breatheInvitation')}
-                  >
-                    {showBreatheInvitation ? t('ambiances.breatheInvitation') : ' '}
-                  </Text>
-                </View>
-                {/* Reset : outils seulement, visible en pause, petit, sous le cadran (T3-3). */}
-                {isTool && (
-                  <Pressable
-                    testID="tool.reset"
-                    accessibilityRole="button"
-                    accessibilityLabel="reset"
-                    onPress={handleResetPress}
-                    disabled={!(snapshot.isPaused && !snapshot.running)}
-                    hitSlop={12}
-                    style={[styles.resetBtn, !(snapshot.isPaused && !snapshot.running) && styles.completionMessageHidden]}
-                  >
-                    <Text style={{ color: theme.colors.textSecondary, fontSize: rs(20, 'min') }}>{'\u21BA'}</Text>
-                  </Pressable>
-                )}
-                {/* Outil au repos : durées prêtes posées SUR le slot du message de
+                    <Text
+                      style={[
+                        styles.breatheInvitationText,
+                        !showBreatheInvitation && styles.completionMessageHidden,
+                      ]}
+                      numberOfLines={1}
+                      onPress={showBreatheInvitation ? handleBreatheInvitationTap : undefined}
+                      accessible={showBreatheInvitation}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('ambiances.breatheInvitation')}
+                    >
+                      {showBreatheInvitation ? t('ambiances.breatheInvitation') : ' '}
+                    </Text>
+                  </View>
+                  {/* Reset : outils seulement, visible en pause, petit, sous le cadran (T3-3). */}
+                  {isTool && (
+                    <Pressable
+                      testID="tool.reset"
+                      accessibilityRole="button"
+                      accessibilityLabel="reset"
+                      onPress={handleResetPress}
+                      disabled={!(snapshot.isPaused && !snapshot.running)}
+                      hitSlop={12}
+                      style={[styles.resetBtn, !(snapshot.isPaused && !snapshot.running) && styles.completionMessageHidden]}
+                    >
+                      <Text style={{ color: theme.colors.textSecondary, fontSize: rs(20, 'min') }}>{'\u21BA'}</Text>
+                    </Pressable>
+                  )}
+                  {/* Outil au repos : durées prêtes posées SUR le slot du message de
                       fin et du reset (tous deux invisibles au repos) — le passage
                       repos → séance ne déplace jamais le cadran. */}
-                {/* Presets fixes (T3-4) : au repos, dans tous les régimes et, au
+                  {/* Presets fixes (T3-4) : au repos, dans tous les régimes et, au
                     repos (estompés), sur l'accueil. */}
-                {!inSession && (
-                  <View style={styles.presetsOverlay}>
-                    <PresetChips
-                      presetsMin={ENOW_PRESETS_MIN}
-                      currentDuration={currentDuration}
-                      onSelect={(sec) => { setCurrentDuration(sec); markMomentEvent(MOMENT_EVENTS.DURATION_COMMIT_REST); }}
-                    />
-                  </View>
-                )}
-              </View>
-              <View ref={barRef} onLayout={handleBarLayout}>
-                <CompactRow
-                  onActivityTouch={firstRun.markActivityTouched}
-                  onColorTouch={firstRun.markColorTouched}
-                  markMomentEvent={markMomentEvent}
-                  lockDuration={ENOW_TOOL_DURATION_LOCKED && isTool && inSession}
-                />
-              </View>
-              {/* Une seule voix (Gate 0 26/08) : pendant que « garde ce
+                  {!inSession && (
+                    <View style={styles.presetsOverlay}>
+                      <PresetChips
+                        presetsMin={ENOW_PRESETS_MIN}
+                        currentDuration={currentDuration}
+                        onSelect={(sec) => { setCurrentDuration(sec); markMomentEvent(MOMENT_EVENTS.DURATION_COMMIT_REST); }}
+                      />
+                    </View>
+                  )}
+                </View>
+                <View ref={barRef} onLayout={handleBarLayout}>
+                  <CompactRow
+                    onActivityTouch={firstRun.markActivityTouched}
+                    onColorTouch={firstRun.markColorTouched}
+                    markMomentEvent={markMomentEvent}
+                    lockDuration={ENOW_TOOL_DURATION_LOCKED && isTool && inSession}
+                  />
+                </View>
+                {/* Une seule voix (Gate 0 26/08) : pendant que « garde ce
                   moment ? » parle à l'ancre coach, le dé s'efface — il
                   chevauchait la pastille, et proposer une distraction au
                   sommet émotionnel est un contresens. Opacité (pas un
                   démontage) : il garde sa place, rien ne bouge à l'écran. */}
-              {ENOW_DICE && (
-                <View
-                  style={showKeepMoment ? styles.distractionMuted : null}
-                  pointerEvents={showKeepMoment ? 'none' : 'auto'}
-                >
-                  <DistractionButton
-                    showLabel={showDistractionLabel}
-                    onDistraction={handleDistraction}
-                  />
-                </View>
-              )}
-            </Animated.View>
-          )}
+                {ENOW_DICE && (
+                  <View
+                    style={showKeepMoment ? styles.distractionMuted : null}
+                    pointerEvents={showKeepMoment ? 'none' : 'auto'}
+                  >
+                    <DistractionButton
+                      showLabel={showDistractionLabel}
+                      onDistraction={handleDistraction}
+                    />
+                  </View>
+                )}
+              </Animated.View>
+            )}
+          </View>
         </ScreenTapZone>
         {/* QA visuelle passe 5, bug 1 : la ligne coach (prêt ou astuce
             dormante) vivait dans le flux de `chromeBelow`, centré par
