@@ -1499,6 +1499,9 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
       // padding, le groupe cadran+rangée se centre sur une hauteur qui
       // inclut la zone cachée et paraît tassé vers le tray. On centre dans
       // l'espace LIBRE, le cadran respire symétriquement.
+      // T3-4 : en paysage seulement, la hauteur est trop courte — le cadran se
+      // centre dans l'espace au-dessus du volet fermé, sinon le volet le mord.
+      paddingBottom: isLandscape ? CLOSED_VISIBLE : 0,
     },
     // Les deux bandes égales de part et d'autre du cadran.
     centreSide: {
@@ -1514,6 +1517,9 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
     // volet fermé (portrait) ou à droite du cadran (paysage).
     chromeSide: {
       alignItems: 'center',
+      // Paysage : la bande à droite du cadran est plus étroite que la barre —
+      // réduite d'un cinquième, visuel seulement (T3-4, à juger sur capture).
+      transform: isLandscape ? [{ scale: 0.8 }] : [],
       // Pas de padding ici : sur une bande flex:1 (base 0), le padding compte
       // dans la base et décentrerait le cadran. La barre se colle au cadran ;
       // le volet fermé recouvre le bas de la bande.

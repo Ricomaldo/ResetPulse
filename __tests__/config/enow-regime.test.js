@@ -6,7 +6,7 @@ describe('resolveSketch — interrupteurs par régime (accueil dédié, 03/12)',
     expect(resolveSketch(regime)).toBe(SKETCH);
   });
 
-  const POSITIVE = ['ENOW_HANDLE', 'ENOW_GRADUATIONS', 'ENOW_DICE', 'ENOW_NONE_CHIP'];
+  const POSITIVE = ['ENOW_HANDLE', 'ENOW_GRADUATIONS', 'ENOW_DICE', 'ENOW_NONE_CHIP', 'ENOW_CHIP_RING'];
 
   it('libre : les booléens T3 à false (minuteur 3.0)', () => {
     const free = resolveSketch('free');

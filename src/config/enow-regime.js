@@ -36,6 +36,7 @@ const NEUTRAL_OVERRIDES = {
   ENOW_GRADUATIONS: true, // graduations et nombres rendus
   ENOW_DICE: true, // dé 🎲 rendu
   ENOW_NONE_CHIP: true, // pastille « • » (activité libre) : la barre est la même dans tous les régimes (T3-4, barre fixe)
+  ENOW_CHIP_RING: true, // même rendu des pastilles que dans les autres régimes (barre fixe)
   ENOW_LOCKED_SCALE: 60, // cadran-horloge de 60, plafond 60 (T3-4, Eric 03/12 : « descente + levier, plafond 60 ») — l'auto-échelle 2 h donnait le 118:53
   ENOW_HUB_LAYOUT: 'legacy',
 };
