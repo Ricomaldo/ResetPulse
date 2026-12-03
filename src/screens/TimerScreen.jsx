@@ -1473,7 +1473,10 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
     completionMessageWrap: {
       justifyContent: 'center',
       marginBottom: theme.spacing.sm,
-      minHeight: rs(24, 'min') + rs(18, 'min'),
+      // T3-4 : hauteur d'un preset (le slot les porte au repos), plus la
+      // réserve de deux lignes (message + invitation) : le cadran au centre
+      // de l'écran laisse juste la place de la barre au-dessus du volet.
+      minHeight: rs(46, 'min'),
     },
     breatheInvitationText: {
       color: theme.colors.textSecondary,
@@ -1501,6 +1504,11 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
     centreSide: {
       alignSelf: 'stretch',
       flex: 1,
+    },
+    diceSide: {
+      alignItems: 'center',
+      justifyContent: isLandscape ? 'center' : 'flex-end',
+      paddingBottom: isLandscape ? 0 : theme.spacing.sm,
     },
     // La bande de la barre : collée au cadran, dans l'espace au-dessus du
     // volet fermé (portrait) ou à droite du cadran (paysage).
@@ -1668,7 +1676,23 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
           {/* Cadran au centre de l'écran (T3-4, Eric 03/12) : deux bandes égales
               de part et d'autre — au-dessus / à gauche vide, en dessous / à
               droite la barre. */}
-          <View style={styles.centreSide} pointerEvents="none" />
+          <View style={[styles.centreSide, styles.diceSide]} pointerEvents="box-none">
+            {/* Le dé (libre) vit au-dessus du cadran depuis T3-4 : sous le cadran,
+                la place va à la barre, fixe d'un écran à l'autre. */}
+            {ENOW_DICE && !isFocus && (
+              <Animated.View style={chromeAnimatedStyle} pointerEvents={immersed ? 'none' : 'box-none'}>
+                <View
+                  style={showKeepMoment ? styles.distractionMuted : null}
+                  pointerEvents={showKeepMoment ? 'none' : 'auto'}
+                >
+                  <DistractionButton
+                    showLabel={showDistractionLabel}
+                    onDistraction={handleDistraction}
+                  />
+                </View>
+              </Animated.View>
+            )}
+          </View>
           {/* Le disque devient décor en immersion : transform pur
               (scale + recentrage vertical), zéro redraw du dial. */}
           <Animated.View
@@ -1736,19 +1760,24 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
                   {/* Reset : outils seulement, visible en pause, petit, sous le cadran (T3-3). */}
                   {/* Hors limiter / maintenir (accueil, libre), la place du reset
                       reste réservée : la barre ne bouge pas d'un écran à l'autre (T3-4). */}
-                  {!isTool && <View style={[styles.resetBtn, styles.completionMessageHidden]} />}
+                  {/* T3-4 : le reset se pose SUR le slot (comme les presets) — message
+                      de fin, reset et presets ne sont jamais visibles ensemble ; le
+                      slot reste court pour que la barre tienne au-dessus du volet
+                      avec le cadran au centre de l'écran. */}
                   {isTool && (
-                    <Pressable
-                      testID="tool.reset"
-                      accessibilityRole="button"
-                      accessibilityLabel="reset"
-                      onPress={handleResetPress}
-                      disabled={!(snapshot.isPaused && !snapshot.running)}
-                      hitSlop={12}
-                      style={[styles.resetBtn, !(snapshot.isPaused && !snapshot.running) && styles.completionMessageHidden]}
-                    >
-                      <Text style={{ color: theme.colors.textSecondary, fontSize: rs(20, 'min') }}>{'\u21BA'}</Text>
-                    </Pressable>
+                    <View style={styles.presetsOverlay} pointerEvents="box-none">
+                      <Pressable
+                        testID="tool.reset"
+                        accessibilityRole="button"
+                        accessibilityLabel="reset"
+                        onPress={handleResetPress}
+                        disabled={!(snapshot.isPaused && !snapshot.running)}
+                        hitSlop={12}
+                        style={[styles.resetBtn, !(snapshot.isPaused && !snapshot.running) && styles.completionMessageHidden]}
+                      >
+                        <Text style={{ color: theme.colors.textSecondary, fontSize: rs(20, 'min') }}>{'\u21BA'}</Text>
+                      </Pressable>
+                    </View>
                   )}
                   {/* Outil au repos : durées prêtes posées SUR le slot du message de
                       fin et du reset (tous deux invisibles au repos) — le passage
@@ -1773,22 +1802,6 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
                     lockDuration={ENOW_TOOL_DURATION_LOCKED && isTool && inSession}
                   />
                 </View>
-                {/* Une seule voix (Gate 0 26/08) : pendant que « garde ce
-                  moment ? » parle à l'ancre coach, le dé s'efface — il
-                  chevauchait la pastille, et proposer une distraction au
-                  sommet émotionnel est un contresens. Opacité (pas un
-                  démontage) : il garde sa place, rien ne bouge à l'écran. */}
-                {ENOW_DICE && (
-                  <View
-                    style={showKeepMoment ? styles.distractionMuted : null}
-                    pointerEvents={showKeepMoment ? 'none' : 'auto'}
-                  >
-                    <DistractionButton
-                      showLabel={showDistractionLabel}
-                      onDistraction={handleDistraction}
-                    />
-                  </View>
-                )}
               </Animated.View>
             )}
           </View>
