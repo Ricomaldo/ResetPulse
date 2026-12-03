@@ -1548,6 +1548,11 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
     chromeHidden: {
       opacity: 0,
     },
+    // Le slot prend la largeur de la barre : les presets posés dessus ne
+    // sont jamais comprimés (paysage, T3-4).
+    belowSlot: {
+      alignSelf: 'stretch',
+    },
     presetsOverlay: {
       ...StyleSheet.absoluteFillObject,
       justifyContent: 'center',
@@ -1738,7 +1743,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
                 }}
                 pointerEvents={immersed || isHome ? 'none' : 'auto'}
               >
-                <View>
+                <View style={styles.belowSlot}>
                   <View style={styles.completionMessageWrap}>
                     <Text
                       style={[styles.completionMessage, !snapshot.isCompleted && styles.completionMessageHidden]}
