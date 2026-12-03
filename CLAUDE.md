@@ -13,19 +13,17 @@
   On ne le touche pas. Il existe pour qu'on puisse regarder ce qui était.
 - La 3.0 est **en ligne sur les deux stores et gelée**. « Pas de 3.1 » est
   rouvert par la cible RP3.1 — à trancher, voir le devlog du 03/10.
-- **Build en main : T3-2**, installé sur l'iPhone d'Eric le 05/10 (tag
-  `enow-t3-build-2`, app « enow 2 », bundle `com.irimwebforge.enow2`), à
-  côté de la 3.0 et de T3-1 (`enow-t3-build-1`). Tag déplacé sur `c084cc8`
-  (roue en séance incluse). Crible rempli le 11/11. Son log d'intégration :
-  `_cockpit/missions/active/P0-build-t3-2.md`.
-- **En cours : T3-3** (accueil + deux outils, limiter se vide / maintenir
-  monte, icône 4d à deux ronds). Codé le 11/11 (`a94e372` → `fabf93c`,
-  **non poussé**), derrière les interrupteurs de `src/config/enow-sketch.js`.
-  **Pas encore contrôlé au doigt par Eric ni installé** ; six fourches en
-  attente de sa réponse. Reprendre par
-  `_cockpit/missions/active/P0-build-t3-3.md`, section « État au 02/12 ».
-  Le Lot 4 (bundle `com.irimwebforge.enow3`, prebuild `ios/enow3`) n'est
-  pas fait : d'ici là, le simulateur tourne sur `ios/enow2`.
+- **Build en main : T3-3**, installé sur l'iPhone d'Eric (Sagitarius-alpha)
+  le 03/12 (tag `enow-t3-build-3`, app « enow 3 », bundle
+  `com.irimwebforge.enow3`, icône à deux ronds), à côté de la 3.0, de T3-2
+  (« enow 2 », `enow-t3-build-2`) et de T3-1 (`enow-t3-build-1`).
+- **T3-3** : page d'accueil dédiée (« bonjour » + limiter → · maintenir ← ·
+  libre ↑), libre = minuteur 3.0, présentation sautée — derrière les
+  interrupteurs de `src/config/enow-sketch.js` et `src/config/enow-mode.js`.
+  **En attente : la vraie séance d'Eric et le crible T3-3**
+  (`_cockpit/findings/2026-12-03_crible-t3-3.md`). Reprendre par
+  `_cockpit/missions/active/P0-build-t3-3.md`, section « État au 03/12 »
+  (points ouverts à trancher par Eric).
 
 ## Ce qu'on fabrique
 
@@ -85,9 +83,15 @@ npm run ios / npm run android
 npm run test               # jest
 ```
 
-Le build iOS passe par Xcode (`ios/enow2.xcworkspace` depuis le prebuild
-du 05/10), jamais par EAS. Signature GUI pour les deux cibles (app +
-widget) après chaque prebuild propre. **Simulateur en Release
+Le build iOS passe par Xcode (`ios/enow3.xcworkspace` depuis le prebuild
+du 03/12), jamais par EAS. Signature GUI pour les deux cibles (app +
+widget `TimerActivity`) après chaque prebuild propre — Xcode signe avec
+l'équipe `YNG7STJX5U`, `app.json` porte encore `X22C5XKG29`. Sous Ruby 4,
+`pod install` exige `LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8`. iPhone :
+`xcodebuild -workspace ios/enow3.xcworkspace -scheme enow3 -configuration
+Release -destination 'id=<udid>' -allowProvisioningUpdates
+-derivedDataPath ios/build/device-release ENABLE_USER_SCRIPT_SANDBOXING=NO
+build`, puis `xcrun devicectl device install app --device <udid> <.app>`. **Simulateur en Release
 seulement** : `npx expo run:ios --configuration Release --no-bundler
 --device <udid>` — le Debug ne lie plus avec les pods précompilés de RN
 0.83 (`RCTPackagerConnection` manquant pour `expo-dev-launcher`). Le JS
