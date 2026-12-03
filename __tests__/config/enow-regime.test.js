@@ -20,9 +20,9 @@ describe('resolveSketch — interrupteurs par régime (accueil dédié, 03/12)',
     POSITIVE.forEach((key) => expect(free[key]).toBe(true));
   });
 
-  it('libre : échelle auto-scale et moyeu 3.0', () => {
+  it('libre : cadran-horloge de 60 (plafond, T3-4) et moyeu 3.0', () => {
     const free = resolveSketch('free');
-    expect(free.ENOW_LOCKED_SCALE).toBeNull();
+    expect(free.ENOW_LOCKED_SCALE).toBe(60);
     expect(free.ENOW_HUB_LAYOUT).not.toBe('stacked');
   });
 });

@@ -4,7 +4,8 @@
  * Les interrupteurs de `enow-sketch.js` sont globaux ; trois régimes coexistent
  * désormais derrière l'accueil :
  *   - « limiter » et « maintenir » : le sketch T3 tel quel ;
- *   - « libre » : le minuteur 3.0 classique — chaque interrupteur à sa valeur
+ *   - « libre » : le minuteur 3.0 classique (descente, levier, graduations), plafonné au
+ *     cadran-horloge de 60 depuis T3-4 — chaque interrupteur à sa valeur
  *     neutre (« tout à false / null → comportement 3.0 intact », cf. en-tête
  *     de enow-sketch.js — sauf les interrupteurs écrits en positif, cf.
  *     NEUTRAL_OVERRIDES).
@@ -26,7 +27,7 @@ const NEUTRAL_OVERRIDES = {
   ENOW_HANDLE: true, // poignée de durée rendue
   ENOW_GRADUATIONS: true, // graduations et nombres rendus
   ENOW_DICE: true, // dé 🎲 rendu
-  ENOW_LOCKED_SCALE: null, // auto-scale 3.0 (ADR-011)
+  ENOW_LOCKED_SCALE: 60, // cadran-horloge de 60, plafond 60 (T3-4, Eric 03/12 : « descente + levier, plafond 60 ») — l'auto-échelle 2 h donnait le 118:53
   ENOW_HUB_LAYOUT: 'legacy',
 };
 
