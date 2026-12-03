@@ -960,18 +960,23 @@ function TimerScreenContent({ mode, onHome }) {
     });
     return Gesture.Race(pan, single);
   }, [screenTap, swipe]);
-  // Libre (3.0) : le cadran garde son propre geste ; hors cadran, doigt vers le
-  // bas = retour à l'accueil.
-  const homeDownGesture = useMemo(() => Gesture.Pan()
-    .activeOffsetY(40)
+  // Libre (3.0) : le cadran règle la durée au doigt sur presque toute la largeur
+  // (son geste part à 10 pt) — le retour à l'accueil se tire donc depuis le haut :
+  // le temps affiché et la bande au-dessus du cadran. Un détecteur par zone,
+  // d'où la fabrique.
+  const makeHomeDownGesture = useCallback(() => Gesture.Pan()
+    .activeOffsetY(30)
     .failOffsetX([-25, 25])
     .onEnd((e) => {
       'worklet';
-      if (e.translationY > 80 || e.velocityY > 600) {
+      if (e.translationY > 70 || e.velocityY > 600) {
         runOnJS(swipe)('down');
       }
     }), [swipe]);
-  const screenZoneEnabled = ENOW_SCREEN_TAPS || (!isTool && !!onHome);
+  const homeDownGesture = useMemo(() => makeHomeDownGesture(), [makeHomeDownGesture]);
+  const homeDownTopGesture = useMemo(() => makeHomeDownGesture(), [makeHomeDownGesture]);
+  const pullDownHome = !isTool && !!onHome;
+  const screenZoneEnabled = ENOW_SCREEN_TAPS || pullDownHome;
   const screenZoneGesture = ENOW_SCREEN_TAPS ? screenGesture : homeDownGesture;
 
   // Seuil composé Focus (P2-Focus) : « 1re séance accomplie >= 30 min » —
@@ -1554,16 +1559,18 @@ function TimerScreenContent({ mode, onHome }) {
     >
       <View style={styles.container}>
         {!isFocus && (
-          <Animated.View
-            style={[styles.chromeAbove, chromeAnimatedStyle]}
-            onLayout={(e) => setAboveChromeHeight(e.nativeEvent.layout.height)}
-            pointerEvents={immersed ? 'none' : 'auto'}
-          >
-            {/* Libre (3.0) : temps en pur affichage (hotfix-porte-1). */}
-            <TopTime seconds={topTimeSeconds}
-              targetSeconds={topTargetSeconds}
-              onPress={isTool ? handleTopTimePress : null} />
-          </Animated.View>
+          <ScreenTapZone enabled={pullDownHome} gesture={homeDownTopGesture}>
+            <Animated.View
+              style={[styles.chromeAbove, chromeAnimatedStyle]}
+              onLayout={(e) => setAboveChromeHeight(e.nativeEvent.layout.height)}
+              pointerEvents={immersed ? 'none' : 'auto'}
+            >
+              {/* Libre (3.0) : temps en pur affichage (hotfix-porte-1). */}
+              <TopTime seconds={topTimeSeconds}
+                targetSeconds={topTargetSeconds}
+                onPress={isTool ? handleTopTimePress : null} />
+            </Animated.View>
+          </ScreenTapZone>
         )}
         <ScreenTapZone enabled={screenZoneEnabled} gesture={screenZoneGesture} style={styles.content}>
           {/* Le disque devient décor en immersion : transform pur
