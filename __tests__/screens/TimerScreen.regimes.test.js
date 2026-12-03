@@ -22,20 +22,15 @@ jest.mock('react-native-safe-area-context', () =>
 let capturedOnTimerRef = null;
 
 jest.mock('../../src/components/dial/TimeTimer', () => {
+  const { useSketch } = require('../../src/config/enow-regime');
   return function TimeTimerStub(props) {
     capturedOnTimerRef = props.onTimerRef;
-    return null;
-  };
-});
-// Le cadran lit son régime via useSketch : on le capte pour vérifier le jeu reçu.
-let capturedSketch = null;
-jest.mock('../../src/components/home/PresetChips', () => {
-  const { useSketch } = require('../../src/config/enow-regime');
-  return function PresetChipsStub() {
     capturedSketch = useSketch();
     return null;
   };
 });
+// Le cadran lit son régime via useSketch : on le capte (stub de TimeTimer).
+let capturedSketch = null;
 
 let capturedAsideProps = null;
 jest.mock('../../src/components/layout/AsideZone', () => (props) => {
@@ -174,11 +169,11 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
     capturedAsideProps = null;
   });
 
-  it('libre : le cadran reçoit tool null, pas de reset, presets au repos (fixes, T3-4)', async () => {
+  it('libre : le cadran reçoit tool null, pas de reset, aucun preset (T3-4)', async () => {
     const r = await mount({ regime: 'free', onHome: jest.fn() });
     expect(r.root.findByType(TimeTimer).props.tool).toBeNull();
     expect(r.root.findAllByProps({ testID: 'tool.reset' })).toHaveLength(0);
-    expect(capturedSketch).not.toBeNull(); // PresetChips monté
+    expect(r.root.findAllByProps({ testID: 'home.presets' })).toHaveLength(0);
     expect(capturedSketch.ENOW_LOCKED_SCALE).toBe(60);
   });
 
@@ -186,15 +181,15 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
     const r = await mount({ regime: null, onHome: jest.fn(), onOpenRegime: jest.fn() });
     expect(r.root.findAllByType(TimeTimer)).toHaveLength(0);
     expect(r.root.findAllByProps({ testID: 'home.centre' }).length).toBeGreaterThan(0);
-    expect(capturedSketch).not.toBeNull(); // presets fixes, présents dès l'accueil
+    expect(r.root.findAllByProps({ testID: 'home.presets' })).toHaveLength(0);
     expect(capturedAsideProps.dormant).toBe(true);
   });
 
-  it('accueil : un bouton affiche sa mémoire et le tap lance le régime', async () => {
+  it('accueil : un bouton porte son seul nom et le tap lance le régime', async () => {
     const onOpenRegime = jest.fn();
     const r = await mount({ regime: null, onHome: jest.fn(), onOpenRegime });
     const limit = r.root.findAll((n) => n.props.testID === 'home.regime.limit' && typeof n.props.onPress === 'function')[0];
-    expect(limit.props.accessibilityLabel).toBe('limiter, 6 min');
+    expect(limit.props.accessibilityLabel).toBe('limiter');
     await act(async () => {
       limit.props.onPress();
     });
@@ -213,7 +208,7 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
     jest.useRealTimers();
   });
 
-  it.each(['limit', 'maintain'])('%s : le cadran reçoit l’outil, durées prêtes au repos avec le sketch T3', async (regime) => {
+  it.each(['limit', 'maintain'])('%s : le cadran reçoit l’outil, avec le sketch T3', async (regime) => {
     const r = await mount({ regime, onHome: jest.fn() });
     expect(r.root.findByType(TimeTimer).props.tool).toBe(regime);
     expect(capturedSketch.ENOW_SCREEN_TAPS).toBe(true);

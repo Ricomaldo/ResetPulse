@@ -1795,7 +1795,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
                       repos → séance ne déplace jamais le cadran. */}
                   {/* Presets fixes (T3-4) : au repos, dans tous les régimes et, au
                     repos (estompés), sur l'accueil. */}
-                  {!inSession && (
+                  {!inSession && ENOW_PRESETS_MIN && ENOW_PRESETS_MIN.length > 0 && (
                     <View style={styles.presetsOverlay}>
                       <PresetChips
                         presetsMin={ENOW_PRESETS_MIN}

@@ -117,7 +117,9 @@ export const ENOW_SKIP_ONBOARDING = true;
 export const ENOW_HOME_DIAL = 'empty';
 
 /** Presets de durée de l'accueil, en minutes. */
-export const ENOW_PRESETS_MIN = [5, 15, 25, 45, 60];
+// T3-4 (Eric 04/12) : « Enlève les pastilles de preset de temps partout ». null = aucun preset ;
+// l'ancienne liste : [5, 15, 25, 45, 60].
+export const ENOW_PRESETS_MIN = null;
 
 /** Outil gauche « limiter » : le cadran-séance part plein et se vide (butée = vide). */
 export const ENOW_DRAIN_TOOL = true;
