@@ -1,7 +1,7 @@
 /**
- * @fileoverview Jeu d'interrupteurs SKETCH par mode du minuteur (accueil dédié, 03/12).
+ * @fileoverview Jeu d'interrupteurs SKETCH par régime (lexique R&D) (accueil dédié, 03/12).
  *
- * Les interrupteurs de `enow-sketch.js` sont globaux ; trois modes coexistent
+ * Les interrupteurs de `enow-sketch.js` sont globaux ; trois régimes coexistent
  * désormais derrière l'accueil :
  *   - « limiter » et « maintenir » : le sketch T3 tel quel ;
  *   - « libre » : le minuteur 3.0 classique — chaque interrupteur à sa valeur
@@ -10,13 +10,13 @@
  *     NEUTRAL_OVERRIDES).
  * Les composants lisent `useSketch()` au lieu d'importer les constantes. Hors
  * provider (tests, écrans tiers), le contexte vaut le sketch entier : rien ne
- * change pour qui ne pose pas de mode.
+ * change pour qui ne pose pas de régime.
  */
 import React, { createContext, useContext, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import * as SKETCH from './enow-sketch';
 
-export const TIMER_MODES = ['free', 'limit', 'maintain'];
+export const REGIMES = ['free', 'limit', 'maintain'];
 
 // Exceptions à « booléen → false » : les interrupteurs écrits en positif (« rendu »),
 // dont la 3.0 est la valeur true, et les valeurs non booléennes qui changent le
@@ -30,9 +30,9 @@ const NEUTRAL_OVERRIDES = {
   ENOW_HUB_LAYOUT: 'legacy',
 };
 
-/** Jeu d'interrupteurs résolu pour un mode. */
-export function resolveSketch(mode) {
-  if (mode !== 'free') {
+/** Jeu d'interrupteurs résolu pour un régime. */
+export function resolveSketch(regime) {
+  if (regime !== 'free') {
     return SKETCH;
   }
   const neutral = {};
@@ -45,15 +45,15 @@ export function resolveSketch(mode) {
 
 const SketchContext = createContext(SKETCH);
 
-export function SketchProvider({ mode, children }) {
-  const value = useMemo(() => resolveSketch(mode), [mode]);
+export function SketchProvider({ regime, children }) {
+  const value = useMemo(() => resolveSketch(regime), [regime]);
   return <SketchContext.Provider value={value}>{children}</SketchContext.Provider>;
 }
 
 SketchProvider.propTypes = {
   children: PropTypes.node,
-  mode: PropTypes.oneOf(TIMER_MODES).isRequired,
+  regime: PropTypes.oneOf(REGIMES).isRequired,
 };
 
-/** Interrupteurs du mode courant (le sketch entier hors provider). */
+/** Interrupteurs du régime courant (le sketch entier hors provider). */
 export const useSketch = () => useContext(SketchContext);

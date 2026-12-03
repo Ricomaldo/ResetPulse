@@ -50,7 +50,7 @@ import {
   Easing,
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
-import { useSketch } from '../../../config/enow-mode';
+import { useSketch } from '../../../config/enow-regime';
 
 const HALO_SCALE = 1.45;
 const HALO_OPACITY = 0.35;

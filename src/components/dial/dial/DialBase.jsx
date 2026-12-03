@@ -7,7 +7,7 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import Svg, { Circle, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { useSketch } from '../../../config/enow-mode';
+import { useSketch } from '../../../config/enow-regime';
 
 /**
  * DialBase - Static SVG elements (circles, graduations, numbers)

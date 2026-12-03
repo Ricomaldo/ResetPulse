@@ -22,7 +22,7 @@ import {
   getNextScaleUp,
   shouldEscalateOnRelease,
 } from '../../utils/scaleHelpers';
-import { useSketch } from '../../config/enow-mode';
+import { useSketch } from '../../config/enow-regime';
 
 // Mandat P1 (2e tentative, crash « Maximum update depth exceeded » au drag) :
 // chaque MOVE appelait setCurrentDuration → TimerConfigContext reconstruit

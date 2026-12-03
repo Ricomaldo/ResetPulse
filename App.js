@@ -95,7 +95,7 @@ function AppContent() {
         {screen === 'home' ? (
           <HomeScreen onSelectMode={openMode} />
         ) : (
-          <TimerScreen key={screen} mode={screen} onHome={ENOW_HOME ? goHome : undefined} />
+          <TimerScreen key={screen} regime={screen} onHome={ENOW_HOME ? goHome : undefined} />
         )}
       </Animated.View>
     </View>

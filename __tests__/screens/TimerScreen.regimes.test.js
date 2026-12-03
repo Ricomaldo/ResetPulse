@@ -1,5 +1,5 @@
 /**
- * @fileoverview TimerScreen — accueil dédié (03/12) : le mode vient de
+ * @fileoverview TimerScreen — accueil dédié (03/12) : le régime vient de
  * l'extérieur, libre = 3.0 (tool null, pas de reset), reset en pause rentre à
  * l'accueil, durées prêtes au repos de l'outil seulement.
  */
@@ -26,10 +26,10 @@ jest.mock('../../src/components/dial/TimeTimer', () => {
     return null;
   };
 });
-// Le cadran lit son mode via useSketch : on le capte pour vérifier le jeu reçu.
+// Le cadran lit son régime via useSketch : on le capte pour vérifier le jeu reçu.
 let capturedSketch = null;
 jest.mock('../../src/components/home/PresetChips', () => {
-  const { useSketch } = require('../../src/config/enow-mode');
+  const { useSketch } = require('../../src/config/enow-regime');
   return function PresetChipsStub() {
     capturedSketch = useSketch();
     return null;
@@ -157,29 +157,29 @@ async function mount(props) {
   return renderer;
 }
 
-describe('TimerScreen — modes de l’accueil dédié', () => {
+describe('TimerScreen — régimes de l’accueil dédié', () => {
   beforeEach(() => {
     capturedOnTimerRef = null;
     capturedSketch = null;
   });
 
   it('libre : le cadran reçoit tool null, ni reset ni durées prêtes', async () => {
-    const r = await mount({ mode: 'free', onHome: jest.fn() });
+    const r = await mount({ regime: 'free', onHome: jest.fn() });
     expect(r.root.findByType(TimeTimer).props.tool).toBeNull();
     expect(r.root.findAllByProps({ testID: 'tool.reset' })).toHaveLength(0);
     expect(capturedSketch).toBeNull(); // PresetChips non monté
   });
 
-  it.each(['limit', 'maintain'])('%s : le cadran reçoit l’outil, durées prêtes au repos avec le sketch T3', async (mode) => {
-    const r = await mount({ mode, onHome: jest.fn() });
-    expect(r.root.findByType(TimeTimer).props.tool).toBe(mode);
+  it.each(['limit', 'maintain'])('%s : le cadran reçoit l’outil, durées prêtes au repos avec le sketch T3', async (regime) => {
+    const r = await mount({ regime, onHome: jest.fn() });
+    expect(r.root.findByType(TimeTimer).props.tool).toBe(regime);
     expect(capturedSketch.ENOW_SCREEN_TAPS).toBe(true);
   });
 
   it('reset en pause rentre à l’accueil', async () => {
     jest.useFakeTimers();
     const onHome = jest.fn();
-    const r = await mount({ mode: 'limit', onHome });
+    const r = await mount({ regime: 'limit', onHome });
     const timer = makeTimer({ isPaused: true, elapsed: 30, remaining: 210 });
     await act(async () => {
       capturedOnTimerRef(timer);

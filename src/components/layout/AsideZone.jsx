@@ -58,7 +58,7 @@ import { usePremiumStatus } from '../../hooks/usePremiumStatus';
 import { useAmbiancesPrice } from '../../hooks/useAmbiancesPrice';
 import { useModalStack } from '../../contexts/ModalStackContext';
 import { rs } from '../../styles/responsive';
-import { useSketch } from '../../config/enow-mode';
+import { useSketch } from '../../config/enow-regime';
 import { fontWeights } from '../../theme/tokens';
 import haptics from '../../utils/haptics';
 import RitualsPanel from '../rituals/RitualsPanel';

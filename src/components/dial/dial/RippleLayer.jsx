@@ -10,7 +10,7 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useTimerConfig } from '../../../contexts/TimerConfigContext';
-import { useSketch } from '../../../config/enow-mode';
+import { useSketch } from '../../../config/enow-regime';
 import useRippleHalo from '../movements/useRippleHalo';
 
 const RIPPLE_OPACITY = 0.18;

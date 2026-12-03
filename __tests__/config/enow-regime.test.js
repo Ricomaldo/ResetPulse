@@ -1,9 +1,9 @@
 import * as SKETCH from '../../src/config/enow-sketch';
-import { resolveSketch } from '../../src/config/enow-mode';
+import { resolveSketch } from '../../src/config/enow-regime';
 
-describe('resolveSketch — interrupteurs par mode (accueil dédié, 03/12)', () => {
-  it.each(['limit', 'maintain'])('%s garde le sketch T3 tel quel', (mode) => {
-    expect(resolveSketch(mode)).toBe(SKETCH);
+describe('resolveSketch — interrupteurs par régime (accueil dédié, 03/12)', () => {
+  it.each(['limit', 'maintain'])('%s garde le sketch T3 tel quel', (regime) => {
+    expect(resolveSketch(regime)).toBe(SKETCH);
   });
 
   const POSITIVE = ['ENOW_HANDLE', 'ENOW_GRADUATIONS', 'ENOW_DICE'];

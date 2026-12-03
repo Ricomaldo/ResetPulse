@@ -7,7 +7,7 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import Svg, { Line } from 'react-native-svg';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { useSketch } from '../../../config/enow-mode';
+import { useSketch } from '../../../config/enow-regime';
 import { TIMER_VISUAL } from '../timerConstants';
 
 /**

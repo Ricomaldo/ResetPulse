@@ -39,7 +39,7 @@ import AsideZone, { CLOSED_VISIBLE } from '../components/layout/AsideZone';
 import FirstRunTips from '../components/first-run/FirstRunTips';
 import FirstRunThreshold from '../components/first-run/FirstRunThreshold';
 import { buildRitualApplyPayload, findRitualToKeep, deriveRitualName } from '../config/rituals';
-import { SketchProvider, TIMER_MODES, useSketch } from '../config/enow-mode';
+import { SketchProvider, REGIMES, useSketch } from '../config/enow-regime';
 import { MOMENT_VIERGE, MOMENT_EVENTS, nextMomentState } from '../config/moment';
 import { useRituals } from '../hooks/useRituals';
 import { useCustomActivities } from '../hooks/useCustomActivities';
@@ -564,7 +564,7 @@ function FocusHint() {
   );
 }
 
-function TimerScreenContent({ mode, onHome }) {
+function TimerScreenContent({ regime, onHome }) {
   const {
     ENOW_PRESETS_MIN, ENOW_ZEN, ENOW_ZEN_TOAST_MS, ENOW_SWIPE_LOCK_IN_SESSION, ENOW_WHEEL_IN_SESSION,
     ENOW_TOOL_DURATION_LOCKED, ENOW_RESET_GOES_HOME, ENOW_FILL_UP, ENOW_TAP_PAUSE, ENOW_DICE, ENOW_SCREEN_TAPS,
@@ -596,13 +596,13 @@ function TimerScreenContent({ mode, onHome }) {
     setCurrentActivity,
     setMode,
   } = useTimerConfig();
-  // Accueil dédié (03/12) : le mode vient de l'extérieur (App.js). « limiter » et
+  // Accueil dédié (03/12) : le régime vient de l'extérieur (App.js). « limiter » et
   // « maintenir » sont les outils T3 ; « libre » est le minuteur 3.0 (tool null,
   // interrupteurs neutres via useSketch). Zen : état local, non persisté.
   const [zen, setZen] = useState(false);
   const [toast, setToast] = useState(null);
   const isFocus = ENOW_ZEN ? zen : currentMode === 'focus';
-  const tool = mode === 'free' ? null : mode;
+  const tool = regime === 'free' ? null : regime;
   const isTool = tool != null;
   // porte-2 (retour Eric « le mode horizontal est complètement raté ») :
   // en paysage l'écran devient une RANGÉE — disque à gauche, chrome en
@@ -882,7 +882,7 @@ function TimerScreenContent({ mode, onHome }) {
   // vers la gauche ; depuis maintenir, vers la droite ; depuis libre, vers le bas.
   // Verrouillé en séance (on ne quitte que par reset en pause). Libre est le 3.0 :
   // ses interrupteurs T3 sont neutres, le verrou y est donc posé en dur.
-  const homeDirection = { limit: 'left', maintain: 'right', free: 'down' }[mode];
+  const homeDirection = { limit: 'left', maintain: 'right', free: 'down' }[regime];
   const swipe = useCallback((dir) => {
     if (!onHome || dir !== homeDirection) {
       return;
@@ -1753,26 +1753,26 @@ function TimerScreenContent({ mode, onHome }) {
 }
 
 TimerScreenContent.propTypes = {
-  mode: PropTypes.oneOf(TIMER_MODES).isRequired,
+  regime: PropTypes.oneOf(REGIMES).isRequired,
   onHome: PropTypes.func,
 };
 
 /**
  * @param {object} props
- * @param {'free'|'limit'|'maintain'} [props.mode] - mode du minuteur (défaut : maintenir)
+ * @param {'free'|'limit'|'maintain'} [props.regime] - régime (défaut : maintenir)
  * @param {Function} [props.onHome] - retour à l'accueil ; absent = pas d'accueil
  */
-export default function TimerScreen({ mode = 'maintain', onHome }) {
+export default function TimerScreen({ regime = 'maintain', onHome }) {
   return (
     <SafeAreaProvider>
-      <SketchProvider mode={mode}>
-        <TimerScreenContent mode={mode} onHome={onHome} />
+      <SketchProvider regime={regime}>
+        <TimerScreenContent regime={regime} onHome={onHome} />
       </SketchProvider>
     </SafeAreaProvider>
   );
 }
 
 TimerScreen.propTypes = {
-  mode: PropTypes.oneOf(TIMER_MODES),
+  regime: PropTypes.oneOf(REGIMES),
   onHome: PropTypes.func,
 };

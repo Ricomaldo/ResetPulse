@@ -19,7 +19,7 @@ import { rs } from '../styles/responsive';
 import haptics from '../utils/haptics';
 
 /** Geste d'accueil → mode. */
-export const SWIPE_TO_MODE = { right: 'limit', left: 'maintain', up: 'free' };
+export const SWIPE_TO_REGIME = { right: 'limit', left: 'maintain', up: 'free' };
 
 function ModeButton({ mode, label, hint, onPress, primary }) {
   const theme = useTheme();
@@ -70,7 +70,7 @@ function HomeScreenContent({ onSelectMode }) {
         .direction(direction)
         .onEnd(() => {
           'worklet';
-          runOnJS(onSelectMode)(SWIPE_TO_MODE[name]);
+          runOnJS(onSelectMode)(SWIPE_TO_REGIME[name]);
         });
     return Gesture.Exclusive(
       fling(Directions.RIGHT, 'right'),

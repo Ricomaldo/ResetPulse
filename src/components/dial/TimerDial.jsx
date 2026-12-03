@@ -43,7 +43,7 @@ import DialProgress from './dial/DialProgress';
 import RippleLayer from './dial/RippleLayer';
 import DialGraduations from './dial/DialGraduations';
 import DialCenter from './dial/DialCenter';
-import { useSketch } from '../../config/enow-mode';
+import { useSketch } from '../../config/enow-regime';
 import Svg, { Circle, Line, Defs, RadialGradient, Stop } from 'react-native-svg';
 
 /**

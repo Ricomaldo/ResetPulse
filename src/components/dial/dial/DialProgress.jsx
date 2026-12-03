@@ -9,7 +9,7 @@ import { Animated } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useDialOrientation } from '../../../hooks/useDialOrientation';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { useSketch } from '../../../config/enow-mode';
+import { useSketch } from '../../../config/enow-regime';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const AnimatedPath = Animated.createAnimatedComponent(Path);
