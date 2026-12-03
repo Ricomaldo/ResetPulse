@@ -1,0 +1,54 @@
+/**
+ * @fileoverview Jeu d'interrupteurs SKETCH par mode du minuteur (accueil dédié, 03/12).
+ *
+ * Les interrupteurs de `enow-sketch.js` sont globaux ; trois modes coexistent
+ * désormais derrière l'accueil :
+ *   - « limiter » et « maintenir » : le sketch T3 tel quel ;
+ *   - « libre » : le minuteur 3.0 classique — chaque interrupteur à sa valeur
+ *     neutre (« tout à false / null → comportement 3.0 intact », cf. en-tête
+ *     de enow-sketch.js).
+ * Les composants lisent `useSketch()` au lieu d'importer les constantes. Hors
+ * provider (tests, écrans tiers), le contexte vaut le sketch entier : rien ne
+ * change pour qui ne pose pas de mode.
+ */
+import React, { createContext, useContext, useMemo } from 'react';
+import PropTypes from 'prop-types';
+import * as SKETCH from './enow-sketch';
+
+export const TIMER_MODES = ['free', 'limit', 'maintain'];
+
+// Valeurs neutres non booléennes : celles qui, à leur valeur T3, changent le rendu.
+// Les réglages numériques (opacités, périodes…) ne jouent que sous un booléen
+// déjà neutralisé ; ils restent tels quels.
+const NEUTRAL_OVERRIDES = {
+  ENOW_LOCKED_SCALE: null, // auto-scale 3.0 (ADR-011)
+  ENOW_HUB_LAYOUT: 'legacy',
+};
+
+/** Jeu d'interrupteurs résolu pour un mode. */
+export function resolveSketch(mode) {
+  if (mode !== 'free') {
+    return SKETCH;
+  }
+  const neutral = {};
+  Object.keys(SKETCH).forEach((key) => {
+    const value = SKETCH[key];
+    neutral[key] = typeof value === 'boolean' ? false : value;
+  });
+  return { ...neutral, ...NEUTRAL_OVERRIDES };
+}
+
+const SketchContext = createContext(SKETCH);
+
+export function SketchProvider({ mode, children }) {
+  const value = useMemo(() => resolveSketch(mode), [mode]);
+  return <SketchContext.Provider value={value}>{children}</SketchContext.Provider>;
+}
+
+SketchProvider.propTypes = {
+  children: PropTypes.node,
+  mode: PropTypes.oneOf(TIMER_MODES).isRequired,
+};
+
+/** Interrupteurs du mode courant (le sketch entier hors provider). */
+export const useSketch = () => useContext(SketchContext);

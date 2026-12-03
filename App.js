@@ -1,6 +1,7 @@
 // App.js
-import React, { useEffect, useState } from 'react';
-import { StatusBar, View, StyleSheet } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { StatusBar, View, StyleSheet, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -18,6 +19,8 @@ import { RitualsProvider } from './src/contexts/RitualsContext';
 import { ModalStackProvider } from './src/contexts/ModalStackContext';
 import ModalStackRenderer from './src/components/modals/ModalStackRenderer';
 import TimerScreen from './src/screens/TimerScreen';
+import HomeScreen from './src/screens/HomeScreen';
+import { ENOW_HOME } from './src/config/enow-sketch';
 import { ErrorBoundary } from './src/components/layout';
 import Analytics from './src/services/analytics';
 import logger from './src/utils/logger';
@@ -29,20 +32,72 @@ const FIRST_RUN_COMPLETED_KEY = '@ResetPulse:hasSeenFirstRun';
 // Seuil (ADR-016 §1, 2 écrans chaleureux) — cf. src/hooks/useFirstRun.js
 const THRESHOLD_COMPLETED_KEY = '@ResetPulse:hasSeenThreshold';
 
+// Accueil dédié (03/12) : aiguillage accueil ↔ minuteur, sans bibliothèque de
+// navigation (trois destinations, pas de module natif à ajouter). L'écran
+// entrant glisse depuis le côté du geste qui l'appelle.
+const SCREEN_SLIDE_MS = 280;
+// Point de départ de l'écran entrant, en fraction d'écran (x, y).
+const ENTRY_FROM = {
+  limit: [-1, 0], // doigt vers la droite : limiter arrive de la gauche
+  maintain: [1, 0], // doigt vers la gauche : maintenir arrive de la droite
+  free: [0, 1], // doigt vers le haut : libre arrive du bas
+};
+// Retour à l'accueil : le geste inverse, l'accueil arrive du côté opposé.
+const HOME_FROM = {
+  limit: [1, 0],
+  maintain: [-1, 0],
+  free: [0, -1],
+};
+
 function AppContent() {
   const theme = useTheme();
+  const { width, height } = useWindowDimensions();
+  // 'home' ou le mode du minuteur ('free' | 'limit' | 'maintain').
+  const [screen, setScreen] = useState(ENOW_HOME ? 'home' : 'maintain');
+  const offsetX = useSharedValue(0);
+  const offsetY = useSharedValue(0);
 
   useEffect(() => {
     logger.boot.visible();
   }, []);
 
+  const slideFrom = useCallback(([fx, fy]) => {
+    offsetX.value = fx * width;
+    offsetY.value = fy * height;
+    offsetX.value = withTiming(0, { duration: SCREEN_SLIDE_MS });
+    offsetY.value = withTiming(0, { duration: SCREEN_SLIDE_MS });
+  }, [offsetX, offsetY, width, height]);
+
+  const openMode = useCallback((mode) => {
+    slideFrom(ENTRY_FROM[mode]);
+    setScreen(mode);
+  }, [slideFrom]);
+
+  const goHome = useCallback(() => {
+    if (screen === 'home') {
+      return;
+    }
+    slideFrom(HOME_FROM[screen]);
+    setScreen('home');
+  }, [screen, slideFrom]);
+
+  const slideStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: offsetX.value }, { translateY: offsetY.value }],
+  }));
+
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <StatusBar
         barStyle={theme.isDark ? 'light-content' : 'dark-content'}
         backgroundColor={theme.colors.background}
       />
-      <TimerScreen />
+      <Animated.View style={[styles.container, slideStyle]}>
+        {screen === 'home' ? (
+          <HomeScreen onSelectMode={openMode} />
+        ) : (
+          <TimerScreen key={screen} mode={screen} onHome={ENOW_HOME ? goHome : undefined} />
+        )}
+      </Animated.View>
     </View>
   );
 }

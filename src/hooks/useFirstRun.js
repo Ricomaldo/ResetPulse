@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { usePersistedState } from './usePersistedState';
 import logger from '../utils/logger';
+import { ENOW_SKIP_ONBOARDING } from '../config/enow-sketch';
 
 const STORAGE_KEY = '@ResetPulse:hasSeenFirstRun';
 // ADR-016 §1 — flag distinct pour le seuil (2 écrans chaleureux), qui ne se
@@ -59,6 +60,23 @@ export const useFirstRun = () => {
   // Le seuil (ADR-016 §1) ne se rejoue jamais — un seul geste de sortie
   // (le CTA de la page 2), pas de skip distinct.
   const completeThreshold = () => setHasSeenThreshold(true);
+
+  // Accueil dédié (03/12) : la présentation est sautée — seuil et tips tenus
+  // pour vus, sans toucher aux flags persistés (rien n'est supprimé).
+  if (ENOW_SKIP_ONBOARDING) {
+    return {
+      isLoading: false,
+      hasSeenFirstRun: true,
+      hasSeenThreshold: true,
+      moment: null,
+      markActivityTouched,
+      markDialTouched,
+      markColorTouched,
+      completeFirstRun,
+      skipFirstRun,
+      completeThreshold,
+    };
+  }
 
   return {
     isLoading,

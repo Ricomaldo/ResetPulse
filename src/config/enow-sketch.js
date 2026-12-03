@@ -92,8 +92,12 @@ export const ENOW_HALO_WAVE = true;
 
 // --- Build T3-3 : l'accueil et les deux outils (collecteur T3-3, 11/11) ---
 
-/** Écran d'accueil à chaque ouverture : durée + intention, démarrage rapide, swipe vers deux outils. */
+/** Écran d'accueil dédié (HomeScreen) à chaque ouverture : bonjour + trois modes (libre, limiter, maintenir).
+ *  false = l'app s'ouvre sur le minuteur, mode « maintenir ». (Accueil dédié, 03/12.) */
 export const ENOW_HOME = true;
+
+/** Présentation (seuil + tips de première fois) sautée : obsolète, à refaire avec la thèse produit (03/12). */
+export const ENOW_SKIP_ONBOARDING = true;
 
 /** Cadran à l'accueil au repos : 'empty' (vide) ou 'full' (plein). */
 export const ENOW_HOME_DIAL = 'empty';

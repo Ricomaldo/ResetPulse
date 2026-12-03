@@ -4,6 +4,13 @@ import { useFirstRun } from '../../src/hooks/useFirstRun';
 
 const mockSetHasSeenFirstRun = jest.fn();
 
+// Ce fichier teste la présentation elle-même : elle n'est pas sautée ici
+// (le saut, ENOW_SKIP_ONBOARDING, a son propre test).
+jest.mock('../../src/config/enow-sketch', () => ({
+  ...jest.requireActual('../../src/config/enow-sketch'),
+  ENOW_SKIP_ONBOARDING: false,
+}));
+
 jest.mock('../../src/hooks/usePersistedState', () => ({
   usePersistedState: jest.fn(() => [false, mockSetHasSeenFirstRun, false]),
 }));

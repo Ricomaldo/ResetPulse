@@ -28,6 +28,7 @@ describe('enow-sketch flags', () => {
     ['ENOW_GHOST_OPACITY', 'number'],
     ['ENOW_SNAP_MIN_VELOCITY', 'number'],
     ['ENOW_HOME', 'boolean'],
+    ['ENOW_SKIP_ONBOARDING', 'boolean'],
     ['ENOW_HOME_DIAL', 'string'],
     ['ENOW_DRAIN_TOOL', 'boolean'],
     ['ENOW_HUB_LAYOUT', 'string'],

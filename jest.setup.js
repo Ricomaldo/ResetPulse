@@ -233,6 +233,7 @@ jest.mock('react-native-gesture-handler', () => {
         Tap: chain,
         LongPress: chain,
         Pan: chain,
+        Fling: chain,
         Race: chain,
         Exclusive: chain,
         Simultaneous: chain,
@@ -244,7 +245,7 @@ jest.mock('react-native-gesture-handler', () => {
     Swipeable: View,
     DrawerLayout: View,
     State: {},
-    Directions: {},
+    Directions: { RIGHT: 1, LEFT: 2, UP: 4, DOWN: 8 },
   };
 });
 
