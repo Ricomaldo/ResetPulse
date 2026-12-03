@@ -22,8 +22,9 @@ export const ENOW_LOCKED_SCALE = 60;
  *  nombres et bordure en encre, poignée gris foncé, fantôme gris clair. */
 export const ENOW_GHOST_OPACITY = 0.45;
 
-/** Au lancement, durée à zéro : repos sans preset (retour Eric 21/09). */
-export const ENOW_START_EMPTY = true;
+/** Au lancement, durée à zéro : repos sans preset (retour Eric 21/09).
+ *  Coupé en T3-4 (03/12) : chaque régime garde sa mémoire, le lancement ne l'efface plus. */
+export const ENOW_START_EMPTY = false;
 
 /** Tap central = pause / reprise ; double tap = réinitialisation (retour Eric 21/09). */
 export const ENOW_TAP_PAUSE = true;
@@ -95,6 +96,19 @@ export const ENOW_HALO_WAVE = true;
 /** Écran d'accueil dédié (HomeScreen) à chaque ouverture : bonjour + trois modes (libre, limiter, maintenir).
  *  false = l'app s'ouvre sur le minuteur, mode « maintenir ». (Accueil dédié, 03/12.) */
 export const ENOW_HOME = true;
+
+/** Mémoire par régime (T3-4, 03/12, Eric : « les valeurs des modes doivent être distinctes ») :
+ *  valeurs de départ de chaque régime — durée (minutes) et couleur (palette serenity), sans activité.
+ *  « 6 et 60, 37 en libre ». null = un seul réglage partagé (T3-3). */
+export const ENOW_REGIME_DEFAULTS = {
+  limit: { durationMin: 6, color: '#D4A853' }, // or
+  maintain: { durationMin: 60, color: '#97DFC6' }, // vert d'eau
+  free: { durationMin: 37, color: '#7D9B5E' }, // vert sauge
+};
+
+/** Plafond de durée de chaque régime, en secondes (cadran-horloge de 60). Au chargement, une
+ *  mémoire au-delà y est ramenée (le 118:53 de T3-3 venait de l'auto-échelle 2 h de libre). */
+export const ENOW_REGIME_MAX_DURATION = 3600;
 
 /** Présentation (seuil + tips de première fois) sautée : obsolète, à refaire avec la thèse produit (03/12). */
 export const ENOW_SKIP_ONBOARDING = true;

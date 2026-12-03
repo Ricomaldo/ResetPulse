@@ -1,0 +1,83 @@
+// TimerConfigContext — mémoire par régime (T3-4, 03/12).
+//
+// Eric : « les valeurs des modes doivent être distinctes ». Chaque régime
+// (limiter, maintenir, libre) a son blob et ses valeurs de départ
+// (ENOW_REGIME_DEFAULTS : 6 / 60 / 37 min, or / vert d'eau / vert sauge) ;
+// ce qu'on règle dans un régime ne fuit pas vers un autre ; le provider
+// reste monté quand le régime change.
+//
+// usePersistedObject est simulé par un état React par clé (sans AsyncStorage) :
+// on teste l'aiguillage du contexte, pas la persistance.
+import React, { useState } from 'react';
+import { renderHook, act } from '../test-utils';
+import { TimerConfigProvider, useTimerConfig } from '../../src/contexts/TimerConfigContext';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock')
+);
+
+const mockSeeds = {};
+jest.mock('../../src/hooks/usePersistedState', () => ({
+  usePersistedObject: (key, defaultValues) => {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    const [values, setValues] = require('react').useState(() => mockSeeds[key] || defaultValues);
+    return { values, setValues, updateValue: jest.fn(), isLoading: false };
+  },
+}));
+
+let setRegimeOutside;
+function RegimeWrapper({ children }) {
+  const [regime, setRegime] = useState('limit');
+  setRegimeOutside = setRegime;
+  return <TimerConfigProvider regime={regime}>{children}</TimerConfigProvider>;
+}
+
+describe('TimerConfigContext — mémoire par régime', () => {
+  beforeEach(() => {
+    Object.keys(mockSeeds).forEach((k) => delete mockSeeds[k]);
+  });
+
+  it('chaque régime part sur ses valeurs : limiter 6 min or, maintenir 60 min vert d’eau, libre 37 min sauge', () => {
+    const { result } = renderHook(() => useTimerConfig(), { wrapper: RegimeWrapper });
+    expect(result.current.regime).toBe('limit');
+    expect(result.current.timer.currentDuration).toBe(360);
+    expect(result.current.timer.currentActivity).toBeNull();
+    expect(result.current.palette.currentColor).toBe('#D4A853');
+
+    act(() => setRegimeOutside('maintain'));
+    expect(result.current.timer.currentDuration).toBe(3600);
+    expect(result.current.palette.currentColor).toBe('#97DFC6');
+
+    act(() => setRegimeOutside('free'));
+    expect(result.current.timer.currentDuration).toBe(37 * 60);
+    expect(result.current.palette.currentColor).toBe('#7D9B5E');
+  });
+
+  it('un réglage dans limiter ne fuit pas vers maintenir, et limiter le retrouve', () => {
+    const { result } = renderHook(() => useTimerConfig(), { wrapper: RegimeWrapper });
+    act(() => result.current.setCurrentDuration(900));
+    act(() => result.current.setColorByValue('#8B7D72'));
+
+    act(() => setRegimeOutside('maintain'));
+    expect(result.current.timer.currentDuration).toBe(3600);
+    expect(result.current.palette.currentColor).toBe('#97DFC6');
+
+    act(() => setRegimeOutside('limit'));
+    expect(result.current.timer.currentDuration).toBe(900);
+    expect(result.current.palette.currentColor).toBe('#8B7D72');
+  });
+
+  it('regimeMemory expose les trois mémoires, quel que soit le régime actif', () => {
+    const { result } = renderHook(() => useTimerConfig(), { wrapper: RegimeWrapper });
+    act(() => result.current.setCurrentDuration(600));
+    expect(result.current.regimeMemory.limit.duration).toBe(600);
+    expect(result.current.regimeMemory.maintain.duration).toBe(3600);
+    expect(result.current.regimeMemory.free.color).toBe('#7D9B5E');
+  });
+
+  it('une mémoire au-delà du cadran-horloge de 60 est ramenée à 60 min (le 118:53 de T3-3)', () => {
+    const { result } = renderHook(() => useTimerConfig(), { wrapper: RegimeWrapper });
+    act(() => result.current.setCurrentDuration(7133));
+    expect(result.current.timer.currentDuration).toBe(3600);
+  });
+});

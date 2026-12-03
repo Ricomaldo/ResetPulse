@@ -27,7 +27,7 @@
  */
 
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { ENOW_START_EMPTY, ENOW_DEFAULT_DURATION, ENOW_HALO_DEFAULT_ON, ENOW_HALO_RIPPLE_DEFAULT, ENOW_HALO_PERIOD_DEFAULT } from '../config/enow-sketch';
+import { ENOW_START_EMPTY, ENOW_DEFAULT_DURATION, ENOW_HALO_DEFAULT_ON, ENOW_HALO_RIPPLE_DEFAULT, ENOW_HALO_PERIOD_DEFAULT, ENOW_REGIME_DEFAULTS, ENOW_REGIME_MAX_DURATION } from '../config/enow-sketch';
 import PropTypes from 'prop-types';
 import logger from '../utils/logger';
 import { usePersistedObject } from '../hooks/usePersistedState';
@@ -42,13 +42,21 @@ const TimerConfigContext = createContext(null);
 
 // Storage keys
 const NEW_STORAGE_KEY = '@ResetPulse:config';
+// Mémoire par régime (T3-4, 03/12) : un blob par régime, même schéma que le
+// blob global. Le blob global reste celui du provider sans régime (App.js,
+// DevFab, tests).
+export const REGIME_STORAGE_KEYS = {
+  limit: '@ResetPulse:config:limit',
+  maintain: '@ResetPulse:config:maintain',
+  free: '@ResetPulse:config:free',
+};
 
 /**
  * Provider for consolidated timer configuration
  * @param {React.ReactNode} children - Components to wrap
  * @returns {React.ReactElement}
  */
-export const TimerConfigProvider = ({ children }) => {
+export const TimerConfigProvider = ({ children, regime = null }) => {
   const hasLoggedBoot = useRef(false);
 
   // Transient state (not persisted)
@@ -158,12 +166,53 @@ export const TimerConfigProvider = ({ children }) => {
     };
   };
 
-  // Persisted state using new single-key strategy
-  const { values, setValues, isLoading } = usePersistedObject(
-    NEW_STORAGE_KEY,
-    getDefaultValues(),
-    { migrate: migrateConfigSchema }
-  );
+  // Valeurs de départ d'un régime : défauts communs + durée et couleur propres,
+  // sans activité (ENOW_REGIME_DEFAULTS).
+  const getRegimeDefaultValues = (r) => {
+    const base = getDefaultValues();
+    const own = ENOW_REGIME_DEFAULTS && ENOW_REGIME_DEFAULTS[r];
+    if (!own) {
+      return base;
+    }
+    return {
+      ...base,
+      timer: { ...base.timer, currentDuration: own.durationMin * 60, currentActivity: null },
+      palette: { ...base.palette, currentColor: own.color },
+    };
+  };
+
+  // Persisted state using new single-key strategy. Quatre blobs chargés à
+  // nombre fixe d'appels (règle des hooks) : le global et un par régime. Le
+  // provider reste monté quand le régime change — seul le blob actif bascule.
+  const globalStore = usePersistedObject(NEW_STORAGE_KEY, getDefaultValues(), { migrate: migrateConfigSchema });
+  const limitStore = usePersistedObject(REGIME_STORAGE_KEYS.limit, getRegimeDefaultValues('limit'), { migrate: migrateConfigSchema });
+  const maintainStore = usePersistedObject(REGIME_STORAGE_KEYS.maintain, getRegimeDefaultValues('maintain'), { migrate: migrateConfigSchema });
+  const freeStore = usePersistedObject(REGIME_STORAGE_KEYS.free, getRegimeDefaultValues('free'), { migrate: migrateConfigSchema });
+  const regimeStores = { limit: limitStore, maintain: maintainStore, free: freeStore };
+  const activeStore = (regime && regimeStores[regime]) || globalStore;
+  const { values, setValues } = activeStore;
+  const isLoading = globalStore.isLoading || limitStore.isLoading || maintainStore.isLoading || freeStore.isLoading;
+
+  // Plafond par régime : une mémoire au-delà du cadran-horloge de 60 y est
+  // ramenée au chargement (le 118:53 de T3-3, auto-échelle 2 h de libre).
+  useEffect(() => {
+    if (!regime || isLoading || !ENOW_REGIME_MAX_DURATION) {
+      return;
+    }
+    if (values.timer.currentDuration > ENOW_REGIME_MAX_DURATION) {
+      setValues((prev) => ({ ...prev, timer: { ...prev.timer, currentDuration: ENOW_REGIME_MAX_DURATION } }));
+    }
+  }, [regime, isLoading, values.timer.currentDuration, setValues]);
+
+  // Mémoire des trois régimes, en lecture seule (boutons de l'accueil).
+  const regimeMemory = useMemo(() => {
+    const read = (store) => ({
+      duration: store.values.timer.currentDuration,
+      activity: store.values.timer.currentActivity,
+      color: store.values.palette.currentColor,
+    });
+    return { limit: read(limitStore), maintain: read(maintainStore), free: read(freeStore) };
+  }, [limitStore.values, maintainStore.values, freeStore.values]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // SKETCH enow (temps 3) : au lancement, durée à zéro — repos sans preset,
   // le blob persisté ne dicte plus la première vue (retour Eric 21/09).
@@ -277,6 +326,9 @@ export const TimerConfigProvider = ({ children }) => {
       flashActivity,
       isLoading,
     },
+    // Régime actif (null hors régime) et mémoire des trois (T3-4).
+    regime,
+    regimeMemory,
 
     // === ACTIONS ===
     // Reset complet aux défauts (outil dev « Vanilla », 07/08). Le provider
@@ -284,7 +336,7 @@ export const TimerConfigProvider = ({ children }) => {
     // AsyncStorage + remonter ne remet donc PAS activité/durée/couleur à zéro.
     // C'est cette action, appelée par le DevFab, qui le fait.
     resetToDefaults: () => {
-      setValues(getDefaultValues());
+      setValues(regime ? getRegimeDefaultValues(regime) : getDefaultValues());
     },
     // Timer
     setCurrentActivity: (activity) => {
@@ -527,7 +579,7 @@ export const TimerConfigProvider = ({ children }) => {
     // Transient
     setFlashActivity,
     handleActivitySelect,
-  }), [values, setValues, flashActivity, isLoading, paletteData, derivedScaleMode, setFlashActivity, handleActivitySelect]);
+  }), [values, setValues, flashActivity, isLoading, paletteData, derivedScaleMode, setFlashActivity, handleActivitySelect, regime, regimeMemory]);
 
   // Block children render until loaded
   if (isLoading) {
@@ -544,6 +596,7 @@ export const TimerConfigProvider = ({ children }) => {
 
 TimerConfigProvider.propTypes = {
   children: PropTypes.node.isRequired,
+  regime: PropTypes.oneOf(['limit', 'maintain', 'free']),
 };
 
 /**
