@@ -13,17 +13,19 @@
   On ne le touche pas. Il existe pour qu'on puisse regarder ce qui était.
 - La 3.0 est **en ligne sur les deux stores et gelée**. « Pas de 3.1 » est
   rouvert par la cible RP3.1 — à trancher, voir le devlog du 03/10.
-- **Build en main : T3-3**, installé sur l'iPhone d'Eric (Sagitarius-alpha)
-  le 03/12 (tag `enow-t3-build-3`, app « enow 3 », bundle
-  `com.irimwebforge.enow3`, icône à deux ronds), à côté de la 3.0, de T3-2
-  (« enow 2 », `enow-t3-build-2`) et de T3-1 (`enow-t3-build-1`).
-- **T3-3** : page d'accueil dédiée (« bonjour » + limiter → · maintenir ← ·
-  libre ↑), libre = minuteur 3.0, présentation sautée — derrière les
-  interrupteurs de `src/config/enow-sketch.js` et `src/config/enow-mode.js`.
-  **En attente : la vraie séance d'Eric et le crible T3-3**
-  (`_cockpit/findings/2026-12-03_crible-t3-3.md`). Reprendre par
-  `_cockpit/missions/active/P0-build-t3-3.md`, section « État au 03/12 »
-  (points ouverts à trancher par Eric).
+- **Build en cours : T3-4** (03/12, « enow 4 », bundle
+  `com.irimwebforge.enow4`, icône deux ronds en miroir, vert de T3-1, tag
+  `enow-t3-build-4`). Cinq apps sur l'iPhone d'Eric (Sagitarius-alpha) :
+  RP3, T3-1 « enow », T3-2 « enow 2 », T3-3 « enow 3 », T3-4 « enow 4 ».
+- **T3-4** : un seul écran. L'écran d'accueil (« bonjour », « comment
+  veux-tu canaliser ton énergie ? », trois régimes avec leur mémoire) est
+  le centre ; barre, presets et volet fixes, au repos sur l'accueil. Tap
+  sur un régime = lancement, glissement = réglage. Une mémoire par régime
+  (`TimerConfigContext`, prop `regime`). Cadran au centre de l'écran.
+  Interrupteurs : `src/config/enow-sketch.js` et `src/config/enow-regime.js`.
+  Reprendre par `_cockpit/missions/active/P0-build-t3-4.md` ; crible
+  `_cockpit/findings/2026-12-03_crible-t3-4.md`. T3-3 est clos sans séance
+  (`P0-build-t3-3.md`, crible T3-3).
 
 ## Ce qu'on fabrique
 
@@ -38,7 +40,10 @@ Le détail vit dans `_cockpit/rd/` (lexique, registre, collecteurs), pas ici.
 ## Langage
 
 Le lexique R&D (`_cockpit/rd/lexique-rd-rp3-enow.md`) fait foi. La thèse
-parle français, le dev anglais — chaque terme a son équivalent. « RP4 » ne
+parle français, le dev anglais — chaque terme a son équivalent. **Parler
+et écrire avec ses mots** (rappel d'Eric, 03/12) : régime (pas « mode »,
+déjà pris par Standard / Focus), preset, compteur, poignée / levier,
+moyeu, réglage → lancement → séance → terme. « RP4 » ne
 désigne plus rien. « T3 » seul désigne le temps 3 ; un build se nomme Tx-n.
 
 ## Le juge
@@ -83,12 +88,12 @@ npm run ios / npm run android
 npm run test               # jest
 ```
 
-Le build iOS passe par Xcode (`ios/enow3.xcworkspace` depuis le prebuild
+Le build iOS passe par Xcode (`ios/enow4.xcworkspace` depuis le prebuild
 du 03/12), jamais par EAS. Signature GUI pour les deux cibles (app +
 widget `TimerActivity`) après chaque prebuild propre — Xcode signe avec
 l'équipe `YNG7STJX5U`, `app.json` porte encore `X22C5XKG29`. Sous Ruby 4,
 `pod install` exige `LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8`. iPhone :
-`xcodebuild -workspace ios/enow3.xcworkspace -scheme enow3 -configuration
+`xcodebuild -workspace ios/enow4.xcworkspace -scheme enow4 -configuration
 Release -destination 'id=<udid>' -allowProvisioningUpdates
 -derivedDataPath ios/build/device-release ENABLE_USER_SCRIPT_SANDBOXING=NO
 build`, puis `xcrun devicectl device install app --device <udid> <.app>`. **Simulateur en Release
