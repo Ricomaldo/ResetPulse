@@ -58,7 +58,7 @@ import { usePremiumStatus } from '../../hooks/usePremiumStatus';
 import { useAmbiancesPrice } from '../../hooks/useAmbiancesPrice';
 import { useModalStack } from '../../contexts/ModalStackContext';
 import { rs } from '../../styles/responsive';
-import { ENOW_ZEN } from '../../config/enow-sketch';
+import { useSketch } from '../../config/enow-mode';
 import { fontWeights } from '../../theme/tokens';
 import haptics from '../../utils/haptics';
 import RitualsPanel from '../rituals/RitualsPanel';
@@ -66,7 +66,6 @@ import PalettesPanel from '../palettes/PalettesPanel';
 import SoundsPanel from '../sounds/SoundsPanel';
 import SheetSettingsPanel from './SheetSettingsPanel';
 import { TIMER_PALETTES } from '../../config/timer-palettes';
-import { ENOW_INK_LABELS, ENOW_FURNITURE_INK } from '../../config/enow-sketch';
 
 // 2 snaps : fermé (bande CLOSED_VISIBLE) / ouvert (hauteur du contenu, openY).
 // Porte Eric 25/07 : la bande fermée vivait dans la zone gestuelle iOS (home
@@ -106,6 +105,7 @@ const BOTTOM_SAFETY = rs(24); // == scrollContent.paddingBottom
 // non touché). TimerScreen nettoie son tracker Moment sur ce signal, même
 // pattern callback-prop que les autres remontées ci-dessus.
 export default function AsideZone({ isTimerRunning, hidden = false, onPaletteOpened, onAmbianceBorrowed, onOpenChange, onRitualApplied }) {
+  const { ENOW_ZEN, ENOW_INK_LABELS, ENOW_FURNITURE_INK } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
   const theme = useTheme();
   const t = useTranslation();
   const analytics = useAnalytics();

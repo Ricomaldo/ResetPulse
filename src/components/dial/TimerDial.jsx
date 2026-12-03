@@ -43,16 +43,7 @@ import DialProgress from './dial/DialProgress';
 import RippleLayer from './dial/RippleLayer';
 import DialGraduations from './dial/DialGraduations';
 import DialCenter from './dial/DialCenter';
-import {
-  ENOW_FILL_UP,
-  ENOW_SNAP_MIN_VELOCITY,
-  ENOW_SESSION_DIAL,
-  ENOW_HANDLE,
-  ENOW_HUB_PIVOT,
-  ENOW_SCREEN_TAPS,
-  ENOW_DRAIN_TOOL,
-  ENOW_HOME_DIAL,
-} from '../../config/enow-sketch';
+import { useSketch } from '../../config/enow-mode';
 import Svg, { Circle, Line, Defs, RadialGradient, Stop } from 'react-native-svg';
 
 /**
@@ -90,6 +81,7 @@ function TimerDial({
   // T3-3 : 'home' (cadran au repos), 'limit' (se vide), 'maintain' (monte), null = T3-2.
   tool = null,
 }) {
+  const { ENOW_FILL_UP, ENOW_SNAP_MIN_VELOCITY, ENOW_SESSION_DIAL, ENOW_HANDLE, ENOW_HUB_PIVOT, ENOW_SCREEN_TAPS, ENOW_DRAIN_TOOL, ENOW_HOME_DIAL } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
   const theme = useTheme();
   const t = useTranslation();
   const [isDragging, setIsDragging] = useState(false);

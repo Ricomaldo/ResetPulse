@@ -1,0 +1,196 @@
+/**
+ * @fileoverview TimerScreen — accueil dédié (03/12) : le mode vient de
+ * l'extérieur, libre = 3.0 (tool null, pas de reset), reset en pause rentre à
+ * l'accueil, durées prêtes au repos de l'outil seulement.
+ */
+import React from 'react';
+import { create, act } from 'react-test-renderer';
+import TimerScreen from '../../src/screens/TimerScreen';
+// Mocké ci-dessous (TimeTimerStub) — importé pour le retrouver dans l'arbre
+// via findByType, plus robuste que findByProps + expect.any(Function).
+import TimeTimer from '../../src/components/dial/TimeTimer';
+
+jest.mock('react-native-safe-area-context', () =>
+  require('react-native-safe-area-context/jest/mock').default,
+);
+
+// Le double-tap fond → Focus est mort (Lambda R2 Q2, arbitrage Eric) — plus
+// aucun builder Gesture.Tap().numberOfTaps() chaîné dans TimerScreen. Le
+// mock global (jest.setup.js) suffit désormais, plus d'override local.
+
+let capturedOnTimerRef = null;
+
+jest.mock('../../src/components/dial/TimeTimer', () => {
+  return function TimeTimerStub(props) {
+    capturedOnTimerRef = props.onTimerRef;
+    return null;
+  };
+});
+// Le cadran lit son mode via useSketch : on le capte pour vérifier le jeu reçu.
+let capturedSketch = null;
+jest.mock('../../src/components/home/PresetChips', () => {
+  const { useSketch } = require('../../src/config/enow-mode');
+  return function PresetChipsStub() {
+    capturedSketch = useSketch();
+    return null;
+  };
+});
+
+jest.mock('../../src/components/layout/AsideZone', () => () => null);
+jest.mock('../../src/components/first-run/FirstRunTips', () => () => null);
+jest.mock('../../src/components/first-run/FirstRunThreshold', () => () => null);
+
+jest.mock('../../src/contexts/TimerConfigContext', () => ({
+  useTimerConfig: () => ({
+    mode: { current: 'mixte' },
+    setMode: jest.fn(),
+    timer: { currentDuration: 240, currentActivity: { id: 'none', emoji: '' }, selectedSoundId: 'bell_classic' },
+    palette: { currentColor: '#8B4513', paletteColors: ['#8B4513'] },
+    display: { showTime: true },
+    setCurrentActivity: jest.fn(),
+    setCurrentDuration: jest.fn(),
+    setSelectedSoundId: jest.fn(),
+    setColorByValue: jest.fn(),
+    setColorIndex: jest.fn(),
+  }),
+}));
+
+jest.mock('../../src/hooks/useTranslation', () => ({
+  useTranslation: () => (key) => key,
+}));
+
+jest.mock('../../src/hooks/useAnalytics', () => ({
+  useAnalytics: () => ({
+    trackRitualApplied: jest.fn(),
+    trackColorSelected: jest.fn(),
+    trackDiceRolled: jest.fn(),
+    trackFocusEntered: jest.fn(),
+    trackFirstMomentStarted: jest.fn(),
+    trackFirstMomentCompleted: jest.fn(),
+    trackAmbiancesInvitationShown: jest.fn(),
+    trackAmbiancesInvitationTapped: jest.fn(),
+    trackRitualKept: jest.fn(),
+    trackRitualKeepShown: jest.fn(),
+    trackRitualDismissed: jest.fn(),
+  }),
+}));
+
+jest.mock('../../src/hooks/useFirstRun', () => ({
+  useFirstRun: () => ({
+    hasSeenFirstRun: true,
+    hasSeenThreshold: true,
+    isLoading: false,
+    moment: null,
+    completeFirstRun: jest.fn(),
+    markDialTouched: jest.fn(),
+    markActivityTouched: jest.fn(),
+    markColorTouched: jest.fn(),
+    skipFirstRun: jest.fn(),
+    completeThreshold: jest.fn(),
+  }),
+}));
+
+jest.mock('../../src/hooks/useDormantTips', () => ({
+  useDormantTips: () => ({
+    activeTip: null,
+    markFocusTried: jest.fn(),
+    markPalettesOpened: jest.fn(),
+    dismissActiveTip: jest.fn(),
+  }),
+}));
+
+jest.mock('../../src/hooks/useRituals', () => ({
+  useRituals: () => ({
+    favoriteRituals: [],
+    rituals: [],
+    updateRitual: jest.fn(),
+    createRitual: jest.fn(),
+    ensureRitualFavorite: jest.fn(),
+  }),
+}));
+
+jest.mock('../../src/hooks/useCustomActivities', () => ({
+  useCustomActivities: () => ({ customActivities: [], incrementUsage: jest.fn() }),
+}));
+
+jest.mock('../../src/hooks/useSessionCount', () => ({
+  useSessionCount: () => ({
+    completedSessions: 0,
+    incrementSessionCount: jest.fn(),
+    isLoading: false,
+  }),
+}));
+
+// Lambda V : les gating exposent désormais la retombée — les mocks suivent
+// le contrat réel (pas de retombée dans ces scénarios).
+jest.mock('../../src/hooks/usePaletteGating', () => ({
+  usePaletteGating: () => ({ returnedPalette: null }),
+}));
+
+jest.mock('../../src/hooks/useSoundGating', () => ({
+  useSoundGating: () => ({ returnedSoundId: null }),
+}));
+
+jest.mock('../../src/hooks/usePremiumStatus', () => ({
+  usePremiumStatus: () => ({ isPremium: false, isLoading: false }),
+}));
+
+jest.mock('../../src/contexts/ModalStackContext', () => ({
+  useModalStack: () => ({ push: jest.fn(), pop: jest.fn() }),
+}));
+
+
+function makeTimer(over = {}) {
+  return {
+    running: false, isPaused: false, isCompleted: false, remaining: 240, elapsed: 0,
+    displayMessage: '', duration: 240, progress: 1,
+    startTimer: jest.fn(), pauseTimer: jest.fn(), resetTimer: jest.fn(), stopTimer: jest.fn(),
+    ...over,
+  };
+}
+
+async function mount(props) {
+  let renderer;
+  await act(async () => {
+    renderer = create(<TimerScreen {...props} />);
+  });
+  return renderer;
+}
+
+describe('TimerScreen — modes de l’accueil dédié', () => {
+  beforeEach(() => {
+    capturedOnTimerRef = null;
+    capturedSketch = null;
+  });
+
+  it('libre : le cadran reçoit tool null, ni reset ni durées prêtes', async () => {
+    const r = await mount({ mode: 'free', onHome: jest.fn() });
+    expect(r.root.findByType(TimeTimer).props.tool).toBeNull();
+    expect(r.root.findAllByProps({ testID: 'tool.reset' })).toHaveLength(0);
+    expect(capturedSketch).toBeNull(); // PresetChips non monté
+  });
+
+  it.each(['limit', 'maintain'])('%s : le cadran reçoit l’outil, durées prêtes au repos avec le sketch T3', async (mode) => {
+    const r = await mount({ mode, onHome: jest.fn() });
+    expect(r.root.findByType(TimeTimer).props.tool).toBe(mode);
+    expect(capturedSketch.ENOW_SCREEN_TAPS).toBe(true);
+  });
+
+  it('reset en pause rentre à l’accueil', async () => {
+    jest.useFakeTimers();
+    const onHome = jest.fn();
+    const r = await mount({ mode: 'limit', onHome });
+    const timer = makeTimer({ isPaused: true, elapsed: 30, remaining: 210 });
+    await act(async () => {
+      capturedOnTimerRef(timer);
+      jest.runOnlyPendingTimers();
+    });
+    const reset = r.root.findAll((n) => n.props.testID === 'tool.reset' && typeof n.props.onPress === 'function')[0];
+    await act(async () => {
+      reset.props.onPress();
+    });
+    expect(timer.resetTimer).toHaveBeenCalled();
+    expect(onHome).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
+  });
+});

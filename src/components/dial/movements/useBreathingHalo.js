@@ -50,7 +50,7 @@ import {
   Easing,
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
-import { ENOW_HALO_WAVE } from '../../../config/enow-sketch';
+import { useSketch } from '../../../config/enow-mode';
 
 const HALO_SCALE = 1.45;
 const HALO_OPACITY = 0.35;
@@ -85,6 +85,7 @@ export default function useBreathingHalo({
   wavePeriod = DEFAULT_WAVE_PERIOD, // ms, aller-retour complet (mode onde)
   waveMaxScale = DEFAULT_WAVE_MAX_SCALE, // scale atteint à la bordure du cadran (mode onde)
 }) {
+  const { ENOW_HALO_WAVE } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
   const reduceMotionEnabled = useReducedMotion();
 
   const scale = useSharedValue(ENOW_HALO_WAVE ? WAVE_MIN_SCALE : 1);

@@ -7,7 +7,7 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import Svg, { Line } from 'react-native-svg';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { ENOW_FILL_UP } from '../../../config/enow-sketch';
+import { useSketch } from '../../../config/enow-mode';
 import { TIMER_VISUAL } from '../timerConstants';
 
 /**
@@ -22,6 +22,7 @@ const DialGraduations = React.memo(
     showGraduations = true,
     svgSize,
   }) {
+    const { ENOW_FILL_UP } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
     const theme = useTheme();
 
     // Graduations use neutral color (infrastructure, not user content)

@@ -22,7 +22,7 @@ import {
   getNextScaleUp,
   shouldEscalateOnRelease,
 } from '../../utils/scaleHelpers';
-import { ENOW_LOCKED_SCALE, ENOW_FINE_DRAG, ENOW_GRADUATIONS } from '../../config/enow-sketch';
+import { useSketch } from '../../config/enow-mode';
 
 // Mandat P1 (2e tentative, crash « Maximum update depth exceeded » au drag) :
 // chaque MOVE appelait setCurrentDuration → TimerConfigContext reconstruit
@@ -45,6 +45,7 @@ export default function TimeTimer({
   immersed = false,
   tool = null,
 }) {
+  const { ENOW_LOCKED_SCALE, ENOW_FINE_DRAG, ENOW_GRADUATIONS } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
   const {
     timer: { clockwise, scaleMode, currentActivity, currentDuration },
     setCurrentDuration,

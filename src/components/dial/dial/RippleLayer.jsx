@@ -10,12 +10,13 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useTimerConfig } from '../../../contexts/TimerConfigContext';
-import { ENOW_HALO_WAVE } from '../../../config/enow-sketch';
+import { useSketch } from '../../../config/enow-mode';
 import useRippleHalo from '../movements/useRippleHalo';
 
 const RIPPLE_OPACITY = 0.18;
 
 export default function RippleLayer({ active, size, color, surfaceColor, centerX, centerY }) {
+  const { ENOW_HALO_WAVE } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
   const { display: { shouldPulse, haloRipple, haloPeriodSec } } = useTimerConfig();
   const enabled = ENOW_HALO_WAVE && shouldPulse && haloRipple && active && size > 0;
   const { styleA, styleB } = useRippleHalo({ active: enabled, period: haloPeriodSec * 1000 });

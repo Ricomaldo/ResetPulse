@@ -7,7 +7,7 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import Svg, { Circle, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { ENOW_FILL_UP, ENOW_SWAP_INK, ENOW_BORDER_OPACITY, ENOW_OUTER_RING, ENOW_OUTER_RING_GAP, ENOW_OUTER_RING_WIDTH } from '../../../config/enow-sketch';
+import { useSketch } from '../../../config/enow-mode';
 
 /**
  * DialBase - Static SVG elements (circles, graduations, numbers)
@@ -34,6 +34,7 @@ const DialBase = React.memo(
     strokeWidth,
     svgSize,
   }) {
+    const { ENOW_FILL_UP, ENOW_SWAP_INK, ENOW_BORDER_OPACITY, ENOW_OUTER_RING, ENOW_OUTER_RING_GAP, ENOW_OUTER_RING_WIDTH } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
     const theme = useTheme();
 
     return (

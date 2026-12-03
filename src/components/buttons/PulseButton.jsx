@@ -19,7 +19,7 @@ import { PlayIcon, PauseIcon, ResetIcon } from '../layout/Icons';
 import { rs } from '../../styles/responsive';
 import useEmojiMovement from '../dial/movements/useEmojiMovement';
 import useBreathingHalo from '../dial/movements/useBreathingHalo';
-import { ENOW_HALO_WAVE, ENOW_HUB_PIVOT, ENOW_HUB_TRANSPARENT, ENOW_SWAP_INK, ENOW_FURNITURE_INK, ENOW_HUB_LAYOUT } from '../../config/enow-sketch';
+import { useSketch } from '../../config/enow-mode';
 import HubFrontEmoji from '../dial/dial/HubFrontEmoji';
 
 const DEFAULT_TEMPO = 800; // repli si l'activité ne porte pas de pulseDuration
@@ -41,6 +41,7 @@ const PulseButton = React.memo(function PulseButton({
   emojiMotion = true,  // T3-2 : mouvements de l'emoji (réglage display.emojiMotion)
   frontProgress = null, // T3-2 : si non null, l'emoji est traversé par le front
 }) {
+  const { ENOW_HALO_WAVE, ENOW_HUB_PIVOT, ENOW_HUB_TRANSPARENT, ENOW_SWAP_INK, ENOW_FURNITURE_INK, ENOW_HUB_LAYOUT } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
   const theme = useTheme();
 
   // === MOUVEMENT ===

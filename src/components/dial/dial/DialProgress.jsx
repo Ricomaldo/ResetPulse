@@ -9,7 +9,7 @@ import { Animated } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useDialOrientation } from '../../../hooks/useDialOrientation';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { ENOW_GHOST_OPACITY, ENOW_SWAP_INK } from '../../../config/enow-sketch';
+import { useSketch } from '../../../config/enow-mode';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -43,6 +43,7 @@ const DialProgress = React.memo(function DialProgress({
   strokeWidth,
   svgSize,
 }) {
+  const { ENOW_GHOST_OPACITY, ENOW_SWAP_INK } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
   const theme = useTheme();
   const dial = useDialOrientation(isClockwise, scaleMode);
 

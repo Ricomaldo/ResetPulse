@@ -8,9 +8,10 @@ import React, { useId } from 'react';
 import PropTypes from 'prop-types';
 import Svg, { Text as SvgText, Defs, ClipPath, Path } from 'react-native-svg';
 import { useDialOrientation } from '../../../hooks/useDialOrientation';
-import { ENOW_HUB_GHOST_OPACITY } from '../../../config/enow-sketch';
+import { useSketch } from '../../../config/enow-mode';
 
 export default function HubFrontEmoji({ emoji, size, clockwise = false, frontProgress = 0 }) {
+  const { ENOW_HUB_GHOST_OPACITY } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
   const { getProgressPath } = useDialOrientation(clockwise, '60min');
   // useId peut contenir des caractères interdits dans une URL de clip.
   const clipId = `hubFront${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
