@@ -104,7 +104,9 @@ const BOTTOM_SAFETY = rs(24); // == scrollContent.paddingBottom
 // Mes rituels » — TOUJOURS un apply complet (cf. RitualsPanel.handleApply,
 // non touché). TimerScreen nettoie son tracker Moment sur ce signal, même
 // pattern callback-prop que les autres remontées ci-dessus.
-export default function AsideZone({ isTimerRunning, hidden = false, onPaletteOpened, onAmbianceBorrowed, onOpenChange, onRitualApplied }) {
+// `dormant` (T3-4) : sur l'accueil, la bande fermée reste en place, estompée et
+// inactive — aucun régime n'est choisi, il n'y a rien à régler.
+export default function AsideZone({ isTimerRunning, hidden = false, dormant = false, onPaletteOpened, onAmbianceBorrowed, onOpenChange, onRitualApplied }) {
   const { ENOW_ZEN, ENOW_INK_LABELS, ENOW_FURNITURE_INK } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
   const theme = useTheme();
   const t = useTranslation();
@@ -546,9 +548,9 @@ export default function AsideZone({ isTimerRunning, hidden = false, onPaletteOpe
 
   return (
     <View
-      style={styles.asideContainer}
+      style={[styles.asideContainer, dormant && { opacity: 0.35 }]}
       onLayout={(e) => setContainerH(e.nativeEvent.layout.height)}
-      pointerEvents={hidden ? 'none' : 'box-none'}
+      pointerEvents={hidden || dormant ? 'none' : 'box-none'}
     >
       {/* porte-2 (retour Eric) : tap à l'extérieur = fermer — la base de
           l'affordance d'un bottom sheet. Voile très léger pour la profondeur,

@@ -20,7 +20,7 @@ import { View, Text, TouchableOpacity, Pressable, StyleSheet, useWindowDimension
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import PropTypes from 'prop-types';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, Directions } from 'react-native-gesture-handler';
 import { useTheme } from '../theme/ThemeProvider';
 import { useTimerConfig } from '../contexts/TimerConfigContext';
 import { useTranslation } from '../hooks/useTranslation';
@@ -31,15 +31,16 @@ import { usePersistedState } from '../hooks/usePersistedState';
 import { useAnalytics } from '../hooks/useAnalytics';
 import { useSessionImmersion } from '../hooks/useSessionImmersion';
 import { useLiveActivity } from '../hooks/useLiveActivity';
-import { rs } from '../styles/responsive';
+import { rs, getComponentSizes } from '../styles/responsive';
 import TimeTimer from '../components/dial/TimeTimer';
 import PresetChips from '../components/home/PresetChips';
+import HomeCentre from '../components/home/HomeCentre';
 import ModeToast from '../components/ModeToast';
 import AsideZone, { CLOSED_VISIBLE } from '../components/layout/AsideZone';
 import FirstRunTips from '../components/first-run/FirstRunTips';
 import FirstRunThreshold from '../components/first-run/FirstRunThreshold';
 import { buildRitualApplyPayload, findRitualToKeep, deriveRitualName } from '../config/rituals';
-import { SketchProvider, REGIMES, useSketch } from '../config/enow-regime';
+import { SketchProvider, REGIMES, SWIPE_TO_REGIME, useSketch } from '../config/enow-regime';
 import { MOMENT_VIERGE, MOMENT_EVENTS, nextMomentState } from '../config/moment';
 import { useRituals } from '../hooks/useRituals';
 import { useCustomActivities } from '../hooks/useCustomActivities';
@@ -70,6 +71,9 @@ const ACTIVITY_SIZE = rs(40, 'min');
 const COLOR_DOT_SIZE = rs(26, 'min');
 
 // Zone de tap plein écran (T3-2) : GestureDetector seulement si activé.
+// Glissement du centre entre l'accueil et un régime (T3-4, ex-App.js).
+const CENTRE_SLIDE_MS = 280;
+
 function ScreenTapZone({ enabled, gesture, style, children }) {
   if (!enabled) {
     return <View style={style}>{children}</View>;
@@ -564,7 +568,7 @@ function FocusHint() {
   );
 }
 
-function TimerScreenContent({ regime, onHome }) {
+function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart }) {
   const {
     ENOW_PRESETS_MIN, ENOW_ZEN, ENOW_ZEN_TOAST_MS, ENOW_SWIPE_LOCK_IN_SESSION, ENOW_WHEEL_IN_SESSION,
     ENOW_TOOL_DURATION_LOCKED, ENOW_RESET_GOES_HOME, ENOW_FILL_UP, ENOW_TAP_PAUSE, ENOW_DICE, ENOW_SCREEN_TAPS,
@@ -602,7 +606,10 @@ function TimerScreenContent({ regime, onHome }) {
   const [zen, setZen] = useState(false);
   const [toast, setToast] = useState(null);
   const isFocus = ENOW_ZEN ? zen : currentMode === 'focus';
-  const tool = regime === 'free' ? null : regime;
+  // T3-4 : régime null = l'accueil, au centre de l'écran unique ; la barre,
+  // les presets et le volet restent en place, au repos.
+  const isHome = regime == null;
+  const tool = regime === 'free' || isHome ? null : regime;
   const isTool = tool != null;
   // porte-2 (retour Eric « le mode horizontal est complètement raté ») :
   // en paysage l'écran devient une RANGÉE — disque à gauche, chrome en
@@ -732,6 +739,7 @@ function TimerScreenContent({ regime, onHome }) {
   // que la machine ADR-007 les produit déjà, pour piloter l'affichage sous le
   // disque et le tap (start / stop-rembobinage / reset).
   const timerRef = useRef(null);
+  const autoStartRef = useRef(!!autoStart);
   // Différé du raccord snapshot (fix « Maximum update depth exceeded »,
   // lot-fix-drag) : voir handleTimerRef ci-dessous pour le mécanisme.
   const pendingSnapshotTimeoutRef = useRef(null);
@@ -800,6 +808,18 @@ function TimerScreenContent({ regime, onHome }) {
       // Synchrone et immédiat : handleDialTap (tap start/stop/reset) lit
       // timerRef.current directement, sans attendre le différé ci-dessous.
       timerRef.current = timer;
+
+      // Tap sur un régime à l'accueil (T3-4) : la séance est lancée dès que le
+      // minuteur du régime est prêt — une fois, différé hors du rendu en cours.
+      if (autoStartRef.current && timer) {
+        autoStartRef.current = false;
+        setTimeout(() => {
+          const t0 = timerRef.current;
+          if (t0 && !t0.running && !t0.isPaused && !t0.isCompleted) {
+            t0.startTimer();
+          }
+        }, 0);
+      }
 
       // Casse la chaîne imbriquée (mandat lot-fix-drag) : TimeTimer notifie
       // depuis un effet passif ; en drag rapide au repos, `remaining` change
@@ -975,9 +995,32 @@ function TimerScreenContent({ regime, onHome }) {
     }), [swipe]);
   const homeDownGesture = useMemo(() => makeHomeDownGesture(), [makeHomeDownGesture]);
   const homeDownTopGesture = useMemo(() => makeHomeDownGesture(), [makeHomeDownGesture]);
-  const pullDownHome = !isTool && !!onHome;
-  const screenZoneEnabled = ENOW_SCREEN_TAPS || pullDownHome;
-  const screenZoneGesture = ENOW_SCREEN_TAPS ? screenGesture : homeDownGesture;
+  const pullDownHome = regime === 'free' && !!onHome;
+  // Accueil (T3-4) : un glissement net par direction ouvre le régime au
+  // réglage, sans lancer (le tap sur un bouton, lui, lance).
+  const openRegimeAtRest = useCallback((r) => {
+    if (onOpenRegime && r) {
+      onOpenRegime(r, { launch: false });
+    }
+  }, [onOpenRegime]);
+  const homeFlingGesture = useMemo(() => {
+    const fling = (direction, name) =>
+      Gesture.Fling()
+        .direction(direction)
+        .onEnd(() => {
+          'worklet';
+          runOnJS(openRegimeAtRest)(SWIPE_TO_REGIME[name]);
+        });
+    return Gesture.Exclusive(
+      fling(Directions.RIGHT, 'right'),
+      fling(Directions.LEFT, 'left'),
+      fling(Directions.UP, 'up'),
+    );
+  }, [openRegimeAtRest]);
+  const screenZoneEnabled = isHome ? !!onOpenRegime : (ENOW_SCREEN_TAPS || pullDownHome);
+  const screenZoneGesture = isHome
+    ? homeFlingGesture
+    : (ENOW_SCREEN_TAPS && isTool ? screenGesture : homeDownGesture);
 
   // Seuil composé Focus (P2-Focus) : « 1re séance accomplie >= 30 min » —
   // posé une fois pour toutes (one-shot, jamais désarmé), lu par
@@ -1378,6 +1421,22 @@ function TimerScreenContent({ regime, onHome }) {
     };
   }, [dialOffsetY]);
 
+  // Glissement du centre (T3-4) : seul le centre (cadran ou accueil) arrive du
+  // côté du geste ; la barre, les presets et le volet ne bougent pas.
+  const centreSlideX = useSharedValue(entryFrom ? entryFrom[0] * winW : 0);
+  const centreSlideY = useSharedValue(entryFrom ? entryFrom[1] * winH : 0);
+  useEffect(() => {
+    centreSlideX.value = withTiming(0, { duration: CENTRE_SLIDE_MS });
+    centreSlideY.value = withTiming(0, { duration: CENTRE_SLIDE_MS });
+  }, []);
+  const centreSlideStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: centreSlideX.value }, { translateY: centreSlideY.value }],
+  }));
+  // Footprint du centre de l'accueil = celui du cadran (TimeTimer : disque +
+  // padding vertical) — la barre reste au même pixel entre accueil et régime.
+  const homeCentreSize = getComponentSizes(currentMode).timerCircle;
+  const homeCentreHeight = homeCentreSize + 2 * rs(20, 'height');
+
   const handleRootTouchStart = useCallback(() => {
     dismissDistractionLabel();
     dormantTips.dismissActiveTip();
@@ -1440,6 +1499,13 @@ function TimerScreenContent({ regime, onHome }) {
     },
     chromeBelow: {
       alignItems: 'center',
+    },
+    // Accueil (T3-4) : la barre et les presets restent en place, au repos.
+    chromeDormant: {
+      opacity: 0.35,
+    },
+    chromeHidden: {
+      opacity: 0,
     },
     presetsOverlay: {
       ...StyleSheet.absoluteFillObject,
@@ -1561,7 +1627,7 @@ function TimerScreenContent({ regime, onHome }) {
         {!isFocus && (
           <ScreenTapZone enabled={pullDownHome} gesture={homeDownTopGesture}>
             <Animated.View
-              style={[styles.chromeAbove, chromeAnimatedStyle]}
+              style={[styles.chromeAbove, chromeAnimatedStyle, centreSlideStyle, isHome && styles.chromeHidden]}
               onLayout={(e) => setAboveChromeHeight(e.nativeEvent.layout.height)}
               pointerEvents={immersed ? 'none' : 'auto'}
             >
@@ -1576,28 +1642,37 @@ function TimerScreenContent({ regime, onHome }) {
           {/* Le disque devient décor en immersion : transform pur
               (scale + recentrage vertical), zéro redraw du dial. */}
           <Animated.View
-            style={dialAnimatedStyle}
+            style={[dialAnimatedStyle, centreSlideStyle]}
             onLayout={(e) => { dialRectRef.current = e.nativeEvent.layout; }}
           >
-            <TimeTimer
-              immersed={immersed}
-              tool={tool}
-              onDialTap={handleDialTap}
-              onTimerRef={handleTimerRef}
-              onDialRef={handleDialRef}
-              onTimerComplete={handleTimerComplete}
-              onDurationCommit={() => markMomentEvent(MOMENT_EVENTS.DURATION_COMMIT_REST)}
-              distraction={distraction}
-            />
+            {isHome ? (
+              <View style={{ height: homeCentreHeight, justifyContent: 'center' }}>
+                <HomeCentre
+                  size={homeCentreSize}
+                  onLaunch={(r) => onOpenRegime && onOpenRegime(r, { launch: true })}
+                />
+              </View>
+            ) : (
+              <TimeTimer
+                immersed={immersed}
+                tool={tool}
+                onDialTap={handleDialTap}
+                onTimerRef={handleTimerRef}
+                onDialRef={handleDialRef}
+                onTimerComplete={handleTimerComplete}
+                onDurationCommit={() => markMomentEvent(MOMENT_EVENTS.DURATION_COMMIT_REST)}
+                distraction={distraction}
+              />
+            )}
           </Animated.View>
           {!isFocus && (
             <Animated.View
-              style={[styles.chromeBelow, chromeAnimatedStyle]}
+              style={[styles.chromeBelow, chromeAnimatedStyle, isHome && styles.chromeDormant]}
               onLayout={(e) => {
                 belowChromeRectRef.current = e.nativeEvent.layout;
                 setBelowChromeHeight(e.nativeEvent.layout.height);
               }}
-              pointerEvents={immersed ? 'none' : 'auto'}
+              pointerEvents={immersed || isHome ? 'none' : 'auto'}
             >
               <View>
                 <View style={styles.completionMessageWrap}>
@@ -1641,7 +1716,9 @@ function TimerScreenContent({ regime, onHome }) {
                 {/* Outil au repos : durées prêtes posées SUR le slot du message de
                       fin et du reset (tous deux invisibles au repos) — le passage
                       repos → séance ne déplace jamais le cadran. */}
-                {isTool && !inSession && (
+                {/* Presets fixes (T3-4) : au repos, dans tous les régimes et, au
+                    repos (estompés), sur l'accueil. */}
+                {!inSession && (
                   <View style={styles.presetsOverlay}>
                     <PresetChips
                       presetsMin={ENOW_PRESETS_MIN}
@@ -1689,7 +1766,7 @@ function TimerScreenContent({ regime, onHome }) {
             (Lambda V) : le prêt gagne le canal, l'astuce dormante sinon. */}
         {/* « garde ce moment ? » (Option A) prime sur le canal coach — une seule
             voix à l'ancre. Gaté !isFocus : invisible en Focus (statu quo). */}
-        {!isFocus && showKeepMoment ? (
+        {isHome ? null : !isFocus && showKeepMoment ? (
           <View style={styles.coachAnchor} pointerEvents="box-none">
             <KeepMomentControl
               kept={momentKept}
@@ -1712,6 +1789,7 @@ function TimerScreenContent({ regime, onHome }) {
         {!ENOW_ZEN && isFocus && !snapshot.running && !snapshot.isCompleted && <FocusHint />}
         {ENOW_ZEN && <ModeToast toast={toast} durationMs={ENOW_ZEN_TOAST_MS} />}
         <AsideZone
+          dormant={isHome}
           isTimerRunning={snapshot.running}
           hidden={immersed || (ENOW_ZEN && zen)}
           onPaletteOpened={dormantTips.markPalettesOpened}
@@ -1753,8 +1831,11 @@ function TimerScreenContent({ regime, onHome }) {
 }
 
 TimerScreenContent.propTypes = {
-  regime: PropTypes.oneOf(REGIMES).isRequired,
+  autoStart: PropTypes.bool,
+  entryFrom: PropTypes.arrayOf(PropTypes.number),
   onHome: PropTypes.func,
+  onOpenRegime: PropTypes.func,
+  regime: PropTypes.oneOf(REGIMES),
 };
 
 /**
@@ -1762,17 +1843,26 @@ TimerScreenContent.propTypes = {
  * @param {'free'|'limit'|'maintain'} [props.regime] - régime (défaut : maintenir)
  * @param {Function} [props.onHome] - retour à l'accueil ; absent = pas d'accueil
  */
-export default function TimerScreen({ regime = 'maintain', onHome }) {
+export default function TimerScreen({ regime = 'maintain', onHome, onOpenRegime, entryFrom = null, autoStart = false }) {
   return (
     <SafeAreaProvider>
       <SketchProvider regime={regime}>
-        <TimerScreenContent regime={regime} onHome={onHome} />
+        <TimerScreenContent
+          regime={regime}
+          onHome={onHome}
+          onOpenRegime={onOpenRegime}
+          entryFrom={entryFrom}
+          autoStart={autoStart}
+        />
       </SketchProvider>
     </SafeAreaProvider>
   );
 }
 
 TimerScreen.propTypes = {
-  regime: PropTypes.oneOf(REGIMES),
+  autoStart: PropTypes.bool,
+  entryFrom: PropTypes.arrayOf(PropTypes.number),
   onHome: PropTypes.func,
+  onOpenRegime: PropTypes.func,
+  regime: PropTypes.oneOf(REGIMES), // null = l'accueil
 };

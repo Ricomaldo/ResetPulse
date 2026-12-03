@@ -1,7 +1,8 @@
 /**
- * @fileoverview TimerScreen — accueil dédié (03/12) : le régime vient de
+ * @fileoverview TimerScreen — régimes (03/12, T3-4) : le régime vient de
  * l'extérieur, libre = 3.0 (tool null, pas de reset), reset en pause rentre à
- * l'accueil, durées prêtes au repos de l'outil seulement.
+ * l'accueil, presets au repos partout ; l'accueil (régime null) est le centre
+ * de l'écran, barre au repos, tap sur un régime = lancement.
  */
 import React from 'react';
 import { create, act } from 'react-test-renderer';
@@ -36,7 +37,11 @@ jest.mock('../../src/components/home/PresetChips', () => {
   };
 });
 
-jest.mock('../../src/components/layout/AsideZone', () => () => null);
+let capturedAsideProps = null;
+jest.mock('../../src/components/layout/AsideZone', () => (props) => {
+  capturedAsideProps = props;
+  return null;
+});
 jest.mock('../../src/components/first-run/FirstRunTips', () => () => null);
 jest.mock('../../src/components/first-run/FirstRunThreshold', () => () => null);
 
@@ -47,6 +52,11 @@ jest.mock('../../src/contexts/TimerConfigContext', () => ({
     timer: { currentDuration: 240, currentActivity: { id: 'none', emoji: '' }, selectedSoundId: 'bell_classic' },
     palette: { currentColor: '#8B4513', paletteColors: ['#8B4513'] },
     display: { showTime: true },
+    regimeMemory: {
+      limit: { duration: 360, color: '#D4A853' },
+      maintain: { duration: 3600, color: '#97DFC6' },
+      free: { duration: 2220, color: '#7D9B5E' },
+    },
     setCurrentActivity: jest.fn(),
     setCurrentDuration: jest.fn(),
     setSelectedSoundId: jest.fn(),
@@ -161,13 +171,46 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
   beforeEach(() => {
     capturedOnTimerRef = null;
     capturedSketch = null;
+    capturedAsideProps = null;
   });
 
-  it('libre : le cadran reçoit tool null, ni reset ni durées prêtes', async () => {
+  it('libre : le cadran reçoit tool null, pas de reset, presets au repos (fixes, T3-4)', async () => {
     const r = await mount({ regime: 'free', onHome: jest.fn() });
     expect(r.root.findByType(TimeTimer).props.tool).toBeNull();
     expect(r.root.findAllByProps({ testID: 'tool.reset' })).toHaveLength(0);
-    expect(capturedSketch).toBeNull(); // PresetChips non monté
+    expect(capturedSketch).not.toBeNull(); // PresetChips monté
+    expect(capturedSketch.ENOW_LOCKED_SCALE).toBe(60);
+  });
+
+  it('accueil : le centre remplace le cadran, la barre et le volet restent au repos', async () => {
+    const r = await mount({ regime: null, onHome: jest.fn(), onOpenRegime: jest.fn() });
+    expect(r.root.findAllByType(TimeTimer)).toHaveLength(0);
+    expect(r.root.findAllByProps({ testID: 'home.centre' }).length).toBeGreaterThan(0);
+    expect(capturedSketch).not.toBeNull(); // presets fixes, présents dès l'accueil
+    expect(capturedAsideProps.dormant).toBe(true);
+  });
+
+  it('accueil : un bouton affiche sa mémoire et le tap lance le régime', async () => {
+    const onOpenRegime = jest.fn();
+    const r = await mount({ regime: null, onHome: jest.fn(), onOpenRegime });
+    const limit = r.root.findAll((n) => n.props.testID === 'home.regime.limit' && typeof n.props.onPress === 'function')[0];
+    expect(limit.props.accessibilityLabel).toBe('limiter, 6 min');
+    await act(async () => {
+      limit.props.onPress();
+    });
+    expect(onOpenRegime).toHaveBeenCalledWith('limit', { launch: true });
+  });
+
+  it('lancement à l’arrivée (autoStart) : la séance démarre dès que le minuteur est prêt', async () => {
+    jest.useFakeTimers();
+    await mount({ regime: 'maintain', onHome: jest.fn(), autoStart: true });
+    const timer = makeTimer();
+    await act(async () => {
+      capturedOnTimerRef(timer);
+      jest.runOnlyPendingTimers();
+    });
+    expect(timer.startTimer).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
   });
 
   it.each(['limit', 'maintain'])('%s : le cadran reçoit l’outil, durées prêtes au repos avec le sketch T3', async (regime) => {

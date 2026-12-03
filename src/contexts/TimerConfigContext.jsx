@@ -212,7 +212,7 @@ export const TimerConfigProvider = ({ children, regime = null }) => {
       color: store.values.palette.currentColor,
     });
     return { limit: read(limitStore), maintain: read(maintainStore), free: read(freeStore) };
-  }, [limitStore.values, maintainStore.values, freeStore.values]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [limitStore.values, maintainStore.values, freeStore.values]);
 
   // SKETCH enow (temps 3) : au lancement, durée à zéro — repos sans preset,
   // le blob persisté ne dicte plus la première vue (retour Eric 21/09).

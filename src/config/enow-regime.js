@@ -19,6 +19,14 @@ import * as SKETCH from './enow-sketch';
 
 export const REGIMES = ['free', 'limit', 'maintain'];
 
+/** Glissement depuis l'accueil → régime (doigt vers la droite → limiter, etc.). */
+export const SWIPE_TO_REGIME = { right: 'limit', left: 'maintain', up: 'free' };
+/** Point de départ du centre entrant, en fraction d'écran (x, y) : il arrive du côté
+ *  d'où le doigt l'a tiré. */
+export const REGIME_ENTRY_FROM = { limit: [-1, 0], maintain: [1, 0], free: [0, 1] };
+/** Retour à l'accueil : le geste inverse, l'accueil arrive du côté opposé. */
+export const HOME_ENTRY_FROM = { limit: [1, 0], maintain: [-1, 0], free: [0, -1] };
+
 // Exceptions à « booléen → false » : les interrupteurs écrits en positif (« rendu »),
 // dont la 3.0 est la valeur true, et les valeurs non booléennes qui changent le
 // rendu. Les réglages numériques (opacités, périodes…) ne jouent que sous un
@@ -53,7 +61,7 @@ export function SketchProvider({ regime, children }) {
 
 SketchProvider.propTypes = {
   children: PropTypes.node,
-  regime: PropTypes.oneOf(REGIMES).isRequired,
+  regime: PropTypes.oneOf(REGIMES), // null = accueil (sketch T3 pour la barre au repos)
 };
 
 /** Interrupteurs du régime courant (le sketch entier hors provider). */

@@ -19,7 +19,6 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 const mockSeeds = {};
 jest.mock('../../src/hooks/usePersistedState', () => ({
   usePersistedObject: (key, defaultValues) => {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
     const [values, setValues] = require('react').useState(() => mockSeeds[key] || defaultValues);
     return { values, setValues, updateValue: jest.fn(), isLoading: false };
   },
