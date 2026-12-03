@@ -86,7 +86,7 @@ function HomeScreenContent({ onSelectMode }) {
           <View style={styles.greeting}>
             <Text style={[styles.hello, { color: theme.colors.text }]}>bonjour</Text>
             <Text style={[styles.sub, { color: theme.colors.textSecondary }]}>
-              comment veux-tu prendre ce moment ?
+              comment veux-tu canaliser ton énergie ?
             </Text>
           </View>
           <View style={styles.row}>
