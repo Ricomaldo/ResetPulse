@@ -25,4 +25,10 @@ describe('resolveSketch — interrupteurs par régime (accueil dédié, 03/12)',
     expect(free.ENOW_LOCKED_SCALE).toBe(60);
     expect(free.ENOW_HUB_LAYOUT).not.toBe('stacked');
   });
+
+  it('maintenir à gauche, limiter à droite (04/12) : glissements et retours inverses', () => {
+    const { SWIPE_TO_REGIME, HOME_DIRECTION } = require('../../src/config/enow-regime');
+    expect(SWIPE_TO_REGIME).toEqual({ right: 'maintain', left: 'limit', up: 'free' });
+    expect(HOME_DIRECTION).toEqual({ maintain: 'left', limit: 'right', free: 'down' });
+  });
 });

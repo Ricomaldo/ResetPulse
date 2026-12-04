@@ -110,6 +110,14 @@ export const ENOW_REGIME_DEFAULTS = {
  *  mémoire au-delà y est ramenée (le 118:53 de T3-3 venait de l'auto-échelle 2 h de libre). */
 export const ENOW_REGIME_MAX_DURATION = 3600;
 
+/** Cercle de respiration de l'écran d'accueil (T3-4, Eric 04/12) : « une sorte d'exercice de
+ *  cohérence cardiaque. C'est un jeu. C'est un temps de centrage et de respiration. »
+ *  Tap sur le moyeu = une pulsation en onde creuse ; appui long = onde pleine, lente, en boucle
+ *  tant que le doigt reste posé. Durées en ms (aller au bord + retour au moyeu). */
+export const ENOW_BREATH = true;
+export const ENOW_BREATH_TAP_MS = 2000;
+export const ENOW_BREATH_HOLD_MS = 10000; // 5 s d'inspiration, 5 s d'expiration
+
 /** Présentation (seuil + tips de première fois) sautée : obsolète, à refaire avec la thèse produit (03/12). */
 export const ENOW_SKIP_ONBOARDING = true;
 

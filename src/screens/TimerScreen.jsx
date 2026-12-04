@@ -31,16 +31,17 @@ import { usePersistedState } from '../hooks/usePersistedState';
 import { useAnalytics } from '../hooks/useAnalytics';
 import { useSessionImmersion } from '../hooks/useSessionImmersion';
 import { useLiveActivity } from '../hooks/useLiveActivity';
-import { rs } from '../styles/responsive';
+import { rs, getComponentSizes } from '../styles/responsive';
 import TimeTimer from '../components/dial/TimeTimer';
 import PresetChips from '../components/home/PresetChips';
 import HomeCentre from '../components/home/HomeCentre';
+import BreathCircle from '../components/home/BreathCircle';
 import ModeToast from '../components/ModeToast';
 import AsideZone, { CLOSED_VISIBLE } from '../components/layout/AsideZone';
 import FirstRunTips from '../components/first-run/FirstRunTips';
 import FirstRunThreshold from '../components/first-run/FirstRunThreshold';
 import { buildRitualApplyPayload, findRitualToKeep, deriveRitualName } from '../config/rituals';
-import { SketchProvider, REGIMES, SWIPE_TO_REGIME, useSketch } from '../config/enow-regime';
+import { SketchProvider, REGIMES, SWIPE_TO_REGIME, HOME_DIRECTION, useSketch } from '../config/enow-regime';
 import { MOMENT_VIERGE, MOMENT_EVENTS, nextMomentState } from '../config/moment';
 import { useRituals } from '../hooks/useRituals';
 import { useCustomActivities } from '../hooks/useCustomActivities';
@@ -619,6 +620,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
   const {
     ENOW_PRESETS_MIN, ENOW_ZEN, ENOW_ZEN_TOAST_MS, ENOW_SWIPE_LOCK_IN_SESSION, ENOW_WHEEL_IN_SESSION,
     ENOW_TOOL_DURATION_LOCKED, ENOW_RESET_GOES_HOME, ENOW_FILL_UP, ENOW_TAP_PAUSE, ENOW_DICE, ENOW_SCREEN_TAPS,
+    ENOW_BREATH, ENOW_BREATH_TAP_MS, ENOW_BREATH_HOLD_MS,
   } = useSketch();
   const theme = useTheme();
   const t = useTranslation();
@@ -950,7 +952,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
   // vers la gauche ; depuis maintenir, vers la droite ; depuis libre, vers le bas.
   // Verrouillé en séance (on ne quitte que par reset en pause). Libre est le 3.0 :
   // ses interrupteurs T3 sont neutres, le verrou y est donc posé en dur.
-  const homeDirection = { limit: 'left', maintain: 'right', free: 'down' }[regime];
+  const homeDirection = HOME_DIRECTION[regime];
   const swipe = useCallback((dir) => {
     if (!onHome || dir !== homeDirection) {
       return;
@@ -1716,6 +1718,10 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
       applyHomePreset?.(r);
       onOpenRegime?.(r, { launch: true });
     };
+    // La zone du cadran : exactement le cadre de TimeTimer (disque + padding
+    // vertical), pour que le cercle tombe là où tombe le cadran des régimes.
+    const dialCircle = getComponentSizes(currentMode).timerCircle;
+    const dialZoneHeight = dialCircle + 2 * rs(20, 'height');
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
         <Animated.View style={[styles.container, centreSlideStyle]}>
@@ -1729,6 +1735,16 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
             )}
             gesture={onOpenRegime ? homeFlingGesture : null}
             onLaunch={launchFromHome}
+            zoneWidth={dialCircle}
+            zoneHeight={dialZoneHeight}
+            centre={ENOW_BREATH ? (
+              <BreathCircle
+                size={dialCircle}
+                color={currentColor}
+                tapMs={ENOW_BREATH_TAP_MS}
+                holdMs={ENOW_BREATH_HOLD_MS}
+              />
+            ) : null}
           />
         </Animated.View>
       </SafeAreaView>

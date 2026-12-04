@@ -1,0 +1,155 @@
+/**
+ * @fileoverview BreathCircle — le cercle de respiration de l'écran d'accueil (T3-4, 04/12).
+ *
+ * Eric : « une sorte d'exercice de cohérence cardiaque. C'est un jeu. C'est un
+ * temps de centrage et de respiration. » Géométrie d'abord, le design viendra
+ * après.
+ *
+ * Placement : la zone du cadran des régimes — même cadre, même centre, jamais
+ * déplacé (le parent réserve la zone). Bordure à la taille du cadran, moyeu à
+ * la taille du moyeu du cadran (34 % du diamètre, cf. TimerDial), rempli de la
+ * couleur choisie dans CompactRow.
+ *
+ * Comportement :
+ *   - tap sur le moyeu → une pulsation en onde creuse (seul le contour) : du
+ *     moyeu à la bordure, puis retour ;
+ *   - appui long → onde pleine (disque), lente, en boucle tant que le doigt
+ *     reste posé ; au lâcher, retour au moyeu.
+ */
+import React, { useCallback } from 'react';
+import PropTypes from 'prop-types';
+import { View, StyleSheet } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
+import { useTheme } from '../../theme/ThemeProvider';
+
+const HUB_RATIO = 0.34; // = moyeu du cadran (TimerDial : circleSize * 0.34)
+const RING_WIDTH = 3;
+const EASE = Easing.inOut(Easing.sin);
+
+export default function BreathCircle({ size, color, tapMs, holdMs }) {
+  const theme = useTheme();
+  const hub = size * HUB_RATIO;
+  // t : 0 = onde au moyeu, 1 = onde à la bordure. filled : 0 creuse, 1 pleine.
+  const t = useSharedValue(0);
+  const filled = useSharedValue(0);
+
+  const pulse = useCallback(() => {
+    filled.value = 0;
+    cancelAnimation(t);
+    t.value = 0;
+    t.value = withSequence(
+      withTiming(1, { duration: tapMs / 2, easing: EASE }),
+      withTiming(0, { duration: tapMs / 2, easing: EASE }),
+    );
+  }, [t, filled, tapMs]);
+
+  const breatheStart = useCallback(() => {
+    filled.value = 1;
+    cancelAnimation(t);
+    t.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: holdMs / 2, easing: EASE }),
+        withTiming(0, { duration: holdMs / 2, easing: EASE }),
+      ),
+      -1,
+    );
+  }, [t, filled, holdMs]);
+
+  const breatheEnd = useCallback(() => {
+    cancelAnimation(t);
+    t.value = withTiming(0, { duration: 600, easing: EASE }, (done) => {
+      'worklet';
+      if (done) {
+        filled.value = 0;
+      }
+    });
+  }, [t, filled]);
+
+  const gesture = Gesture.Exclusive(
+    Gesture.LongPress()
+      .minDuration(350)
+      .maxDistance(40)
+      .runOnJS(true)
+      .onStart(breatheStart)
+      .onFinalize((_e, success) => {
+        if (success) {
+          breatheEnd();
+        }
+      }),
+    Gesture.Tap().runOnJS(true).onEnd((_e, success) => {
+      if (success) {
+        pulse();
+      }
+    }),
+  );
+
+  const waveStyle = useAnimatedStyle(() => {
+    const d = hub + (size - hub) * t.value;
+    return {
+      width: d,
+      height: d,
+      borderRadius: d / 2,
+      opacity: t.value === 0 ? 0 : 0.6,
+      backgroundColor: filled.value === 1 ? color : 'transparent',
+      borderWidth: RING_WIDTH,
+    };
+  });
+
+  return (
+    <View style={[styles.zone, { width: size, height: size }]} testID="home.breath">
+      {/* La bordure : le cadre fixe du cercle. */}
+      <View
+        pointerEvents="none"
+        style={[
+          styles.centred,
+          { width: size, height: size, borderRadius: size / 2, borderColor: theme.colors.textSecondary },
+          styles.border,
+        ]}
+      />
+      {/* L'onde : creuse au tap, pleine à l'appui long. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.centred, { borderColor: color }, waveStyle]}
+      />
+      {/* Le moyeu : la couleur de CompactRow ; c'est lui qu'on touche. */}
+      <GestureDetector gesture={gesture}>
+        <View
+          testID="home.breath.hub"
+          accessibilityRole="button"
+          accessibilityLabel="respirer"
+          style={[styles.centred, { width: hub, height: hub, borderRadius: hub / 2, backgroundColor: color }]}
+        />
+      </GestureDetector>
+    </View>
+  );
+}
+
+BreathCircle.propTypes = {
+  color: PropTypes.string.isRequired,
+  holdMs: PropTypes.number.isRequired,
+  size: PropTypes.number.isRequired,
+  tapMs: PropTypes.number.isRequired,
+};
+
+const styles = StyleSheet.create({
+  border: {
+    borderWidth: 1.5,
+    opacity: 0.5,
+  },
+  centred: {
+    position: 'absolute',
+  },
+  zone: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

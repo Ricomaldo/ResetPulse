@@ -1,10 +1,10 @@
 /**
  * @fileoverview HomeCentre — l'écran d'accueil (T3-4).
  *
- * Mise en page (Eric 04/12) : la barre activités + couleurs en haut,
- * utilisable — un pré-réglage qui part avec la séance lancée par un bouton ;
- * puis « bonjour » ; puis un vide maximal ; puis les trois régimes dans la
- * partie basse, aérés, pas écrasés au bord. Pas de volet sur l'accueil.
+ * Mise en page (Eric 04/12) : CompactRow en haut, utilisable — un
+ * pré-réglage qui part avec la séance lancée par un bouton ; puis « bonjour » ;
+ * au centre, la zone du cadran (cercle de respiration) ; puis les trois
+ * régimes dans la partie basse, aérés. Pas de volet sur l'accueil.
  *
  * Chaque bouton porte son seul nom (Eric 04/12 : « laisse juste le nom ») :
  *   - tap → le régime s'ouvre et la séance est lancée, avec le pré-réglage
@@ -51,55 +51,77 @@ RegimeButton.propTypes = {
   regime: PropTypes.oneOf(['limit', 'maintain', 'free']).isRequired,
 };
 
-export default function HomeCentre({ bar, gesture, onLaunch }) {
+export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeight, centre }) {
   const theme = useTheme();
   const launch = (regime) => {
     haptics.selection().catch(() => {});
     onLaunch(regime);
   };
+  // Trois bandes : en haut « bonjour », au milieu la ZONE du cadran (même cadre,
+  // même centre que le cadran des régimes — réservée, jamais déplacée, rien ne
+  // la recouvre), en bas les régimes. Les deux bandes ont la même hauteur : la
+  // zone tombe au centre de l'écran, comme le cadran.
   const body = (
     <View style={styles.body} collapsable={false}>
-      <View style={styles.greeting}>
-        <Text style={[styles.hello, { color: theme.colors.text }]}>bonjour</Text>
-        <Text style={[styles.sub, { color: theme.colors.textSecondary }]}>
-          comment veux-tu canaliser ton énergie ?
-        </Text>
-      </View>
-      <View style={styles.void} />
-      <View style={styles.ctas}>
-        <View style={styles.row}>
-          <RegimeButton regime="limit" onLaunch={launch} primary />
-          <RegimeButton regime="maintain" onLaunch={launch} primary />
+      <View style={styles.band}>
+        <View style={styles.greeting}>
+          <Text style={[styles.hello, { color: theme.colors.text }]}>bonjour</Text>
+          <Text style={[styles.sub, { color: theme.colors.textSecondary }]}>
+            comment veux-tu canaliser ton énergie ?
+          </Text>
         </View>
+      </View>
+      <View style={[styles.zone, { width: zoneWidth, height: zoneHeight }]} testID="home.zone">
+        {centre}
+      </View>
+      <View style={[styles.band, styles.ctas]}>
+        {/* Libre au-dessus ; maintenir à gauche, limiter à droite (Eric 04/12). */}
         <RegimeButton regime="free" onLaunch={launch} />
+        <View style={styles.row}>
+          <RegimeButton regime="maintain" onLaunch={launch} primary />
+          <RegimeButton regime="limit" onLaunch={launch} primary />
+        </View>
       </View>
     </View>
   );
   return (
     <View style={styles.screen} testID="home.centre">
-      {/* Le voile de la barre sur l'accueil (opacité réduite) est gardé : elle
-          reste utilisable dessous (Eric 04/12 : « on laisse le masque actuel »). */}
-      {bar ? <View style={[styles.bar, styles.barVeil]}>{bar}</View> : null}
       {gesture ? <GestureDetector gesture={gesture}>{body}</GestureDetector> : body}
+      {/* CompactRow en surimpression, hors du glissement de l'accueil (ses palettes
+          défilent à l'horizontale). Le voile est gardé (« on laisse le masque
+          actuel ») ; elle reste utilisable dessous. */}
+      {bar ? <View style={[styles.bar, styles.barVeil]} pointerEvents="box-none">{bar}</View> : null}
     </View>
   );
 }
 
 HomeCentre.propTypes = {
   bar: PropTypes.node,
+  centre: PropTypes.node,
   gesture: PropTypes.object,
   onLaunch: PropTypes.func.isRequired,
+  zoneHeight: PropTypes.number.isRequired,
+  zoneWidth: PropTypes.number.isRequired,
 };
 
 const styles = StyleSheet.create({
+  band: {
+    alignSelf: 'stretch',
+    flex: 1,
+  },
   bar: {
     alignItems: 'center',
+    left: 0,
     paddingTop: rs(12, 'min'),
+    position: 'absolute',
+    right: 0,
+    top: 0,
   },
   barVeil: {
     opacity: 0.35,
   },
   body: {
+    alignItems: 'center',
     flex: 1,
   },
   button: {
@@ -119,12 +141,13 @@ const styles = StyleSheet.create({
   ctas: {
     alignItems: 'center',
     gap: rs(18, 'min'),
-    paddingBottom: rs(72, 'height'),
+    justifyContent: 'center',
   },
+  // Sous CompactRow (en surimpression en haut).
   greeting: {
     alignItems: 'center',
     paddingHorizontal: rs(24, 'min'),
-    paddingTop: rs(48, 'height'),
+    paddingTop: rs(84, 'min'),
   },
   hello: {
     fontSize: rs(40, 'min'),
@@ -142,8 +165,8 @@ const styles = StyleSheet.create({
     marginTop: rs(8, 'min'),
     textAlign: 'center',
   },
-  // Le vide maximal entre « bonjour » et les régimes.
-  void: {
-    flex: 1,
+  zone: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

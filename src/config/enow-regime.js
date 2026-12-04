@@ -19,13 +19,17 @@ import * as SKETCH from './enow-sketch';
 
 export const REGIMES = ['free', 'limit', 'maintain'];
 
-/** Glissement depuis l'accueil → régime (doigt vers la droite → limiter, etc.). */
-export const SWIPE_TO_REGIME = { right: 'limit', left: 'maintain', up: 'free' };
+/** Glissement depuis l'accueil → régime. Depuis le 04/12 (Eric : « échange la place de
+ *  limiter et maintenir »), maintenir est le régime de gauche, limiter celui de droite :
+ *  doigt vers la droite → maintenir, vers la gauche → limiter, vers le haut → libre. */
+export const SWIPE_TO_REGIME = { right: 'maintain', left: 'limit', up: 'free' };
 /** Point de départ du centre entrant, en fraction d'écran (x, y) : il arrive du côté
  *  d'où le doigt l'a tiré. */
-export const REGIME_ENTRY_FROM = { limit: [-1, 0], maintain: [1, 0], free: [0, 1] };
+export const REGIME_ENTRY_FROM = { maintain: [-1, 0], limit: [1, 0], free: [0, 1] };
 /** Retour à l'accueil : le geste inverse, l'accueil arrive du côté opposé. */
-export const HOME_ENTRY_FROM = { limit: [1, 0], maintain: [-1, 0], free: [0, -1] };
+export const HOME_ENTRY_FROM = { maintain: [1, 0], limit: [-1, 0], free: [0, -1] };
+/** Geste de retour à l'accueil depuis chaque régime (l'inverse de l'arrivée). */
+export const HOME_DIRECTION = { maintain: 'left', limit: 'right', free: 'down' };
 
 // Exceptions à « booléen → false » : les interrupteurs écrits en positif (« rendu »),
 // dont la 3.0 est la valeur true, et les valeurs non booléennes qui changent le
