@@ -39,7 +39,7 @@ const DISC_INSET = 2 * DIAL_LAYOUT.BACKGROUND_OFFSET - 12;
 const RING_WIDTH = 3;
 const EASE = Easing.inOut(Easing.sin);
 
-export default function BreathCircle({ size, color, tapMs, holdMs }) {
+export default function BreathCircle({ size, color, tapMs, holdMs, showBorder = true }) {
   const theme = useTheme();
   const hub = size * HUB_RATIO;
   const disc = size - DISC_INSET; // la bordure : là où s'arrête l'onde
@@ -111,15 +111,17 @@ export default function BreathCircle({ size, color, tapMs, holdMs }) {
 
   return (
     <View style={[styles.zone, { width: size, height: size }]} testID="home.breath">
-      {/* La bordure : le cadre fixe du cercle. */}
-      <View
-        pointerEvents="none"
-        style={[
-          styles.centred,
-          { width: disc, height: disc, borderRadius: disc / 2, borderColor: theme.colors.textSecondary },
-          styles.border,
-        ]}
-      />
+      {/* La bordure : le cadre fixe du cercle (masquable). */}
+      {showBorder && (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.centred,
+            { width: disc, height: disc, borderRadius: disc / 2, borderColor: theme.colors.textSecondary },
+            styles.border,
+          ]}
+        />
+      )}
       {/* L'onde : creuse au tap, pleine à l'appui long. */}
       <Animated.View
         pointerEvents="none"
@@ -141,6 +143,7 @@ export default function BreathCircle({ size, color, tapMs, holdMs }) {
 BreathCircle.propTypes = {
   color: PropTypes.string.isRequired,
   holdMs: PropTypes.number.isRequired,
+  showBorder: PropTypes.bool,
   size: PropTypes.number.isRequired,
   tapMs: PropTypes.number.isRequired,
 };
