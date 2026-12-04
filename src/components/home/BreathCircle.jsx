@@ -225,7 +225,7 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
       <Animated.View
         pointerEvents="none"
         testID="home.breath.demoHand"
-        style={[styles.centred, { width: HAND * 1.4, height: HAND * 1.4, top: size / 2 - HAND * 0.15, left: size / 2 - HAND * 0.55 }, handStyle]}
+        style={[styles.centred, { width: HAND * 1.4, height: HAND * 1.4, top: size / 2 - HAND * 0.15 - 6, left: size / 2 - HAND * 0.55 + 8 }, handStyle]}
       >
         <Text style={{ fontSize: HAND }}>{'👆'}</Text>
       </Animated.View>
