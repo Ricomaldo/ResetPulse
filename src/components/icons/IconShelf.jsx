@@ -1,7 +1,8 @@
 /**
  * @fileoverview IconShelf — l'étagère des icônes d'app (branche logo, 04/12).
  *
- * Essai, à la manière d'Arc : une rangée d'icônes qu'on fait défiler, un point
+ * Essai, à la manière d'Arc : une rangée d'icônes qu'on fait défiler (sans titres
+ * de rayon, Eric 04/12), un point
  * sous l'icône active, un tap = changer d'icône (iOS confirme par son alerte
  * système, non masquable). Ouverte depuis le volet de réglages
  * (SheetSettingsPanel) — sa vraie place (présentation, accueil) reste à décider.
@@ -14,8 +15,6 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { rs } from '../../styles/responsive';
 import haptics from '../../utils/haptics';
 import { APP_ICONS } from '../../config/enow-icons';
-
-const FAMILY_LABELS = { boules: 'boules', ondes: 'ondes', histoire: 'histoire' };
 
 export default function IconShelf({ visible, onClose }) {
   const theme = useTheme();
@@ -43,7 +42,6 @@ export default function IconShelf({ visible, onClose }) {
     }
   };
 
-  let lastFamily = null;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="fermer" />
@@ -59,14 +57,9 @@ export default function IconShelf({ visible, onClose }) {
         ) : null}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
           {APP_ICONS.map((icon) => {
-            const showFamily = icon.family !== lastFamily;
-            lastFamily = icon.family;
             const active = (current ?? null) === icon.name;
             return (
               <View key={icon.name ?? 'primary'} style={styles.item}>
-                <Text style={[styles.family, { color: theme.colors.textSecondary, opacity: showFamily ? 1 : 0 }]}>
-                  {FAMILY_LABELS[icon.family]}
-                </Text>
                 <Pressable
                   testID={`icon.item.${icon.name ?? 'primary'}`}
                   accessibilityRole="button"
@@ -106,12 +99,6 @@ const styles = StyleSheet.create({
     height: rs(6, 'min'),
     marginTop: rs(8, 'min'),
     width: rs(6, 'min'),
-  },
-  family: {
-    fontSize: rs(11, 'min'),
-    letterSpacing: 1,
-    marginBottom: rs(6, 'min'),
-    textTransform: 'uppercase',
   },
   header: {
     alignItems: 'center',
