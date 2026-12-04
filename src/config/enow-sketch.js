@@ -165,6 +165,13 @@ export const ENOW_PRESETS_MIN = null;
 /** Outil gauche « limiter » : le cadran-séance part plein et se vide (butée = vide). */
 export const ENOW_DRAIN_TOOL = true;
 
+/** Moyeu plein, partout (Eric 04/12 : « essayons le moyeu plein tout le temps pour la
+ *  continuité et on enlève le symbole play ») : dans les régimes, le moyeu est le même disque
+ *  que celui du cercle de respiration de l'accueil — la couleur choisie, l'emoji de l'activité,
+ *  sans bordure ni triangle de lecture. En séance, une petite icône pause ; à la fin, reset.
+ *  Prime sur ENOW_HUB_LAYOUT. */
+export const ENOW_HUB_FILLED = true;
+
 /** Disposition du moyeu : 'stacked' = disque + emoji (fantôme/front) en haut + icône lecture/pause en bas ; 'legacy' = pivot T3-2. */
 export const ENOW_HUB_LAYOUT = 'stacked';
 

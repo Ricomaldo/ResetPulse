@@ -41,7 +41,7 @@ const PulseButton = React.memo(function PulseButton({
   emojiMotion = true,  // T3-2 : mouvements de l'emoji (réglage display.emojiMotion)
   frontProgress = null, // T3-2 : si non null, l'emoji est traversé par le front
 }) {
-  const { ENOW_HALO_WAVE, ENOW_HUB_PIVOT, ENOW_HUB_TRANSPARENT, ENOW_SWAP_INK, ENOW_FURNITURE_INK, ENOW_HUB_LAYOUT } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
+  const { ENOW_HALO_WAVE, ENOW_HUB_PIVOT, ENOW_HUB_TRANSPARENT, ENOW_SWAP_INK, ENOW_FURNITURE_INK, ENOW_HUB_LAYOUT, ENOW_HUB_FILLED } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
   const theme = useTheme();
 
   // === MOUVEMENT ===
@@ -155,6 +155,32 @@ const PulseButton = React.memo(function PulseButton({
   // === CONTENT ===
   const renderContent = () => {
     const displayEmoji = emoji || activity?.emoji;
+    if (ENOW_HUB_FILLED) {
+      // T3-4 : le moyeu plein de l'accueil (BreathCircle) — l'emoji de l'activité
+      // au centre, à la même taille ; jamais de triangle de lecture. En séance,
+      // une petite icône pause sous l'emoji (ou seule) ; à la fin, reset.
+      const inkColor = theme.colors[ENOW_FURNITURE_INK] || theme.colors.text;
+      const Icon = state === 'running' ? PauseIcon : state === 'complete' ? ResetIcon : null;
+      const hasEmoji = Boolean(displayEmoji);
+      return (
+        <>
+          {hasEmoji && (
+            <Animated.View style={emojiMotion ? emojiAnimatedStyle : undefined}>
+              <Text testID="hub.emoji" style={[styles.emoji, { fontSize: buttonSize * 0.45 }]}>{displayEmoji}</Text>
+            </Animated.View>
+          )}
+          {Icon && (
+            <View
+              pointerEvents="none"
+              testID="hub.icon"
+              style={hasEmoji ? { position: 'absolute', bottom: buttonSize * 0.08 } : undefined}
+            >
+              <Icon size={hasEmoji ? buttonSize * 0.16 : buttonSize * 0.3} color={inkColor} />
+            </View>
+          )}
+        </>
+      );
+    }
     if (ENOW_HUB_LAYOUT === 'stacked') {
       // T3-3 : disque visible ; emoji (fantôme + front) en haut, icône lecture/pause en bas.
       // Sans emoji : icône seule, centrée.
@@ -243,9 +269,11 @@ const PulseButton = React.memo(function PulseButton({
       <View
         style={[
           styles.button,
-          ENOW_HUB_TRANSPARENT && ENOW_HUB_LAYOUT !== 'stacked'
-            ? { backgroundColor: 'transparent', borderWidth: 0 }
-            : { backgroundColor: bgColor },
+          ENOW_HUB_FILLED
+            ? { backgroundColor: color || theme.colors.text, borderWidth: 0 }
+            : ENOW_HUB_TRANSPARENT && ENOW_HUB_LAYOUT !== 'stacked'
+              ? { backgroundColor: 'transparent', borderWidth: 0 }
+              : { backgroundColor: bgColor },
         ]}
       >
         {renderContent()}
