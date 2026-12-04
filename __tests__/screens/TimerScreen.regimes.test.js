@@ -206,7 +206,7 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
     const onOpenRegime = jest.fn();
     const r = await mount({ regime: null, onHome: jest.fn(), onOpenRegime });
     const limit = r.root.findAll((n) => n.props.testID === 'home.regime.limit' && typeof n.props.onPress === 'function')[0];
-    expect(limit.props.accessibilityLabel).toBe('limiter');
+    expect(limit.props.accessibilityLabel).toBe('contenir'); // libellé à l'essai (04/12)
     await act(async () => {
       limit.props.onPress();
     });

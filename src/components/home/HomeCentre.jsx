@@ -12,15 +12,45 @@
  *   - glissement (→ limiter, ← maintenir, ↑ libre), hors de la barre → le
  *     régime s'ouvre au réglage, avec sa propre mémoire.
  */
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Animated } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../../theme/ThemeProvider';
 import { rs } from '../../styles/responsive';
 import haptics from '../../utils/haptics';
+import { ENOW_LINES, pickLine } from '../../config/enow-lines';
+import { ENOW_LINE_ROTATE_MS, ENOW_LIMIT_LABEL } from '../../config/enow-sketch';
 
-const REGIME_LABELS = { limit: 'limiter', maintain: 'maintenir', free: 'libre' };
+const REGIME_LABELS = { limit: ENOW_LIMIT_LABEL || 'limiter', maintain: 'maintenir', free: 'libre' };
+
+// La phrase sous « bonjour » : tirée au hasard (pondéré), change toutes les
+// ENOW_LINE_ROTATE_MS, en fondu. Hauteur réservée (deux lignes) : rien ne bouge.
+function RotatingLine({ color }) {
+  const [index, setIndex] = useState(() => pickLine(null));
+  const opacity = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!ENOW_LINE_ROTATE_MS) {
+      return undefined;
+    }
+    const id = setInterval(() => {
+      Animated.timing(opacity, { toValue: 0, duration: 350, useNativeDriver: true }).start(() => {
+        setIndex((prev) => pickLine(prev));
+        Animated.timing(opacity, { toValue: 1, duration: 350, useNativeDriver: true }).start();
+      });
+    }, ENOW_LINE_ROTATE_MS);
+    return () => clearInterval(id);
+  }, [opacity]);
+  return (
+    <Animated.Text testID="home.line" numberOfLines={2} style={[styles.sub, { color, opacity }]}>
+      {ENOW_LINES[index].text}
+    </Animated.Text>
+  );
+}
+
+RotatingLine.propTypes = {
+  color: PropTypes.string.isRequired,
+};
 
 function RegimeButton({ regime, onLaunch, primary }) {
   const theme = useTheme();
@@ -66,9 +96,7 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
       <View style={styles.band}>
         <View style={styles.greeting}>
           <Text style={[styles.hello, { color: theme.colors.text }]}>bonjour</Text>
-          <Text style={[styles.sub, { color: theme.colors.textSecondary }]}>
-            comment veux-tu canaliser ton énergie ?
-          </Text>
+          <RotatingLine color={theme.colors.textSecondary} />
         </View>
       </View>
       <View style={[styles.zone, { width: zoneWidth, height: zoneHeight }]} testID="home.zone">
@@ -163,6 +191,7 @@ const styles = StyleSheet.create({
   sub: {
     fontSize: rs(16, 'min'),
     marginTop: rs(8, 'min'),
+    minHeight: rs(16, 'min') * 2.6,
     textAlign: 'center',
   },
   zone: {

@@ -124,6 +124,14 @@ export const ENOW_BREATH_PEAK_MS = 600;
  *  toujours au même endroit, seul le trait disparaît. */
 export const ENOW_BREATH_BORDER = false;
 
+/** Phrase sous « bonjour » qui change (src/config/enow-lines.js), en ms. 5 s = une demi-onde
+ *  longue (une inspiration). 0 = phrase fixe. */
+export const ENOW_LINE_ROTATE_MS = 5000;
+
+/** Libellé du régime « limit » à l'écran (Eric 04/12 : « essaye aussi contenir à la place de
+ *  limiter »). Le code garde l'identifiant 'limit'. */
+export const ENOW_LIMIT_LABEL = 'contenir';
+
 /** Présentation (seuil + tips de première fois) sautée : obsolète, à refaire avec la thèse produit (03/12). */
 export const ENOW_SKIP_ONBOARDING = true;
 
