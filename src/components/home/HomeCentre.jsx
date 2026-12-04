@@ -78,7 +78,7 @@ RotatingLine.propTypes = {
   color: PropTypes.string.isRequired,
 };
 
-function RegimeButton({ regime, onLaunch, primary }) {
+function RegimeButton({ regime, onLaunch, primary, compact = false }) {
   const theme = useTheme();
   return (
     <TouchableOpacity
@@ -89,6 +89,7 @@ function RegimeButton({ regime, onLaunch, primary }) {
       activeOpacity={0.7}
       style={[
         styles.button,
+        compact && styles.buttonCompact,
         primary
           ? { backgroundColor: theme.colors.text }
           : { backgroundColor: theme.colors.surface, ...theme.shadow('sm') },
@@ -102,12 +103,13 @@ function RegimeButton({ regime, onLaunch, primary }) {
 }
 
 RegimeButton.propTypes = {
+  compact: PropTypes.bool,
   onLaunch: PropTypes.func.isRequired,
   primary: PropTypes.bool,
   regime: PropTypes.oneOf(['limit', 'maintain', 'free']).isRequired,
 };
 
-export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeight, centre }) {
+export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeight, centre, landscape = false }) {
   const theme = useTheme();
 
   const launch = (regime) => {
@@ -118,24 +120,31 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
   // même centre que le cadran des régimes — réservée, jamais déplacée, rien ne
   // la recouvre), en bas les régimes. Les deux bandes ont la même hauteur : la
   // zone tombe au centre de l'écran, comme le cadran.
+  // Paysage (T3-4) : une rangée — la bande gauche reste libre (CompactRow y
+  // vit, posée par l'écran), la zone au centre, « bonjour » et les régimes à
+  // droite.
+  const greeting = (
+    <View style={[styles.greeting, landscape && styles.greetingSide]}>
+      <Text testID="home.hello" style={[styles.hello, { color: theme.colors.text }]}>bonjour</Text>
+      <RotatingLine color={theme.colors.textSecondary} />
+    </View>
+  );
   const body = (
-    <View style={styles.body} collapsable={false}>
+    <View style={[styles.body, landscape && styles.bodyRow]} collapsable={false}>
       <View style={styles.band}>
-        <View style={styles.greeting}>
-          <Text testID="home.hello" style={[styles.hello, { color: theme.colors.text }]}>bonjour</Text>
-          <RotatingLine color={theme.colors.textSecondary} />
-        </View>
+        {landscape ? null : greeting}
       </View>
       <View style={[styles.zone, { width: zoneWidth, height: zoneHeight }]} testID="home.zone">
         {centre}
       </View>
       <View style={[styles.band, styles.ctas]}>
+        {landscape ? greeting : null}
         {/* Soutenir à gauche, contenir à droite ; libre en dessous (Eric 04/12). */}
-        <View style={styles.row}>
-          <RegimeButton regime="maintain" onLaunch={launch} primary />
-          <RegimeButton regime="limit" onLaunch={launch} primary />
+        <View style={[styles.row, landscape && styles.rowCompact]}>
+          <RegimeButton regime="maintain" onLaunch={launch} primary compact={landscape} />
+          <RegimeButton regime="limit" onLaunch={launch} primary compact={landscape} />
         </View>
-        <RegimeButton regime="free" onLaunch={launch} />
+        <RegimeButton regime="free" onLaunch={launch} compact={landscape} />
       </View>
     </View>
   );
@@ -154,6 +163,7 @@ HomeCentre.propTypes = {
   bar: PropTypes.node,
   centre: PropTypes.node,
   gesture: PropTypes.object,
+  landscape: PropTypes.bool,
   onLaunch: PropTypes.func.isRequired,
   zoneHeight: PropTypes.number.isRequired,
   zoneWidth: PropTypes.number.isRequired,
@@ -179,6 +189,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
   },
+  bodyRow: {
+    flexDirection: 'row',
+  },
   button: {
     alignItems: 'center',
     borderRadius: 999,
@@ -187,6 +200,12 @@ const styles = StyleSheet.create({
     minWidth: rs(140, 'min'),
     paddingHorizontal: rs(20, 'min'),
     paddingVertical: rs(8, 'min'),
+  },
+  // Paysage : la bande à droite du rond est étroite (~ 215 pt sur iPhone 17).
+  buttonCompact: {
+    minHeight: rs(48, 'min'),
+    minWidth: rs(96, 'min'),
+    paddingHorizontal: rs(12, 'min'),
   },
   buttonText: {
     fontSize: rs(18, 'min'),
@@ -204,6 +223,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: rs(24, 'min'),
     paddingTop: rs(84, 'min'),
   },
+  greetingSide: {
+    paddingTop: 0,
+  },
   hello: {
     fontSize: rs(40, 'min'),
     fontWeight: '700',
@@ -211,6 +233,9 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: rs(16, 'min'),
+  },
+  rowCompact: {
+    gap: rs(10, 'min'),
   },
   screen: {
     flex: 1,

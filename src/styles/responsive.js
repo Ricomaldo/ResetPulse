@@ -36,8 +36,13 @@ export const rs = (size, based = 'width') => {
   } else if (based === 'height') {
     return Math.round((size * height) / BASE_HEIGHT);
   } else if (based === 'min') {
-    // Use the smaller dimension for consistent sizing
-    const scale = Math.min(width / BASE_WIDTH, height / BASE_HEIGHT);
+    // Use the smaller dimension for consistent sizing. Indépendant de
+    // l'orientation (T3-4, règle du 20/09 : en tournant le téléphone, rien ne
+    // change de taille) : le petit côté se compare à la largeur de base, le
+    // grand à la hauteur de base. En portrait, inchangé.
+    const short = Math.min(width, height);
+    const long = Math.max(width, height);
+    const scale = Math.min(short / BASE_WIDTH, long / BASE_HEIGHT);
     return Math.round(size * scale);
   } else if (based === 'max') {
     // Use the larger dimension
@@ -145,7 +150,15 @@ export const getComponentSizes = (mode = 'mixte') => {
 
   // Timer circle size - Adapté aux différentes tailles d'écran
   let timerCircle;
-  if (isLandscape) {
+  // `isTablet` lit la largeur : un téléphone en paysage (874 pt) y passe pour
+  // une tablette. Pour le rond, on regarde le petit côté.
+  const isPhone = Math.min(width, height) < 600;
+  if (isLandscape && isPhone) {
+    // T3-4 (règle du 20/09, Eric 04/12) : « le passage du téléphone à la
+    // verticale ne déplace en rien le rond, ni centre ni diamètre » — même
+    // diamètre qu'en portrait (petit côté × ratio), borné à la hauteur.
+    timerCircle = Math.min(Math.min(width, height) * portraitRatio, height * 0.88);
+  } else if (isLandscape) {
     // porte-2 : le disque doit tenir dans la hauteur RESTANTE (TopTime +
     // paddings mangent ~110pt) — 0.9×height débordait et clippait le haut.
     timerCircle = Math.min(width * 0.45, height * 0.68);
