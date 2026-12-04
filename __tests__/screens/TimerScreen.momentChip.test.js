@@ -19,9 +19,9 @@ jest.mock('react-native-safe-area-context', () =>
 
 let capturedTimeTimerProps = null;
 jest.mock('../../src/components/dial/TimeTimer', () => (props) => {
-    if (props.active === false) {
-      return null; // panneau inactif du plateau (T3-4)
-    }
+  if (props.active === false) {
+    return null; // panneau inactif du plateau (T3-4)
+  }
   capturedTimeTimerProps = props;
   return null;
 });
@@ -164,20 +164,6 @@ jest.mock('../../src/contexts/ModalStackContext', () => ({
 describe('TimerScreen — chip intelligent (CompactRow, Q3b)', () => {
   let renderer;
 
-  const pressChip = () => {
-    const chip = renderer.root.findByProps({ testID: 'ritual.item.ritual_work' });
-    act(() => {
-      chip.props.onPress();
-    });
-  };
-
-  const pressColorDot = (index) => {
-    const dot = renderer.root.findByProps({ testID: `palette.dot.${index}` });
-    act(() => {
-      dot.props.onPress();
-    });
-  };
-
   beforeEach(() => {
     capturedTimeTimerProps = null;
     capturedAsideZoneProps = null;
@@ -198,42 +184,23 @@ describe('TimerScreen — chip intelligent (CompactRow, Q3b)', () => {
     }
   });
 
-  it('Moment vierge : le tap applique le rituel EN ENTIER (activité + durée + couleur + son)', async () => {
+  it('dans un régime aussi (Eric 04/12 soir) : toutes les activités, le tap pose l’activité seule', async () => {
     await act(async () => {
       renderer = create(<TimerScreen />);
     });
 
-    pressChip();
-
-    expect(mockSetCurrentActivity).toHaveBeenCalledTimes(1);
-    expect(mockSetCurrentDuration).toHaveBeenCalledWith(1500);
-    expect(mockSetSelectedSoundId).toHaveBeenCalledWith('chime');
-    expect(mockSetColorByValue).toHaveBeenCalledWith('#111111');
-    // Non-régression (purge activity_selected, audit 06/08) : ritual_applied
-    // reste le seul événement du chemin home_row, mode 'full' porté.
-    expect(mockTrackRitualApplied).toHaveBeenCalledTimes(1);
-    expect(mockTrackRitualApplied).toHaveBeenCalledWith('home_row', 'full');
-  });
-
-  it('même après un réglage manuel de couleur, le tap applique le rituel EN ENTIER (chip intelligent retiré, Eric 07/08)', async () => {
-    await act(async () => {
-      renderer = create(<TimerScreen />);
+    // CompactRow est la même partout : plus de rituels dans la rangée (ils
+    // restent dans personalize).
+    expect(renderer.root.findAllByProps({ testID: 'ritual.item.ritual_work' })).toHaveLength(0);
+    const activity = renderer.root.findAll((n) => n.props.testID === 'activity.item.yoga' && typeof n.props.onPress === 'function')[0];
+    act(() => {
+      activity.props.onPress();
     });
 
-    // Réglage manuel de couleur (rangée d'accueil). L'ancien « chip
-    // intelligent » (Q3b) aurait alors limité le tap à l'activité seule ; il a
-    // été retiré (« remet comme avant », Eric 07/08) → le chip applique
-    // toujours le rituel favori complet, la friction durée/couleur assumée.
-    pressColorDot(1);
-    mockSetCurrentActivity.mockClear(); // isole le tap chip qui suit
-
-    pressChip();
-
     expect(mockSetCurrentActivity).toHaveBeenCalledTimes(1);
-    expect(mockSetCurrentDuration).toHaveBeenCalledWith(1500);
-    expect(mockSetSelectedSoundId).toHaveBeenCalledWith('chime');
-    expect(mockSetColorByValue).toHaveBeenCalledWith('#111111');
-    expect(mockTrackRitualApplied).toHaveBeenCalledWith('home_row', 'full');
+    expect(mockSetCurrentDuration).not.toHaveBeenCalled();
+    expect(mockSetColorByValue).not.toHaveBeenCalled();
+    expect(mockTrackRitualApplied).not.toHaveBeenCalled();
   });
 
   it('écran d’accueil (granulaire, T3-4) : toutes les activités, le tap pose l’activité seule, ni couleur, ni durée, ni son', async () => {

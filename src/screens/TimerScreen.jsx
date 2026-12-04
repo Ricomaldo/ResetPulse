@@ -2258,7 +2258,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
           >
             <View ref={barRef} onLayout={handleBarLayout} style={isHome ? styles.barVeil : null}>
               <CompactRow
-                granular={isHome}
+                granular
                 stacked={isLandscape}
                 onActivityTouch={firstRun.markActivityTouched}
                 onColorTouch={firstRun.markColorTouched}
