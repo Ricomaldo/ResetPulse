@@ -10,6 +10,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { PulseButton } from '../../buttons';
 import { useTimerConfig } from '../../../contexts/TimerConfigContext';
+import { useEnowPrefs } from '../../../contexts/EnowPrefsContext';
 
 /**
  * DialCenter - Affiche PulseButton au centre du dial
@@ -35,8 +36,16 @@ const DialCenter = React.memo(function DialCenter({
   distraction = null,
   frontProgress = null,
   haloMaxScale = 3,
+  heart = null,
 }) {
   const { display: { shouldPulse, emojiMotion, haloPeriodSec, haloRipple } } = useTimerConfig();
+  // Le cœur du lieu (T3-4, 04/12 nuit) : un seul rythme dans le moyeu — le halo bat à la
+  // période du lieu, plein (pas d'onde creuse), l'emoji ne respire plus à côté. Les
+  // animations coupées (réglages, ou iOS « Réduire les animations ») l'arrêtent.
+  const { animationsOn } = useEnowPrefs();
+  const pulse = (heart ? true : shouldPulse) && animationsOn;
+  const period = heart ? heart.periodMs : haloPeriodSec * 1000;
+  const maxScale = heart ? heart.scale : haloMaxScale;
 
   // Déterminer l'état du bouton
   const getState = () => {
@@ -57,11 +66,11 @@ const DialCenter = React.memo(function DialCenter({
         color={color}
         clockwise={clockwise}
         size={size}
-        shouldPulse={shouldPulse}
-        emojiMotion={emojiMotion}
-        haloPeriod={haloPeriodSec * 1000}
-        haloRipple={haloRipple}
-        haloMaxScale={haloMaxScale}
+        shouldPulse={pulse}
+        emojiMotion={emojiMotion && animationsOn && !heart}
+        haloPeriod={period}
+        haloRipple={heart ? false : haloRipple}
+        haloMaxScale={maxScale}
         distraction={distraction}
         frontProgress={frontProgress}
       />
@@ -80,6 +89,7 @@ DialCenter.propTypes = {
   color: PropTypes.string,
   distraction: PropTypes.shape({ movement: PropTypes.string, variant: PropTypes.object }),
   frontProgress: PropTypes.number,
+  heart: PropTypes.shape({ periodMs: PropTypes.number, scale: PropTypes.number }),
   haloMaxScale: PropTypes.number,
   isCompleted: PropTypes.bool,
   isRunning: PropTypes.bool.isRequired,

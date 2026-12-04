@@ -66,6 +66,15 @@ describe('TimerConfigContext — mémoire par régime', () => {
     expect(result.current.palette.currentColor).toBe('#8B7D72');
   });
 
+  it('le son de fin est fixé par lieu (04/12 nuit) : choisir un autre son ne change rien dans un lieu', () => {
+    const { result } = renderHook(() => useTimerConfig(), { wrapper: RegimeWrapper });
+    expect(result.current.timer.selectedSoundId).toBe('marimba_dry');
+    act(() => result.current.setSelectedSoundId('bell_classic'));
+    expect(result.current.timer.selectedSoundId).toBe('marimba_dry');
+    act(() => setRegimeOutside('maintain'));
+    expect(result.current.timer.selectedSoundId).toBe('singing_bowl');
+  });
+
   it('regimeMemory expose les trois mémoires, quel que soit le régime actif', () => {
     const { result } = renderHook(() => useTimerConfig(), { wrapper: RegimeWrapper });
     act(() => result.current.setCurrentDuration(600));

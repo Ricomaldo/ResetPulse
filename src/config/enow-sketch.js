@@ -106,6 +106,19 @@ export const ENOW_REGIME_DEFAULTS = {
   free: { durationMin: 37, color: '#7D9B5E' }, // vert sauge
 };
 
+/** Le cœur de chaque lieu (T3-4, Eric 04/12 nuit) : « dans un cas il faut le calmer et dans
+ *  l'autre il faut le soutenir ». Focus = smooth, soutient le cœur (~60/min, discret) ; limit =
+ *  rush, le calme (~6/min : 5 s qui montent, 5 s qui descendent). En séance, le halo du moyeu
+ *  bat à `periodMs` jusqu'à `scale` × le moyeu. Au lancement, quelques battements en vibration
+ *  (`beats`, délais en ms), puis l'image prend le relais. Valeurs à juger à l'œil et à la main. */
+export const ENOW_HEART = {
+  maintain: { periodMs: 1000, scale: 1.25, beats: [0, 1000, 2000, 3000] },
+  limit: { periodMs: 10000, scale: 2.2, beats: [0, 5000] },
+};
+
+/** Le son de fin, fixé par lieu (Eric 04/12 nuit) — proposition, à juger à l'oreille. */
+export const ENOW_REGIME_SOUND = { maintain: 'singing_bowl', limit: 'marimba_dry' };
+
 /** Plafond de durée de chaque régime, en secondes (cadran-horloge de 60). Au chargement, une
  *  mémoire au-delà y est ramenée (le 118:53 de T3-3 venait de l'auto-échelle 2 h de libre). */
 export const ENOW_REGIME_MAX_DURATION = 3600;

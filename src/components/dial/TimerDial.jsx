@@ -44,6 +44,7 @@ import RippleLayer from './dial/RippleLayer';
 import DialGraduations from './dial/DialGraduations';
 import DialCenter from './dial/DialCenter';
 import { useSketch } from '../../config/enow-regime';
+import { ENOW_HEART } from '../../config/enow-sketch';
 import Svg, { Circle, Line, Defs, RadialGradient, Stop } from 'react-native-svg';
 
 /**
@@ -101,6 +102,8 @@ function TimerDial({
   // la cible : un drag en séance ne fait plus sauter l'arc (retour Eric 21/09).
   // T3-2 (ENOW_SESSION_DIAL) : le cadran entier = la séance, pas de fantôme.
   const isDrain = ENOW_DRAIN_TOOL && tool === 'limit';
+  // Le cœur du lieu (T3-4, 04/12 nuit) : le halo du moyeu bat à son rythme.
+  const heart = ENOW_HEART[tool] || null;
   const frontClockwise = isDrain ? !clockwise : clockwise;
   const displayProgress = tool === 'home'
     ? (ENOW_HOME_DIAL === 'full' ? 1 : 0)
@@ -524,7 +527,7 @@ function TimerDial({
               derrière l'écoulé, l'emoji et le pivot. Rayon = cœur de la bordure
               moins sa demi-épaisseur : ne recouvre pas la bordure. */}
           <RippleLayer
-            active={isRunning}
+            active={isRunning && !heart} // dans un lieu, le cœur remplace l'onde creuse
             size={2 * (radiusBackground - strokeWidth / 2)}
             color={arcColor}
             surfaceColor={theme.colors.surfaceElevated}
@@ -683,6 +686,7 @@ function TimerDial({
               haloMaxScale={radiusBackground / ((circleSize * 0.34) / 2)} // onde du halo : du centre à la bordure
               distraction={distraction}
               frontProgress={ENOW_SESSION_DIAL ? displayProgress : null}
+              heart={heart}
             />
           )}
 

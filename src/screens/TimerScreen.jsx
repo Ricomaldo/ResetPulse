@@ -56,7 +56,7 @@ import { usePremiumStatus } from '../hooks/usePremiumStatus';
 import { useModalStack } from '../contexts/ModalStackContext';
 import { getPaletteInfo, getAllPalettes, TIMER_PALETTES } from '../config/timer-palettes';
 import { getAllActivities } from '../config/activities';
-import { ENOW_ROW_ALL_ACTIVITIES } from '../config/enow-sketch';
+import { ENOW_ROW_ALL_ACTIVITIES, ENOW_HEART } from '../config/enow-sketch';
 import { getSoundById } from '../config/sounds';
 import { pickDistraction } from '../components/dial/movements/pickDistraction';
 import { pickVariant } from '../components/dial/movements/movements';
@@ -1141,6 +1141,23 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
     modalStack.push('duration', { snapPoints: ['45%'], ...extraProps });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modalStack.push]);
+  // Le cœur au lancement (T3-4, 04/12 nuit) : au premier départ d'une séance, quelques
+  // battements en vibration au rythme du lieu, puis l'image prend le relais. Une pause
+  // ou la sortie de l'écran coupe les battements restants.
+  const beatTimersRef = useRef([]);
+  const stopBeats = useCallback(() => {
+    beatTimersRef.current.forEach(clearTimeout);
+    beatTimersRef.current = [];
+  }, []);
+  const launchBeats = useCallback(() => {
+    stopBeats();
+    const beats = ENOW_HEART[regime]?.beats || [];
+    beatTimersRef.current = beats.map((ms) => setTimeout(() => {
+      haptics.impact('medium').catch(() => {});
+    }, ms));
+  }, [regime, stopBeats]);
+  useEffect(() => stopBeats, [stopBeats]);
+
   const handleDialTap = useCallback(() => {
     const timer = timerRef.current;
     if (!timer) {
@@ -1152,10 +1169,14 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
         timer.resetTimer();
         markMomentEvent(MOMENT_EVENTS.RESET);
       } else if (timer.running) {
+        stopBeats();
         timer.pauseTimer();
       } else if (!timer.isPaused && currentDuration === 0) {
         openDurationPicker();
       } else {
+        if (!timer.isPaused) {
+          launchBeats(); // premier départ, pas une reprise
+        }
         timer.startTimer();
       }
       return;
@@ -1169,7 +1190,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
     } else {
       timer.startTimer();
     }
-  }, [markMomentEvent, currentDuration, openDurationPicker, ENOW_TAP_PAUSE]);
+  }, [markMomentEvent, currentDuration, openDurationPicker, ENOW_TAP_PAUSE, launchBeats, stopBeats]);
 
   // Reset (visible en pause, outils seulement) : retour au repos, puis à l'accueil.
   const handleResetPress = useCallback(() => {

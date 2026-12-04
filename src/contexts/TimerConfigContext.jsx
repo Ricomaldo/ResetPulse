@@ -27,7 +27,7 @@
  */
 
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { ENOW_START_EMPTY, ENOW_DEFAULT_DURATION, ENOW_HALO_DEFAULT_ON, ENOW_HALO_RIPPLE_DEFAULT, ENOW_HALO_PERIOD_DEFAULT, ENOW_REGIME_DEFAULTS, ENOW_REGIME_MAX_DURATION } from '../config/enow-sketch';
+import { ENOW_START_EMPTY, ENOW_DEFAULT_DURATION, ENOW_HALO_DEFAULT_ON, ENOW_HALO_RIPPLE_DEFAULT, ENOW_HALO_PERIOD_DEFAULT, ENOW_REGIME_DEFAULTS, ENOW_REGIME_MAX_DURATION, ENOW_REGIME_SOUND } from '../config/enow-sketch';
 import PropTypes from 'prop-types';
 import logger from '../utils/logger';
 import { usePersistedObject } from '../hooks/usePersistedState';
@@ -228,7 +228,8 @@ function useConfigValue({ regime, store, shared }) {
     timer: {
       currentActivity: values.timer.currentActivity,
       currentDuration: values.timer.currentDuration,
-      selectedSoundId: values.timer.selectedSoundId,
+      // Le son de fin est fixé par lieu (T3-4, 04/12 nuit) ; ailleurs, la mémoire décide.
+      selectedSoundId: ENOW_REGIME_SOUND[regime] || values.timer.selectedSoundId,
       clockwise: values.timer.clockwise,
       scaleMode: derivedScaleMode,
     },
