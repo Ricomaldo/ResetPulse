@@ -49,8 +49,9 @@ describe('PulseButton — moyeu plein', () => {
     expect(byId(r, 'hub.emoji')[0].props.children).toBe('🧘');
   });
 
-  it('en séance : une icône pause', async () => {
+  it('en séance : aucune icône dans le moyeu (le play / pause vit dans le compteur)', async () => {
     const r = await render({ state: 'running' });
-    expect(byId(r, 'icon.pause').length).toBeGreaterThan(0);
+    expect(byId(r, 'icon.pause')).toHaveLength(0);
+    expect(byId(r, 'hub.icon')).toHaveLength(0);
   });
 });

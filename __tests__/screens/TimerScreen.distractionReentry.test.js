@@ -52,6 +52,13 @@ jest.mock('../../src/components/layout/AsideZone', () => () => null);
 jest.mock('../../src/components/first-run/FirstRunTips', () => () => null);
 jest.mock('../../src/components/first-run/FirstRunThreshold', () => () => null);
 
+// Compteur (04/12 soir) : play / pause en SVG — simulés ici.
+jest.mock('../../src/components/layout/Icons', () => {
+  const { View } = require('react-native');
+  const icon = (id) => function Icon() { return <View testID={id} />; };
+  return new Proxy({}, { get: (_t, name) => (name === '__esModule' ? false : icon(`icon.${String(name)}`)) });
+});
+
 jest.mock('../../src/contexts/TimerConfigContext', () => ({
   RegimeScope: ({ children }) => children,
   useTimerConfig: () => ({

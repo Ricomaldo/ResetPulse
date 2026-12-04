@@ -35,6 +35,7 @@ import { rs, getComponentSizes } from '../styles/responsive';
 import TimeTimer from '../components/dial/TimeTimer';
 import PresetChips from '../components/home/PresetChips';
 import HomeCentre from '../components/home/HomeCentre';
+import { PlayIcon, PauseIcon } from '../components/layout/Icons';
 import BreathCircle from '../components/home/BreathCircle';
 import ModeToast from '../components/ModeToast';
 import AsideZone, { CLOSED_VISIBLE } from '../components/layout/AsideZone';
@@ -721,7 +722,7 @@ function formatTime(totalSecondsRaw) {
 // temps ni le glyphe ⏱ ne montent (plus de `••:••` fantôme).
 // SKETCH enow (T3-2) : tap sur le temps digital = roue de durée iOS (au repos
 // seulement, géré par l'appelant). Le retour au démarrage vit sur le cadran.
-function TopTime({ seconds, targetSeconds = null, onPress = null }) {
+function TopTime({ seconds, onPress = null, running = false, onToggle = null, accessory = null }) {
   // T3-3 : double tap retiré — le tap est direct.
   const handlePress = useCallback(() => onPress?.(), [onPress]);
   const theme = useTheme();
@@ -740,11 +741,6 @@ function TopTime({ seconds, targetSeconds = null, onPress = null }) {
       fontWeight: '700',
       letterSpacing: rs(22, 'min') * 0.03,
     },
-    glyph: {
-      color: theme.colors.textLight,
-      fontSize: rs(12, 'min'),
-      marginRight: 6,
-    },
     // porte-2 (retour Eric ×2 « trop haut, aucun design, le cadran bouge ») :
     // 1) SLOT à hauteur CONSTANTE, toujours monté — montrer/masquer ne
     //    déplace plus jamais le cadran (l'ancien `return null` retirait
@@ -753,11 +749,16 @@ function TopTime({ seconds, targetSeconds = null, onPress = null }) {
     // 3) habillé famille : la pill blanche des contrôles (CompactRow, dé).
     slot: {
       alignItems: 'center',
+      flexDirection: 'row',
+      gap: theme.spacing.sm,
       // minHeight (T3-4) : la place reste réservée, mais le contenu n'est
-      // jamais écrasé (paysage).
-      minHeight: rs(64, 'min'),
+      // jamais écrasé (paysage). En haut, sous CompactRow (04/12 soir).
+      minHeight: rs(52, 'min'),
       justifyContent: 'center',
-      paddingTop: theme.spacing.lg,
+      paddingTop: theme.spacing.sm,
+    },
+    toggle: {
+      marginRight: 8,
     },
     pill: {
       alignItems: 'center',
@@ -773,13 +774,28 @@ function TopTime({ seconds, targetSeconds = null, onPress = null }) {
   return (
     <View style={styles.slot} testID="timer.digital">
       {showTime && (
-        <Pressable style={styles.pill} onPress={handlePress} accessibilityRole="none">
-          <Text style={styles.glyph}>⏱</Text>
-          <Text style={styles.text}>
-            {formatTime(seconds)}{targetSeconds != null ? ` / ${formatTime(targetSeconds)}` : ''}
-          </Text>
-        </Pressable>
+        <View style={styles.pill}>
+          {/* Un discret play / pause à la place du chrono (Eric 04/12 soir) ;
+              les chiffres, eux, ouvrent la roue. Compte à rebours classique. */}
+          <Pressable
+            testID="timer.toggle"
+            accessibilityRole="button"
+            accessibilityLabel={running ? 'pause' : 'play'}
+            onPress={onToggle || undefined}
+            disabled={!onToggle}
+            hitSlop={10}
+            style={styles.toggle}
+          >
+            {running
+              ? <PauseIcon size={rs(14, 'min')} color={theme.colors.textSecondary} />
+              : <PlayIcon size={rs(14, 'min')} color={theme.colors.textSecondary} />}
+          </Pressable>
+          <Pressable onPress={handlePress} accessibilityRole="none">
+            <Text style={styles.text}>{formatTime(seconds)}</Text>
+          </Pressable>
+        </View>
       )}
+      {accessory}
     </View>
   );
 }
@@ -822,7 +838,7 @@ function FocusHint() {
 function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId }) {
   const {
     ENOW_PRESETS_MIN, ENOW_ZEN, ENOW_ZEN_TOAST_MS, ENOW_WHEEL_IN_SESSION,
-    ENOW_TOOL_DURATION_LOCKED, ENOW_RESET_GOES_HOME, ENOW_FILL_UP, ENOW_TAP_PAUSE, ENOW_SCREEN_TAPS,
+    ENOW_TOOL_DURATION_LOCKED, ENOW_RESET_GOES_HOME, ENOW_TAP_PAUSE, ENOW_SCREEN_TAPS,
     ENOW_BREATH, ENOW_BREATH_TAP_MS, ENOW_BREATH_HOLD_MS, ENOW_BREATH_BORDER, ENOW_BREATH_PEAK_MS, ENOW_BREATH_DEMO_MS,
   } = useSketch();
   const theme = useTheme();
@@ -1177,6 +1193,23 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
       timer.startTimer();
     }
   }, [markMomentEvent, currentDuration, openDurationPicker, ENOW_TAP_PAUSE]);
+
+  // Le play / pause du compteur (04/12 soir) : départ, pause, reprise — et
+  // retour au repos sur une séance finie. Même règle dans tous les régimes.
+  const handleTopToggle = useCallback(() => {
+    const timer = timerRef.current;
+    if (!timer) {
+      return;
+    }
+    if (timer.isCompleted) {
+      timer.resetTimer();
+      markMomentEvent(MOMENT_EVENTS.RESET);
+    } else if (timer.running) {
+      timer.pauseTimer();
+    } else {
+      timer.startTimer();
+    }
+  }, [markMomentEvent]);
 
   // Reset (visible en pause, outils seulement) : retour au repos, puis à l'accueil.
   const handleResetPress = useCallback(() => {
@@ -1963,10 +1996,9 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
   // SKETCH enow : en séance, ÉCOULÉ sur cible (« 37:10 / 45:00 ») — le
   // restant contredisait le remplissage (retour Eric 21/09).
   const inSession = snapshot.running || snapshot.isCompleted || snapshot.isPaused;
-  const topTimeSeconds = inSession
-    ? (ENOW_FILL_UP ? (snapshot.elapsed ?? 0) : snapshot.remaining)
-    : currentDuration;
-  const topTargetSeconds = ENOW_FILL_UP && inSession ? currentDuration : null;
+  // 04/12 soir (Eric) : partout le compte à rebours classique — le restant en
+  // séance, la durée réglée au repos ; plus de « écoulé / cible ».
+  const topTimeSeconds = inSession ? snapshot.remaining : currentDuration;
   // Tap sur le compteur : roue de durée (T3-2). En séance, le tap met en
   // pause et la roue part du temps restant ; OK = nouvelle séance de la durée
   // choisie (retour au repos, durée posée, démarrage) — hors noyau, via
@@ -2149,11 +2181,6 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
                   }}
                   pointerEvents={immersed || isHome ? 'none' : 'auto'}
                 >
-                  {/* Le compteur sous le cadran (Eric 04/12 : « en haut, compteur sous le
-                      cadran »). Libre (3.0) : temps en pur affichage (hotfix-porte-1). */}
-                  <TopTime seconds={topTimeSeconds}
-                    targetSeconds={topTargetSeconds}
-                    onPress={isTool ? handleTopTimePress : null} />
                   <View style={styles.belowSlot}>
                     <View style={styles.completionMessageWrap}>
                       <Text
@@ -2237,6 +2264,16 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
                 onColorTouch={firstRun.markColorTouched}
                 markMomentEvent={markMomentEvent}
                 lockDuration={ENOW_TOOL_DURATION_LOCKED && isTool && inSession}
+              />
+            </View>
+            {/* Le compteur revient en haut, sous CompactRow, sur tous les écrans
+                (Eric 04/12 soir) ; voilé sur l'accueil. */}
+            <View style={isHome ? styles.barVeil : null} pointerEvents={isHome ? 'none' : 'box-none'}>
+              <TopTime
+                seconds={topTimeSeconds}
+                running={!!snapshot.running}
+                onToggle={isHome ? null : handleTopToggle}
+                onPress={isTool ? handleTopTimePress : null}
               />
             </View>
           </Animated.View>

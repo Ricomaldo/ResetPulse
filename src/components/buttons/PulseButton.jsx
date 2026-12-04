@@ -160,7 +160,9 @@ const PulseButton = React.memo(function PulseButton({
       // au centre, à la même taille ; jamais de triangle de lecture. En séance,
       // une petite icône pause sous l'emoji (ou seule) ; à la fin, reset.
       const inkColor = theme.colors[ENOW_FURNITURE_INK] || theme.colors.text;
-      const Icon = state === 'running' ? PauseIcon : state === 'complete' ? ResetIcon : null;
+      // Plus aucune icône dans le moyeu (Eric 04/12 soir) : le play / pause vit
+      // dans le compteur.
+      const Icon = null;
       const hasEmoji = Boolean(displayEmoji);
       return (
         <>

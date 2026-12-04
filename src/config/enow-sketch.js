@@ -137,10 +137,16 @@ export const ENOW_LINE_SILENCE_MS = 20000;
 
 /** Libellé du régime « limit » à l'écran (Eric 04/12 : « essaye aussi contenir à la place de
  *  limiter »). Le code garde l'identifiant 'limit'. */
-export const ENOW_LIMIT_LABEL = 'contenir';
+export const ENOW_LIMIT_LABEL = 'limit'; // 04/12 soir : « je veux voir l'effet de ces mots à l'écran »
 /** Libellé du régime « maintain » à l'écran (Eric 04/12 : « soutenir » à la place de
  *  « maintenir »). Le code garde l'identifiant 'maintain'. */
-export const ENOW_MAINTAIN_LABEL = 'soutenir';
+export const ENOW_MAINTAIN_LABEL = 'focus';
+/** Libellé du régime « free » (ex-libre) et du bouton qui le remplace sur l'accueil quand il
+ *  est affiché (Eric 04/12 soir). */
+export const ENOW_FREE_LABEL = 'classic';
+export const ENOW_BREATH_LABEL = 'breath';
+/** Libellé de la bande fermée du volet (ex « Rituals & settings »). null = traduction. */
+export const ENOW_SHEET_LABEL = 'personalize';
 
 /** Premium d'abord (Eric 04/12 : « on dev le premium d'abord ») : l'app se comporte comme
  *  pour un utilisateur premium — toutes les palettes, sons et activités ouverts.

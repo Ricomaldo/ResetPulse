@@ -54,6 +54,13 @@ jest.mock('../../src/components/layout/AsideZone', () => () => null);
 jest.mock('../../src/components/first-run/FirstRunTips', () => () => null);
 jest.mock('../../src/components/first-run/FirstRunThreshold', () => () => null);
 
+// Compteur (04/12 soir) : play / pause en SVG — simulés ici.
+jest.mock('../../src/components/layout/Icons', () => {
+  const { View } = require('react-native');
+  const icon = (id) => function Icon() { return <View testID={id} />; };
+  return new Proxy({}, { get: (_t, name) => (name === '__esModule' ? false : icon(`icon.${String(name)}`)) });
+});
+
 jest.mock('../../src/contexts/TimerConfigContext', () => ({
   RegimeScope: ({ children }) => children,
   useTimerConfig: () => ({
@@ -218,15 +225,15 @@ describe('TimerScreen — handleTimerRef casse la chaîne imbriquée (fix drag r
       jest.runOnlyPendingTimers(); // plateau : l’accueil monté a ses minuteries en boucle (respiration, phrases)
     });
 
-    // 236 s restants = 4 s écoulés = 00:04 (sketch enow : écoulé sur cible)
+    // 236 s restants = 03:56 (compte à rebours classique, Eric 04/12 soir)
     // — le temps digital (TopTime) ne montre que la DERNIÈRE valeur de la
-    // rafale, jamais une valeur intermédiaire (00:01/00:02/00:03) : la
+    // rafale, jamais une valeur intermédiaire (03:59/03:58/03:57) : la
     // coalescence est invisible pour l'utilisateur.
     const tree = JSON.stringify(renderer.toJSON());
-    expect(tree).toContain('00:04');
-    expect(tree).not.toContain('00:01');
-    expect(tree).not.toContain('00:02');
-    expect(tree).not.toContain('00:03');
+    expect(tree).toContain('03:56');
+    expect(tree).not.toContain('03:59');
+    expect(tree).not.toContain('03:58');
+    expect(tree).not.toContain('03:57');
   });
 
   it('handleDialTap (tap) lit timerRef.current de façon synchrone, sans attendre le différé', async () => {

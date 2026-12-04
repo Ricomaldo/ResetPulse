@@ -66,6 +66,7 @@ import PalettesPanel from '../palettes/PalettesPanel';
 import SoundsPanel from '../sounds/SoundsPanel';
 import SheetSettingsPanel from './SheetSettingsPanel';
 import { TIMER_PALETTES } from '../../config/timer-palettes';
+import { ENOW_SHEET_LABEL } from '../../config/enow-sketch';
 
 // 2 snaps : fermé (bande CLOSED_VISIBLE) / ouvert (hauteur du contenu, openY).
 // Porte Eric 25/07 : la bande fermée vivait dans la zone gestuelle iOS (home
@@ -598,7 +599,7 @@ export default function AsideZone({ isTimerRunning, hidden = false, dormant = fa
           {/* Bande fermée (A1/D4) : sœur de `content`, opacité inverse —
               visible fermé, s'efface à l'ouverture. */}
           <Animated.View style={[styles.closedLabel, closedLabelAnimatedStyle]} pointerEvents="none">
-            <Text style={styles.closedLabelText}>{t('aside.closedLabel')}</Text>
+            <Text style={styles.closedLabelText}>{ENOW_SHEET_LABEL || t('aside.closedLabel')}</Text>
           </Animated.View>
 
           {/* SCR-10 : 4 blocs */}

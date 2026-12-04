@@ -22,13 +22,13 @@ import { rs } from '../../styles/responsive';
 import haptics from '../../utils/haptics';
 import { ENOW_LINES, pickLine } from '../../config/enow-lines';
 import {
-  ENOW_LIMIT_LABEL, ENOW_LINE_SHOW_MS, ENOW_LINE_SILENCE_MS, ENOW_MAINTAIN_LABEL,
+  ENOW_BREATH_LABEL, ENOW_FREE_LABEL, ENOW_LIMIT_LABEL, ENOW_LINE_SHOW_MS, ENOW_LINE_SILENCE_MS, ENOW_MAINTAIN_LABEL,
 } from '../../config/enow-sketch';
 
 const REGIME_LABELS = {
   limit: ENOW_LIMIT_LABEL || 'limiter',
   maintain: ENOW_MAINTAIN_LABEL || 'maintenir',
-  free: 'libre',
+  free: ENOW_FREE_LABEL || 'libre',
 };
 
 // La phrase sous « bonjour » (Eric 04/12 : « les phrases tournantes avec des
@@ -84,13 +84,14 @@ RotatingLine.propTypes = {
   color: PropTypes.string.isRequired,
 };
 
-function RegimeButton({ regime, onLaunch, primary, compact = false }) {
+function RegimeButton({ regime, onLaunch, primary, compact = false, label = null }) {
   const theme = useTheme();
+  const text = label || REGIME_LABELS[regime];
   return (
     <TouchableOpacity
       testID={`home.regime.${regime}`}
       accessibilityRole="button"
-      accessibilityLabel={REGIME_LABELS[regime]}
+      accessibilityLabel={text}
       onPress={() => onLaunch(regime)}
       activeOpacity={0.7}
       style={[
@@ -102,7 +103,7 @@ function RegimeButton({ regime, onLaunch, primary, compact = false }) {
       ]}
     >
       <Text style={[styles.buttonText, { color: primary ? theme.colors.background : theme.colors.text }]}>
-        {REGIME_LABELS[regime]}
+        {text}
       </Text>
     </TouchableOpacity>
   );
@@ -110,12 +111,13 @@ function RegimeButton({ regime, onLaunch, primary, compact = false }) {
 
 RegimeButton.propTypes = {
   compact: PropTypes.bool,
+  label: PropTypes.string,
   onLaunch: PropTypes.func.isRequired,
   primary: PropTypes.bool,
   regime: PropTypes.oneOf(['limit', 'maintain', 'free']).isRequired,
 };
 
-export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeight, centre, landscape = false, active = true }) {
+export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeight, centre, landscape = false, active = true, classicOn = false }) {
   const theme = useTheme();
 
   const launch = (regime) => {
@@ -145,12 +147,18 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
       </View>
       <View style={[styles.band, styles.ctas]}>
         {landscape ? greeting : null}
-        {/* Soutenir à gauche, contenir à droite ; libre en dessous (Eric 04/12). */}
+        {/* Classic au-dessus (il bascule l'accueil entre breath et classic) ; focus
+            à gauche, limit à droite (Eric 04/12 soir). */}
+        <RegimeButton
+          regime="free"
+          onLaunch={launch}
+          compact={landscape}
+          label={classicOn ? (ENOW_BREATH_LABEL || 'breath') : null}
+        />
         <View style={[styles.row, landscape && styles.rowCompact]}>
           <RegimeButton regime="maintain" onLaunch={launch} primary compact={landscape} />
           <RegimeButton regime="limit" onLaunch={launch} primary compact={landscape} />
         </View>
-        <RegimeButton regime="free" onLaunch={launch} compact={landscape} />
       </View>
     </View>
   );
@@ -167,6 +175,7 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
 
 HomeCentre.propTypes = {
   active: PropTypes.bool,
+  classicOn: PropTypes.bool,
   bar: PropTypes.node,
   centre: PropTypes.node,
   gesture: PropTypes.object,
@@ -228,7 +237,8 @@ const styles = StyleSheet.create({
   greeting: {
     alignItems: 'center',
     paddingHorizontal: rs(24, 'min'),
-    paddingTop: rs(84, 'min'),
+    // Sous CompactRow et le compteur (en surimpression en haut, 04/12 soir).
+    paddingTop: rs(118, 'min'),
   },
   greetingSide: {
     paddingTop: 0,
