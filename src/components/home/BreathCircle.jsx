@@ -98,24 +98,39 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
     });
   }, [t, filled, holdMs]);
 
+  // Les invitations alternent (Eric 04/12) : courte (un tap, l'onde creuse)
+  // puis longue (la main reste posée, l'onde pleine monte, marque la pause au
+  // bord, puis la main se lève et l'onde redescend à vitesse constante).
+  const demoCountRef = useRef(0);
   const playDemo = useCallback(() => {
-    // La main arrive (600 ms), appuie (le petit cercle s'ouvre au bout de
-    // l'index), l'onde part, puis la main s'en va.
+    const long = demoCountRef.current % 2 === 1;
+    demoCountRef.current += 1;
+    const holdFor = long ? holdMs / 2 + peakMs : 500;
     hand.value = withSequence(
       withTiming(1, { duration: 600, easing: EASE }),
-      withDelay(500, withTiming(0, { duration: 600, easing: EASE })),
+      withDelay(holdFor, withTiming(0, { duration: 600, easing: EASE })),
     );
     press.value = withDelay(600, withSequence(
       withTiming(1, { duration: 120 }),
-      withTiming(0, { duration: 200 }),
+      withDelay(long ? holdFor - 120 : 0, withTiming(0, { duration: 200 })),
     ));
     tapMark.value = 0;
-    tapMark.value = withDelay(650, withTiming(1, { duration: 450 }, () => {
-      'worklet';
-      tapMark.value = 0;
-    }));
-    setTimeout(pulse, 700);
-  }, [hand, press, tapMark, pulse]);
+    if (long) {
+      // Le petit cercle reste ouvert tant que le doigt est posé.
+      tapMark.value = withDelay(650, withSequence(
+        withTiming(0.35, { duration: 250 }),
+        withDelay(holdFor - 300, withTiming(0, { duration: 1 })),
+      ));
+      setTimeout(breatheStart, 700);
+      setTimeout(breatheEnd, 600 + holdFor);
+    } else {
+      tapMark.value = withDelay(650, withTiming(1, { duration: 450 }, () => {
+        'worklet';
+        tapMark.value = 0;
+      }));
+      setTimeout(pulse, 700);
+    }
+  }, [hand, press, tapMark, pulse, breatheStart, breatheEnd, holdMs, peakMs]);
 
   // Démo qui se joue seule, comme une invitation (Eric 04/12) : sans contact
   // depuis demoEveryMs, une onde creuse part d'elle-même du moyeu. Tout contact
