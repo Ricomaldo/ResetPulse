@@ -58,18 +58,33 @@ RotatingLine.propTypes = {
 // revient — lentement. Même place, même hauteur réservée que la phrase.
 function HubTip({ color }) {
   const opacity = useRef(new Animated.Value(0)).current;
+  // Minuteries JS plutôt qu'Animated.loop : une boucle native avec des
+  // Animated.delay pouvait ne jamais revenir (vu sur le simulateur, 04/12).
   useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.delay(2000),
-        Animated.timing(opacity, { toValue: 1, duration: 800, useNativeDriver: true }),
-        Animated.delay(Math.max(0, ENOW_HUB_TIP_SHOW_MS - 1600)),
-        Animated.timing(opacity, { toValue: 0, duration: 800, useNativeDriver: true }),
-        Animated.delay(Math.max(0, ENOW_HUB_TIP_HIDE_MS - 2000)),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
+    let timer = null;
+    let alive = true;
+    const fade = (toValue, done) => {
+      Animated.timing(opacity, { toValue, duration: 800, useNativeDriver: true }).start(() => {
+        if (alive) {
+          done();
+        }
+      });
+    };
+    const cycle = () => {
+      fade(1, () => {
+        timer = setTimeout(() => {
+          fade(0, () => {
+            timer = setTimeout(cycle, ENOW_HUB_TIP_HIDE_MS);
+          });
+        }, ENOW_HUB_TIP_SHOW_MS);
+      });
+    };
+    timer = setTimeout(cycle, 2000);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      opacity.stopAnimation();
+    };
   }, [opacity]);
   return (
     <Animated.Text testID="home.tip" numberOfLines={2} style={[styles.sub, { color, opacity }]}>
