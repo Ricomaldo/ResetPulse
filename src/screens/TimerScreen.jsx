@@ -206,7 +206,10 @@ RegimePanel.propTypes = {
 // de construction, pas du choix de rituel enregistré » — un tap sur une activité
 // ne pose QUE l'activité ; la couleur se choisit à part, la durée et le son
 // restent ceux du régime.
-function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDuration = false, granular = false, stacked = false }) {
+// `part` (04/12 nuit) : CompactRow coupée en deux — 'activities' ou 'colors' (ou
+// 'all'). `vertical` : en paysage, chaque moitié est une colonne qui défile en
+// pages verticales, dans la bande à côté du rond.
+function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDuration = false, granular = false, stacked = false, part = 'all', vertical = false }) {
   const { ENOW_NONE_CHIP, ENOW_CHIP_RING } = useSketch();
   const theme = useTheme();
   const t = useTranslation();
@@ -232,10 +235,15 @@ function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDurati
   const currentPaletteIndex = Math.max(0, paletteNames.indexOf(currentPalette));
   useEffect(() => {
     const id = setTimeout(() => {
-      paletteScrollRef.current?.scrollTo?.({ x: currentPaletteIndex * palettePageWidth, animated: false });
+      const offset = currentPaletteIndex * palettePageWidth;
+      paletteScrollRef.current?.scrollTo?.(vertical ? { y: offset, animated: false } : { x: offset, animated: false });
     }, 50);
     return () => clearTimeout(id);
-  }, [currentPaletteIndex, palettePageWidth]);
+  }, [currentPaletteIndex, palettePageWidth, vertical]);
+  // Une page = 3 activités ou 4 couleurs, en largeur (portrait) ou en hauteur (paysage).
+  const along = (len) => (vertical ? { height: len } : { width: len });
+  const showActivities = part !== 'colors';
+  const showColors = part !== 'activities';
   // porte-2 (retour Eric « activer un rituel demande 3 taps ») : la rangée
   // d'accueil montre les 3 rituels FAVORIS — le lançable, pas l'atome. Un
   // tap = activité + couleur + durée + son, tout est prêt (la signature
@@ -350,162 +358,181 @@ function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDurati
       flexDirection: 'row',
       gap: theme.spacing.xs,
     },
+    // Paysage (04/12 nuit) : une colonne, pages verticales.
+    vertical: {
+      borderRadius: theme.borderRadius.lg,
+      flexDirection: 'column',
+      paddingHorizontal: theme.spacing.xs,
+      paddingVertical: theme.spacing.sm,
+    },
+    column: {
+      flexDirection: 'column',
+    },
+    noGrow: {
+      flexGrow: 0,
+    },
   });
 
   return (
-    <View style={[styles.row, stacked && styles.stacked]}>
-      <View style={styles.group}>
-        {ENOW_NONE_CHIP && (
-          <TouchableOpacity
-            testID="timer.chip.none"
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel="aucune activité"
-            accessibilityState={{ selected: currentActivity == null }}
-            style={[styles.activityButton, currentActivity == null && styles.activityButtonActive]}
-            onPress={() => {
-              haptics.impact('light').catch(() => {});
-              setCurrentActivity(null);
-            }}
-            activeOpacity={0.7}
-          >
-            {/* « Activité libre » : un moyeu miniature dans la couleur choisie, à la
-              proportion du moyeu dans le disque du cadran (Eric 04/12, à la place
-              du point). */}
-            <View style={[styles.noneHub, { backgroundColor: rowColor }]} />
-          </TouchableOpacity>
-        )}
-        {showAllActivities && (
-          <View style={[styles.paletteWindow, { width: activityPageWidth }]}>
-            <GHScrollView
-              testID="activity.swipe"
-              horizontal
-              pagingEnabled
-              nestedScrollEnabled
-              showsHorizontalScrollIndicator={false}
-              style={{ width: activityPageWidth, flexGrow: 0 }}
-              contentContainerStyle={styles.paletteStrip}
-            >
-              {activityPages.map((page, p) => (
-                <View key={`page-${p}`} style={[styles.palettePage, { width: activityPageWidth }]}>
-                  {page.map((activity) => {
-                    const isActive = currentActivity?.id === activity.id;
-                    return (
-                      <TouchableOpacity
-                        key={activity.id}
-                        testID={`activity.item.${activity.id}`}
-                        accessible
-                        accessibilityRole="button"
-                        accessibilityLabel={activity.label || activity.id}
-                        accessibilityState={{ selected: isActive }}
-                        style={[styles.activityButton, isActive && styles.activityButtonActive]}
-                        onPress={() => {
-                          haptics.impact('light').catch(() => {});
-                          setCurrentActivity(activity);
-                          onActivityTouch?.();
-                        }}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={styles.activityEmoji}>{activity.emoji}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              ))}
-            </GHScrollView>
-          </View>
-        )}
-        {!showAllActivities && favoriteRituals.map((ritual) => {
-          const payload = buildRitualApplyPayload(ritual, customActivities);
-          const isActive = currentActivity?.id === payload.activity?.id;
-          return (
+    <View style={[styles.row, stacked && styles.stacked, vertical && styles.vertical]}>
+      {showActivities && (
+        <View style={[styles.group, vertical && styles.column]}>
+          {ENOW_NONE_CHIP && (
             <TouchableOpacity
-              key={ritual.id}
-              testID={`ritual.item.${ritual.id}`}
+              testID="timer.chip.none"
               accessible
               accessibilityRole="button"
-              accessibilityLabel={t('accessibility.applyRitual', {
-                name: ritual.name,
-              })}
-              accessibilityState={{ selected: isActive }}
-              style={[styles.activityButton, isActive && styles.activityButtonActive]}
+              accessibilityLabel="aucune activité"
+              accessibilityState={{ selected: currentActivity == null }}
+              style={[styles.activityButton, currentActivity == null && styles.activityButtonActive]}
               onPress={() => {
                 haptics.impact('light').catch(() => {});
-                // « Remet comme avant » (Eric 07/08) : le chip d'un rituel favori
-                // applique TOUJOURS le rituel en ENTIER (activité + durée + couleur
-                // + son). Le « chip intelligent » (Q3b, activity_only sur cadran
-                // déjà réglé) est retiré — il avait remplacé le lancement direct
-                // des favoris. La friction (durée→couleur→activité qui écrase) est
-                // assumée, à repenser plus tard.
-                setCurrentActivity(payload.activity);
-                if (granular) {
-                  onActivityTouch?.();
-                  return;
-                }
-                if (!lockDuration) {
-                  setCurrentDuration(payload.duration);
-                }
-                setSelectedSoundId(payload.soundId);
-                setColorByValue(payload.color);
-                markMomentEvent?.(MOMENT_EVENTS.RITUAL_APPLIED);
-                analytics.trackRitualApplied('home_row', 'full');
-                onActivityTouch?.();
+                setCurrentActivity(null);
               }}
               activeOpacity={0.7}
             >
-              <Text style={styles.activityEmoji}>{payload.activity?.emoji}</Text>
+              {/* « Activité libre » : un moyeu miniature dans la couleur choisie, à la
+              proportion du moyeu dans le disque du cadran (Eric 04/12, à la place
+              du point). */}
+              <View style={[styles.noneHub, { backgroundColor: rowColor }]} />
             </TouchableOpacity>
-          );
-        })}
-
-      </View>
-
-      <View style={[styles.separator, stacked && styles.separatorStacked]} />
-
-      <View style={[styles.paletteWindow, { width: palettePageWidth }]}>
-        <GHScrollView
-          ref={paletteScrollRef}
-          testID="palette.swipe"
-          horizontal
-          pagingEnabled
-          nestedScrollEnabled
-          showsHorizontalScrollIndicator={false}
-          style={{ width: palettePageWidth, flexGrow: 0 }}
-          contentContainerStyle={styles.paletteStrip}
-        >
-          {paletteNames.map((name) => (
-            <View key={name} style={[styles.palettePage, { width: palettePageWidth }]}>
-              {TIMER_PALETTES[name].colors.map((color, index) => {
-                const selected = name === currentPalette && selectedColorIndex === index;
-                return (
-                  <TouchableOpacity
-                    key={`${name}-${color}`}
-                    testID={name === currentPalette ? `palette.dot.${index}` : `palette.${name}.dot.${index}`}
-                    accessible
-                    accessibilityRole="button"
-                    accessibilityLabel={t('accessibility.colorNumber', { number: index + 1 })}
-                    accessibilityState={{ selected }}
-                    style={[styles.colorDot, selected && styles.colorDotActive]}
-                    onPress={() => {
-                      haptics.selection().catch(() => {});
-                      if (name !== currentPalette) {
-                        setPalette(name);
-                      }
-                      setColorByValue(color);
-                      markMomentEvent?.(MOMENT_EVENTS.COLOR_SELECT);
-                      analytics.trackColorSelected(color);
-                      onColorTouch?.();
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <View style={[styles.colorDotInner, { backgroundColor: color }]} />
-                  </TouchableOpacity>
-                );
-              })}
+          )}
+          {showAllActivities && (
+            <View style={[styles.paletteWindow, along(activityPageWidth)]}>
+              <GHScrollView
+                testID="activity.swipe"
+                horizontal={!vertical}
+                pagingEnabled
+                nestedScrollEnabled
+                showsHorizontalScrollIndicator={false}
+                showsVerticalScrollIndicator={false}
+                style={[along(activityPageWidth), styles.noGrow]}
+                contentContainerStyle={styles.paletteStrip}
+              >
+                {activityPages.map((page, p) => (
+                  <View key={`page-${p}`} style={[styles.palettePage, vertical && styles.column, along(activityPageWidth)]}>
+                    {page.map((activity) => {
+                      const isActive = currentActivity?.id === activity.id;
+                      return (
+                        <TouchableOpacity
+                          key={activity.id}
+                          testID={`activity.item.${activity.id}`}
+                          accessible
+                          accessibilityRole="button"
+                          accessibilityLabel={activity.label || activity.id}
+                          accessibilityState={{ selected: isActive }}
+                          style={[styles.activityButton, isActive && styles.activityButtonActive]}
+                          onPress={() => {
+                            haptics.impact('light').catch(() => {});
+                            setCurrentActivity(activity);
+                            onActivityTouch?.();
+                          }}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={styles.activityEmoji}>{activity.emoji}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                ))}
+              </GHScrollView>
             </View>
-          ))}
-        </GHScrollView>
-      </View>
+          )}
+          {!showAllActivities && favoriteRituals.map((ritual) => {
+            const payload = buildRitualApplyPayload(ritual, customActivities);
+            const isActive = currentActivity?.id === payload.activity?.id;
+            return (
+              <TouchableOpacity
+                key={ritual.id}
+                testID={`ritual.item.${ritual.id}`}
+                accessible
+                accessibilityRole="button"
+                accessibilityLabel={t('accessibility.applyRitual', {
+                  name: ritual.name,
+                })}
+                accessibilityState={{ selected: isActive }}
+                style={[styles.activityButton, isActive && styles.activityButtonActive]}
+                onPress={() => {
+                  haptics.impact('light').catch(() => {});
+                  // « Remet comme avant » (Eric 07/08) : le chip d'un rituel favori
+                  // applique TOUJOURS le rituel en ENTIER (activité + durée + couleur
+                  // + son). Le « chip intelligent » (Q3b, activity_only sur cadran
+                  // déjà réglé) est retiré — il avait remplacé le lancement direct
+                  // des favoris. La friction (durée→couleur→activité qui écrase) est
+                  // assumée, à repenser plus tard.
+                  setCurrentActivity(payload.activity);
+                  if (granular) {
+                    onActivityTouch?.();
+                    return;
+                  }
+                  if (!lockDuration) {
+                    setCurrentDuration(payload.duration);
+                  }
+                  setSelectedSoundId(payload.soundId);
+                  setColorByValue(payload.color);
+                  markMomentEvent?.(MOMENT_EVENTS.RITUAL_APPLIED);
+                  analytics.trackRitualApplied('home_row', 'full');
+                  onActivityTouch?.();
+                }}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.activityEmoji}>{payload.activity?.emoji}</Text>
+              </TouchableOpacity>
+            );
+          })}
+
+        </View>
+      )}
+
+      {showActivities && showColors && <View style={[styles.separator, stacked && styles.separatorStacked]} />}
+
+      {showColors && (
+        <View style={[styles.paletteWindow, along(palettePageWidth)]}>
+          <GHScrollView
+            ref={paletteScrollRef}
+            testID="palette.swipe"
+            horizontal={!vertical}
+            pagingEnabled
+            nestedScrollEnabled
+            showsHorizontalScrollIndicator={false}
+            showsVerticalScrollIndicator={false}
+            style={[along(palettePageWidth), styles.noGrow]}
+            contentContainerStyle={styles.paletteStrip}
+          >
+            {paletteNames.map((name) => (
+              <View key={name} style={[styles.palettePage, vertical && styles.column, along(palettePageWidth)]}>
+                {TIMER_PALETTES[name].colors.map((color, index) => {
+                  const selected = name === currentPalette && selectedColorIndex === index;
+                  return (
+                    <TouchableOpacity
+                      key={`${name}-${color}`}
+                      testID={name === currentPalette ? `palette.dot.${index}` : `palette.${name}.dot.${index}`}
+                      accessible
+                      accessibilityRole="button"
+                      accessibilityLabel={t('accessibility.colorNumber', { number: index + 1 })}
+                      accessibilityState={{ selected }}
+                      style={[styles.colorDot, selected && styles.colorDotActive]}
+                      onPress={() => {
+                        haptics.selection().catch(() => {});
+                        if (name !== currentPalette) {
+                          setPalette(name);
+                        }
+                        setColorByValue(color);
+                        markMomentEvent?.(MOMENT_EVENTS.COLOR_SELECT);
+                        analytics.trackColorSelected(color);
+                        onColorTouch?.();
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <View style={[styles.colorDotInner, { backgroundColor: color }]} />
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ))}
+          </GHScrollView>
+        </View>
+      )}
     </View>
   );
 }
@@ -776,7 +803,7 @@ function FocusHint() {
 function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId }) {
   const {
     ENOW_PRESETS_MIN, ENOW_ZEN, ENOW_ZEN_TOAST_MS, ENOW_WHEEL_IN_SESSION,
-    ENOW_TOOL_DURATION_LOCKED, ENOW_RESET_GOES_HOME, ENOW_TAP_PAUSE, ENOW_SCREEN_TAPS,
+    ENOW_RESET_GOES_HOME, ENOW_TAP_PAUSE, ENOW_SCREEN_TAPS,
     ENOW_BREATH, ENOW_BREATH_TAP_MS, ENOW_BREATH_HOLD_MS, ENOW_BREATH_BORDER, ENOW_BREATH_PEAK_MS, ENOW_BREATH_DEMO_MS,
   } = useSketch();
   const theme = useTheme();
@@ -1737,6 +1764,13 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
     () => markMomentEvent(MOMENT_EVENTS.DURATION_COMMIT_REST),
     [markMomentEvent],
   );
+  // Les bandes (activités, couleurs) s'effacent pendant que le temps défile.
+  const stripsShown = !snapshot.running;
+  const stripsSV = useSharedValue(1);
+  useEffect(() => {
+    stripsSV.value = withTiming(stripsShown ? 1 : 0, { duration: 450 });
+  }, [stripsShown]);
+  const stripsStyle = useAnimatedStyle(() => ({ opacity: stripsSV.value }));
   const plateauStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: plateauX.value }, { translateY: plateauY.value }],
   }));
@@ -1819,38 +1853,24 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
       // Pas de padding ici : sur une bande flex:1 (base 0), le padding compte
       // dans la base et décentrerait le cadran. La barre se colle au cadran ;
       // le volet fermé recouvre le bas de la bande.
-      justifyContent: isLandscape ? 'center' : 'flex-start',
-    },
-    // Wrappers du chrome fondu en immersion : `alignItems: center` préserve
-    // le comportement d'avant (chaque bloc centré, taille intrinsèque) —
-    // sans lui, le groupement sous un seul Animated.View les ferait
-    // s'étirer en largeur (`stretch`, défaut flexbox).
-    // Le compteur flotte en haut (T3-4) : hors du flux, il ne décentre pas le cadran.
-    chromeAbove: {
-      alignItems: 'center',
-      left: 0,
-      paddingTop: rs(12, 'min'), // = HomeCentre styles.bar : même pixel qu'à l'accueil
-      position: 'absolute',
-      right: 0,
-      top: 0,
-      zIndex: 2,
+      // Paysage (04/12 nuit) : le slot (message de fin, reset) en bas de la bande
+      // droite — les couleurs y sont centrées, le compteur en haut.
+      justifyContent: isLandscape ? 'flex-end' : 'flex-start',
     },
     chromeBelow: {
       alignItems: 'center',
     },
-    // Paysage (T3-4) : CompactRow dans la bande à gauche du rond.
-    chromeLeft: {
+    // Les bandes des lieux (04/12 nuit), hors du flux.
+    stripBox: {
       alignItems: 'center',
-      bottom: 0,
       justifyContent: 'center',
-      left: 0,
       position: 'absolute',
-      top: 0,
       zIndex: 2,
     },
-    // Accueil (T3-4) : la barre reste utilisable sous un voile.
-    barVeil: {
-      opacity: 0.35,
+    counterTopRight: {
+      justifyContent: 'flex-start',
+      right: 0,
+      top: rs(6, 'min'),
     },
     // Le plateau : la fenêtre (rien ne déborde hors de l'écran) et ses panneaux.
     plateauWindow: {
@@ -1991,6 +2011,8 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
   const panelBox = { width: plateauSize.w, height: plateauSize.h };
   // Paysage (T3-4) : les deux bandes de part et d'autre du rond.
   const sideBandW = Math.max(0, (plateauSize.w - dialCircle) / 2);
+  // Portrait (04/12 nuit) : les bandes au-dessus et au-dessous du cadre du rond.
+  const bandH = Math.max(0, (plateauSize.h - dialZoneHeight) / 2);
 
 
   return (
@@ -2148,29 +2170,45 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
             )}
           </View>
         </View>
-        {/* CompactRow en haut, partout (Eric 04/12), hors du plateau : elle ne
-            glisse pas. Sur l'accueil, granulaire et sous un voile (« on laisse le
-            masque actuel ») ; elle reste utilisable dessous. */}
-        {!isFocus && !isHome && (
-          <Animated.View
-            style={[isLandscape ? [styles.chromeLeft, { width: sideBandW }] : styles.chromeAbove, chromeAnimatedStyle]}
-            pointerEvents={immersed ? 'none' : 'box-none'}
-          >
-            <View ref={barRef} onLayout={handleBarLayout} style={isHome ? styles.barVeil : null}>
-              <CompactRow
-                granular
-                stacked={isLandscape}
-                onActivityTouch={firstRun.markActivityTouched}
-                onColorTouch={firstRun.markColorTouched}
-                markMomentEvent={markMomentEvent}
-                lockDuration={ENOW_TOOL_DURATION_LOCKED && isTool && inSession}
-              />
+        {/* Les lieux (04/12 nuit) : CompactRow coupée en deux, le compteur sous les
+            couleurs (portrait) ou au-dessus d'elles (paysage). Hors du flux : le rond
+            reste au centre. Les bandes s'effacent quand le temps défile ; le
+            compteur, lui, ne bouge jamais. Rien de tout ça sur le sas. */}
+        {!isHome && (
+          <>
+            <View
+              style={[styles.stripBox, isLandscape ? { left: 0, top: 0, bottom: 0, width: sideBandW } : { left: 0, right: 0, top: 0, height: bandH }]}
+              pointerEvents="box-none"
+            >
+              <Animated.View style={stripsStyle} pointerEvents={stripsShown ? 'box-none' : 'none'}>
+                <View ref={barRef} onLayout={handleBarLayout} testID="strip.activities">
+                  <CompactRow part="activities" vertical={isLandscape} granular
+                    onActivityTouch={firstRun.markActivityTouched} markMomentEvent={markMomentEvent} />
+                </View>
+              </Animated.View>
             </View>
-            <TopTime
-              seconds={topTimeSeconds}
-              onPress={isTool && !inSession ? handleTopTimePress : null}
-            />
-          </Animated.View>
+            <View
+              style={[styles.stripBox, isLandscape ? { right: 0, top: 0, bottom: 0, width: sideBandW } : { left: 0, right: 0, bottom: 0, height: bandH }]}
+              pointerEvents="box-none"
+            >
+              <Animated.View style={stripsStyle} pointerEvents={stripsShown ? 'box-none' : 'none'}>
+                <View testID="strip.colors">
+                  <CompactRow part="colors" vertical={isLandscape} granular
+                    onColorTouch={firstRun.markColorTouched} markMomentEvent={markMomentEvent} />
+                </View>
+              </Animated.View>
+              {/* Portrait : le compteur centré sous les couleurs ; il ne s'efface pas. */}
+              {!isLandscape ? (
+                <TopTime seconds={topTimeSeconds} onPress={isTool && !inSession ? handleTopTimePress : null} />
+              ) : null}
+            </View>
+            {/* Paysage : le compteur au-dessus des couleurs, en haut de la bande droite. */}
+            {isLandscape ? (
+              <View style={[styles.stripBox, styles.counterTopRight, { width: sideBandW }]} pointerEvents="box-none">
+                <TopTime seconds={topTimeSeconds} onPress={isTool && !inSession ? handleTopTimePress : null} />
+              </View>
+            ) : null}
+          </>
         )}
         {/* QA visuelle passe 5, bug 1 : la ligne coach (prêt ou astuce
             dormante) vivait dans le flux de `chromeBelow`, centré par

@@ -259,6 +259,35 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
     jest.useRealTimers();
   });
 
+  it('les bandes (activités, couleurs) s’effacent pendant que le temps défile ; le compteur reste', async () => {
+    jest.useFakeTimers();
+    const r = await mount({ regime: 'maintain', onHome: jest.fn() });
+    // Le toucher de la bande : porté par le premier ancêtre qui déclare pointerEvents.
+    const touch = (id) => {
+      let n = r.root.findAll((x) => x.props.testID === id)[0];
+      while (n && n.props.pointerEvents === undefined) {
+        n = n.parent;
+      }
+      return n && n.props.pointerEvents;
+    };
+    const rest = makeTimer();
+    await act(async () => {
+      capturedOnTimerRef(rest);
+      jest.runOnlyPendingTimers();
+    });
+    expect(touch('strip.activities')).toBe('box-none');
+    expect(touch('strip.colors')).toBe('box-none');
+    const running = makeTimer({ running: true, elapsed: 10, remaining: 230 });
+    await act(async () => {
+      capturedOnTimerRef(running);
+      jest.runOnlyPendingTimers();
+    });
+    expect(touch('strip.activities')).toBe('none');
+    expect(touch('strip.colors')).toBe('none');
+    expect(r.root.findAllByProps({ testID: 'timer.digital' }).length).toBeGreaterThan(0);
+    jest.useRealTimers();
+  });
+
   it('plateau : focus et limit montés dès le sas, chacun avec son outil', async () => {
     const r = await mount({ regime: null, onHome: jest.fn(), onOpenRegime: jest.fn() });
     ['maintain', 'limit'].forEach((key) => {
