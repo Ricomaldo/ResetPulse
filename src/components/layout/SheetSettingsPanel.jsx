@@ -9,7 +9,7 @@
  * allumé, temps, halo). Même pattern back/‹ que PalettesPanel/SoundsPanel.
  * La racine ne garde que : Mode, 4 rangées, guichet — sans scroll.
  */
-import React from 'react';
+import React, { useState } from 'react';
 import PropTypes from 'prop-types';
 import { StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -18,6 +18,7 @@ import { useTranslation } from '../../hooks/useTranslation';
 import { fontWeights } from '../../theme/tokens';
 import { rs } from '../../styles/responsive';
 import haptics from '../../utils/haptics';
+import IconShelf from '../icons/IconShelf';
 
 // Champ numérique des secondes du halo : valeur locale pendant la frappe,
 // commit à la fin d'édition ; valeur invalide → on garde l'ancienne.
@@ -56,6 +57,7 @@ HaloPeriodInput.propTypes = {
 };
 
 export default function SheetSettingsPanel({ onBack }) {
+  const [iconShelfOpen, setIconShelfOpen] = useState(false);
   const theme = useTheme();
   const t = useTranslation();
   const {
@@ -186,6 +188,7 @@ export default function SheetSettingsPanel({ onBack }) {
 
   return (
     <View testID="aside.settingsPanel">
+      <IconShelf visible={iconShelfOpen} onClose={() => setIconShelfOpen(false)} />
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
@@ -202,6 +205,24 @@ export default function SheetSettingsPanel({ onBack }) {
         </TouchableOpacity>
         <Text style={styles.title}>{t('aside.settingsRow')}</Text>
       </View>
+
+      {/* Icône de l'app (branche logo, Eric 04/12) : « Timer personnel », le choix
+          à la manière d'Arc. Ici pour l'instant, faute d'autre réglage visible. */}
+      <TouchableOpacity
+        testID="settings.appIcon"
+        style={styles.optionRow}
+        onPress={() => {
+          haptics.selection().catch(() => {});
+          setIconShelfOpen(true);
+        }}
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel="icône de l'app"
+        activeOpacity={0.7}
+      >
+        <Text style={styles.optionLabel}>{"icône de l'app"}</Text>
+        <Text style={styles.backChevron}>›</Text>
+      </TouchableOpacity>
 
       {/* Sens de rotation — segmenté (P1-6), déménagé de la racine */}
       <Text style={styles.rotationLabel}>{t('accessibility.rotationDirection')}</Text>

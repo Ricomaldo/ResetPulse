@@ -102,7 +102,7 @@ export const ENOW_HOME = true;
  *  « 6 et 60, 37 en libre ». null = un seul réglage partagé (T3-3). */
 export const ENOW_REGIME_DEFAULTS = {
   limit: { durationMin: 6, color: '#D4A853' }, // or
-  maintain: { durationMin: 60, color: '#97DFC6' }, // vert d'eau
+  maintain: { durationMin: 60, color: '#8FB77F' }, // vert de marque (ex-menthe, branche logo 04/12)
   free: { durationMin: 37, color: '#7D9B5E' }, // vert sauge
 };
 

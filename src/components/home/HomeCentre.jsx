@@ -128,6 +128,7 @@ RegimeButton.propTypes = {
 
 export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeight, centre }) {
   const theme = useTheme();
+
   const launch = (regime) => {
     haptics.selection().catch(() => {});
     onLaunch(regime);
@@ -140,7 +141,7 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
     <View style={styles.body} collapsable={false}>
       <View style={styles.band}>
         <View style={styles.greeting}>
-          <Text style={[styles.hello, { color: theme.colors.text }]}>bonjour</Text>
+          <Text testID="home.hello" style={[styles.hello, { color: theme.colors.text }]}>bonjour</Text>
           {ENOW_LINES_ON
             ? <RotatingLine color={theme.colors.textSecondary} />
             : <HubTip color={theme.colors.textSecondary} />}

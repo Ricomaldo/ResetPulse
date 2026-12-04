@@ -7,7 +7,7 @@
       "policy": "appVersion"
     },
     "orientation": "default",
-    "icon": "./assets/icon-enow4-jetable.png",
+    "icon": "./assets/icon-enow-marque.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
@@ -29,7 +29,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/icon-enow4-jetable.png",
+          "icon": "./assets/icon-enow-marque.png",
           "color": "#4A5568",
           "sounds": [
             "./assets/sounds/aj_heels__timercomplete01.wav",
@@ -65,10 +65,55 @@
           }
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "BoulesMenthe",
+            "ios": "./assets/app-icons-alt/BoulesMenthe.png"
+          },
+          {
+            "name": "BoulesMoutarde",
+            "ios": "./assets/app-icons-alt/BoulesMoutarde.png"
+          },
+          {
+            "name": "BoulesViolet",
+            "ios": "./assets/app-icons-alt/BoulesViolet.png"
+          },
+          {
+            "name": "BoulesRose",
+            "ios": "./assets/app-icons-alt/BoulesRose.png"
+          },
+          {
+            "name": "BoulesNoirBlanc",
+            "ios": "./assets/app-icons-alt/BoulesNoirBlanc.png"
+          },
+          {
+            "name": "OndesSauge",
+            "ios": "./assets/app-icons-alt/OndesSauge.png"
+          },
+          {
+            "name": "OndesForet",
+            "ios": "./assets/app-icons-alt/OndesForet.png"
+          },
+          {
+            "name": "OndesCreme",
+            "ios": "./assets/app-icons-alt/OndesCreme.png"
+          },
+          {
+            "name": "OndesNoirBlanc",
+            "ios": "./assets/app-icons-alt/OndesNoirBlanc.png"
+          },
+          {
+            "name": "Heritage30",
+            "ios": "./assets/app-icons-alt/Heritage30.png"
+          }
+        ]
+      ]
     ],
     "notification": {
-      "icon": "./assets/icon-enow4-jetable.png",
+      "icon": "./assets/icon-enow-marque.png",
       "color": "#4A5568",
       "androidMode": "default",
       "androidCollapsedTitle": "ResetPulse"
@@ -76,7 +121,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#97DFC6"
+        "backgroundColor": "#8FB77F"
       },
       "package": "com.irimwebforge.enow4",
       "permissions": [
