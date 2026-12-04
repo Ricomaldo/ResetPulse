@@ -196,8 +196,10 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
     ignoredPressRef.current = false;
     breatheStart();
   }, [touched, breatheStart]);
-  const onLongEnd = useCallback((success) => {
-    if (success && !ignoredPressRef.current) {
+  // L'onde lente démarrée revient toujours au moyeu, même si le geste finit en
+  // échec (doigt qui glisse hors du moyeu) : sinon le verrou resterait pris.
+  const onLongEnd = useCallback(() => {
+    if (holdingRef.current && !ignoredPressRef.current) {
       breatheEnd();
     }
     ignoredPressRef.current = false;
@@ -215,7 +217,7 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
       .maxDistance(40)
       .runOnJS(true)
       .onStart(onLongStart)
-      .onFinalize((_e, success) => onLongEnd(success)),
+      .onFinalize(() => onLongEnd()),
     Gesture.Tap().runOnJS(true).onEnd((_e, success) => {
       if (success) {
         onTap();

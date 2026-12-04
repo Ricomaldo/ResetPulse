@@ -117,6 +117,15 @@ describe('BreathCircle — un mouvement à la fois', () => {
     expect(pulses()).toBe(0);
   });
 
+  it('un appui long qui finit en échec (doigt qui glisse) libère quand même le cercle', async () => {
+    await mount();
+    act(() => mockHandlers['long.onStart']({}));
+    act(() => mockHandlers['long.onFinalize']({}, false));
+    act(() => jest.advanceTimersByTime(HOLD_MS));
+    act(() => mockHandlers['tap.onEnd']({}, true));
+    expect(pulses()).toBe(1);
+  });
+
   it('la démo ne part pas pendant une onde, et un appui pendant la démo est ignoré', async () => {
     await mount({ demoEveryMs: 3000 });
     act(() => mockHandlers['long.onStart']({}));
