@@ -50,6 +50,12 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
   // Démo-invitation : dernier contact avec le moyeu, et doigt posé ou non.
   const lastTouchRef = useRef(Date.now());
   const holdingRef = useRef(false);
+  // Démo mimée (Eric 04/12) : une main penchée arrive, l'index touche le
+  // moyeu (petit cercle au bout du doigt, comme le simulateur), l'onde s'ouvre,
+  // la main repart. hand : 0 = loin et invisible, 1 = posée sur le moyeu.
+  const hand = useSharedValue(0);
+  const press = useSharedValue(0);
+  const tapMark = useSharedValue(0);
 
   const pulse = useCallback(() => {
     filled.value = 0;
@@ -92,6 +98,25 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
     });
   }, [t, filled, holdMs]);
 
+  const playDemo = useCallback(() => {
+    // La main arrive (600 ms), appuie (le petit cercle s'ouvre au bout de
+    // l'index), l'onde part, puis la main s'en va.
+    hand.value = withSequence(
+      withTiming(1, { duration: 600, easing: EASE }),
+      withDelay(500, withTiming(0, { duration: 600, easing: EASE })),
+    );
+    press.value = withDelay(600, withSequence(
+      withTiming(1, { duration: 120 }),
+      withTiming(0, { duration: 200 }),
+    ));
+    tapMark.value = 0;
+    tapMark.value = withDelay(650, withTiming(1, { duration: 450 }, () => {
+      'worklet';
+      tapMark.value = 0;
+    }));
+    setTimeout(pulse, 700);
+  }, [hand, press, tapMark, pulse]);
+
   // Démo qui se joue seule, comme une invitation (Eric 04/12) : sans contact
   // depuis demoEveryMs, une onde creuse part d'elle-même du moyeu. Tout contact
   // la repousse d'autant.
@@ -102,11 +127,11 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
     const id = setInterval(() => {
       if (!holdingRef.current && Date.now() - lastTouchRef.current >= demoEveryMs) {
         lastTouchRef.current = Date.now();
-        pulse();
+        playDemo();
       }
     }, 1000);
     return () => clearInterval(id);
-  }, [demoEveryMs, pulse]);
+  }, [demoEveryMs, playDemo]);
 
   const touched = useCallback(() => {
     lastTouchRef.current = Date.now();
@@ -143,6 +168,26 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
     };
   });
 
+  const HAND = hub * 0.55;
+  const handStyle = useAnimatedStyle(() => ({
+    opacity: hand.value,
+    transform: [
+      { translateX: (1 - hand.value) * HAND * 1.2 },
+      { translateY: (1 - hand.value) * HAND * 1.6 },
+      { rotate: '-25deg' },
+      { scale: 1 - press.value * 0.08 },
+    ],
+  }));
+  const tapMarkStyle = useAnimatedStyle(() => {
+    const d = 10 + tapMark.value * 34;
+    return {
+      width: d,
+      height: d,
+      borderRadius: d / 2,
+      opacity: tapMark.value === 0 ? 0 : 1 - tapMark.value,
+    };
+  });
+
   return (
     <View style={[styles.zone, { width: size, height: size }]} testID="home.breath">
       {/* La bordure : le cadre fixe du cercle (masquable). */}
@@ -175,6 +220,15 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
           ) : null}
         </View>
       </GestureDetector>
+      {/* La démo : le petit cercle au bout de l'index, puis la main. */}
+      <Animated.View pointerEvents="none" style={[styles.centred, styles.tapMark, tapMarkStyle]} />
+      <Animated.View
+        pointerEvents="none"
+        testID="home.breath.demoHand"
+        style={[styles.centred, { width: HAND * 1.4, height: HAND * 1.4, top: size / 2 - HAND * 0.15, left: size / 2 - HAND * 0.55 }, handStyle]}
+      >
+        <Text style={{ fontSize: HAND }}>{'👆'}</Text>
+      </Animated.View>
     </View>
   );
 }
@@ -197,6 +251,10 @@ const styles = StyleSheet.create({
   },
   centred: {
     position: 'absolute',
+  },
+  tapMark: {
+    borderColor: 'rgba(0,0,0,0.45)',
+    borderWidth: 2,
   },
   hub: {
     alignItems: 'center',
