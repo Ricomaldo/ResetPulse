@@ -120,6 +120,10 @@ export const ENOW_BREATH_HOLD_MS = 10000; // 5 s d'inspiration, 5 s d'expiration
 /** Pause de l'onde à sa taille max, avant le retour (Eric 04/12 : « pour imprimer la taille max
  *  dans le cerveau »). Au tap comme à l'appui long. */
 export const ENOW_BREATH_PEAK_MS = 600;
+/** Démo-invitation du cercle : sans contact depuis ce délai (ms), une onde creuse part seule
+ *  du moyeu. 0 = pas de démo. (Eric 04/12 : « une démo qui se joue toute seule comme une
+ *  invitation ».) */
+export const ENOW_BREATH_DEMO_MS = 15000;
 /** Bordure du grand cercle visible. Masquée « pour voir » (Eric 04/12) : l'onde s'arrête
  *  toujours au même endroit, seul le trait disparaît. */
 export const ENOW_BREATH_BORDER = false;
