@@ -127,6 +127,14 @@ export const ENOW_BREATH_BORDER = false;
 /** Phrase sous « bonjour » qui change (src/config/enow-lines.js), en ms. 5 s = une demi-onde
  *  longue (une inspiration). 0 = phrase fixe. */
 export const ENOW_LINE_ROTATE_MS = 5000;
+/** Phrases tournantes masquées pour l'instant (Eric 04/12) : à leur place, l'astuce du moyeu
+ *  revient à intervalle régulier lent. true = phrases tournantes. */
+export const ENOW_LINES_ON = false;
+/** L'astuce du cercle de respiration, sous « bonjour » : apparaît ENOW_HUB_TIP_SHOW_MS, puis
+ *  s'efface ENOW_HUB_TIP_HIDE_MS, en boucle (première apparition après 2 s). */
+export const ENOW_HUB_TIP = "touche le moyeu, respire avec l'onde.";
+export const ENOW_HUB_TIP_SHOW_MS = 6000;
+export const ENOW_HUB_TIP_HIDE_MS = 14000;
 
 /** Libellé du régime « limit » à l'écran (Eric 04/12 : « essaye aussi contenir à la place de
  *  limiter »). Le code garde l'identifiant 'limit'. */

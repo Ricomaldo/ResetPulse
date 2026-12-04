@@ -20,7 +20,9 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { rs } from '../../styles/responsive';
 import haptics from '../../utils/haptics';
 import { ENOW_LINES, pickLine } from '../../config/enow-lines';
-import { ENOW_LINE_ROTATE_MS, ENOW_LIMIT_LABEL } from '../../config/enow-sketch';
+import {
+  ENOW_LINE_ROTATE_MS, ENOW_LIMIT_LABEL, ENOW_LINES_ON, ENOW_HUB_TIP, ENOW_HUB_TIP_SHOW_MS, ENOW_HUB_TIP_HIDE_MS,
+} from '../../config/enow-sketch';
 
 const REGIME_LABELS = { limit: ENOW_LIMIT_LABEL || 'limiter', maintain: 'maintenir', free: 'libre' };
 
@@ -49,6 +51,34 @@ function RotatingLine({ color }) {
 }
 
 RotatingLine.propTypes = {
+  color: PropTypes.string.isRequired,
+};
+
+// L'astuce du moyeu (phrases masquées, Eric 04/12) : apparaît, reste, s'efface,
+// revient — lentement. Même place, même hauteur réservée que la phrase.
+function HubTip({ color }) {
+  const opacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(2000),
+        Animated.timing(opacity, { toValue: 1, duration: 800, useNativeDriver: true }),
+        Animated.delay(Math.max(0, ENOW_HUB_TIP_SHOW_MS - 1600)),
+        Animated.timing(opacity, { toValue: 0, duration: 800, useNativeDriver: true }),
+        Animated.delay(Math.max(0, ENOW_HUB_TIP_HIDE_MS - 2000)),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [opacity]);
+  return (
+    <Animated.Text testID="home.tip" numberOfLines={2} style={[styles.sub, { color, opacity }]}>
+      {ENOW_HUB_TIP}
+    </Animated.Text>
+  );
+}
+
+HubTip.propTypes = {
   color: PropTypes.string.isRequired,
 };
 
@@ -96,7 +126,9 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
       <View style={styles.band}>
         <View style={styles.greeting}>
           <Text style={[styles.hello, { color: theme.colors.text }]}>bonjour</Text>
-          <RotatingLine color={theme.colors.textSecondary} />
+          {ENOW_LINES_ON
+            ? <RotatingLine color={theme.colors.textSecondary} />
+            : <HubTip color={theme.colors.textSecondary} />}
         </View>
       </View>
       <View style={[styles.zone, { width: zoneWidth, height: zoneHeight }]} testID="home.zone">
