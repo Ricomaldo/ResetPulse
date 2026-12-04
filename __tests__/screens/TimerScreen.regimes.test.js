@@ -193,6 +193,8 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
     const r = await mount({ regime: null, onHome: jest.fn(), onOpenRegime: jest.fn() });
     expect(r.root.findAllByProps({ testID: 'home.breath' }).length).toBeGreaterThan(0);
     expect(r.root.findAllByProps({ testID: 'home.breath.hub' }).length).toBeGreaterThan(0);
+    // L'activité choisie dans CompactRow s'affiche dans le moyeu (mock : activité 'none', emoji vide → rien).
+    expect(r.root.findAllByProps({ testID: 'home.breath.emoji' })).toHaveLength(0);
     const order = r.root
       .findAll((n) => typeof n.props.testID === 'string' && n.props.testID.startsWith('home.regime.') && typeof n.props.onPress === 'function')
       .map((n) => n.props.testID)

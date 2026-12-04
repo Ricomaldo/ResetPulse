@@ -117,6 +117,9 @@ export const ENOW_REGIME_MAX_DURATION = 3600;
 export const ENOW_BREATH = true;
 export const ENOW_BREATH_TAP_MS = 2000;
 export const ENOW_BREATH_HOLD_MS = 10000; // 5 s d'inspiration, 5 s d'expiration
+/** Pause de l'onde à sa taille max, avant le retour (Eric 04/12 : « pour imprimer la taille max
+ *  dans le cerveau »). Au tap comme à l'appui long. */
+export const ENOW_BREATH_PEAK_MS = 600;
 /** Bordure du grand cercle visible. Masquée « pour voir » (Eric 04/12) : l'onde s'arrête
  *  toujours au même endroit, seul le trait disparaît. */
 export const ENOW_BREATH_BORDER = false;

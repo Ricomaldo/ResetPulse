@@ -18,7 +18,7 @@
  */
 import React, { useCallback } from 'react';
 import PropTypes from 'prop-types';
-import { View, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -27,6 +27,7 @@ import Animated, {
   useSharedValue,
   withRepeat,
   withSequence,
+  withDelay,
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -39,7 +40,7 @@ const DISC_INSET = 2 * DIAL_LAYOUT.BACKGROUND_OFFSET - 12;
 const RING_WIDTH = 3;
 const EASE = Easing.inOut(Easing.sin);
 
-export default function BreathCircle({ size, color, tapMs, holdMs, showBorder = true }) {
+export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs, peakMs = 0, showBorder = true }) {
   const theme = useTheme();
   const hub = size * HUB_RATIO;
   const disc = size - DISC_INSET; // la bordure : là où s'arrête l'onde
@@ -51,11 +52,13 @@ export default function BreathCircle({ size, color, tapMs, holdMs, showBorder = 
     filled.value = 0;
     cancelAnimation(t);
     t.value = 0;
+    // Petite pause à la taille max (Eric 04/12 : « pour imprimer la taille max
+    // dans le cerveau »).
     t.value = withSequence(
       withTiming(1, { duration: tapMs / 2, easing: EASE }),
-      withTiming(0, { duration: tapMs / 2, easing: EASE }),
+      withDelay(peakMs, withTiming(0, { duration: tapMs / 2, easing: EASE })),
     );
-  }, [t, filled, tapMs]);
+  }, [t, filled, tapMs, peakMs]);
 
   const breatheStart = useCallback(() => {
     filled.value = 1;
@@ -63,11 +66,11 @@ export default function BreathCircle({ size, color, tapMs, holdMs, showBorder = 
     t.value = withRepeat(
       withSequence(
         withTiming(1, { duration: holdMs / 2, easing: EASE }),
-        withTiming(0, { duration: holdMs / 2, easing: EASE }),
+        withDelay(peakMs, withTiming(0, { duration: holdMs / 2, easing: EASE })),
       ),
       -1,
     );
-  }, [t, filled, holdMs]);
+  }, [t, filled, holdMs, peakMs]);
 
   const breatheEnd = useCallback(() => {
     cancelAnimation(t);
@@ -127,14 +130,19 @@ export default function BreathCircle({ size, color, tapMs, holdMs, showBorder = 
         pointerEvents="none"
         style={[styles.centred, { borderColor: color }, waveStyle]}
       />
-      {/* Le moyeu : la couleur de CompactRow ; c'est lui qu'on touche. */}
+      {/* Le moyeu : la couleur et l'emoji de l'activité choisis dans CompactRow ;
+          c'est lui qu'on touche. */}
       <GestureDetector gesture={gesture}>
         <View
           testID="home.breath.hub"
           accessibilityRole="button"
           accessibilityLabel="respirer"
-          style={[styles.centred, { width: hub, height: hub, borderRadius: hub / 2, backgroundColor: color }]}
-        />
+          style={[styles.centred, styles.hub, { width: hub, height: hub, borderRadius: hub / 2, backgroundColor: color }]}
+        >
+          {emoji ? (
+            <Text testID="home.breath.emoji" style={{ fontSize: hub * 0.45 }}>{emoji}</Text>
+          ) : null}
+        </View>
       </GestureDetector>
     </View>
   );
@@ -142,6 +150,8 @@ export default function BreathCircle({ size, color, tapMs, holdMs, showBorder = 
 
 BreathCircle.propTypes = {
   color: PropTypes.string.isRequired,
+  emoji: PropTypes.string,
+  peakMs: PropTypes.number,
   holdMs: PropTypes.number.isRequired,
   showBorder: PropTypes.bool,
   size: PropTypes.number.isRequired,
@@ -155,6 +165,10 @@ const styles = StyleSheet.create({
   },
   centred: {
     position: 'absolute',
+  },
+  hub: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   zone: {
     alignItems: 'center',

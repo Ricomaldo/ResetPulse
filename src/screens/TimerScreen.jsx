@@ -620,7 +620,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
   const {
     ENOW_PRESETS_MIN, ENOW_ZEN, ENOW_ZEN_TOAST_MS, ENOW_SWIPE_LOCK_IN_SESSION, ENOW_WHEEL_IN_SESSION,
     ENOW_TOOL_DURATION_LOCKED, ENOW_RESET_GOES_HOME, ENOW_FILL_UP, ENOW_TAP_PAUSE, ENOW_DICE, ENOW_SCREEN_TAPS,
-    ENOW_BREATH, ENOW_BREATH_TAP_MS, ENOW_BREATH_HOLD_MS, ENOW_BREATH_BORDER,
+    ENOW_BREATH, ENOW_BREATH_TAP_MS, ENOW_BREATH_HOLD_MS, ENOW_BREATH_BORDER, ENOW_BREATH_PEAK_MS,
   } = useSketch();
   const theme = useTheme();
   const t = useTranslation();
@@ -1745,6 +1745,8 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
               <BreathCircle
                 size={dialCircle}
                 color={currentColor}
+                emoji={currentActivity?.emoji || null}
+                peakMs={ENOW_BREATH_PEAK_MS}
                 tapMs={ENOW_BREATH_TAP_MS}
                 holdMs={ENOW_BREATH_HOLD_MS}
                 showBorder={ENOW_BREATH_BORDER}
