@@ -3,8 +3,8 @@
  *
  * Essai, à la manière d'Arc : une rangée d'icônes qu'on fait défiler, un point
  * sous l'icône active, un tap = changer d'icône (iOS confirme par son alerte
- * système, non masquable). Ouverte provisoirement par un appui long sur
- * « bonjour » — sa vraie place (présentation, réglages) reste à décider.
+ * système, non masquable). Ouverte depuis le volet de réglages
+ * (SheetSettingsPanel) — sa vraie place (présentation, accueil) reste à décider.
  */
 import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
@@ -55,7 +55,7 @@ export default function IconShelf({ visible, onClose }) {
           </Pressable>
         </View>
         {!AltIcons.supportsAlternateIcons ? (
-          <Text style={[styles.note, { color: theme.colors.textSecondary }]}>cet appareil ne permet pas de changer d'icône</Text>
+          <Text style={[styles.note, { color: theme.colors.textSecondary }]}>{"cet appareil ne permet pas de changer d'icône"}</Text>
         ) : null}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
           {APP_ICONS.map((icon) => {

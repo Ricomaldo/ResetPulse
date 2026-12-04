@@ -19,7 +19,6 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../../theme/ThemeProvider';
 import { rs } from '../../styles/responsive';
 import haptics from '../../utils/haptics';
-import IconShelf from '../icons/IconShelf';
 import { ENOW_LINES, pickLine } from '../../config/enow-lines';
 import {
   ENOW_LINE_ROTATE_MS, ENOW_LIMIT_LABEL, ENOW_LINES_ON, ENOW_HUB_TIP, ENOW_HUB_TIP_SHOW_MS, ENOW_HUB_TIP_HIDE_MS,
@@ -129,9 +128,7 @@ RegimeButton.propTypes = {
 
 export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeight, centre }) {
   const theme = useTheme();
-  // Branche logo (04/12) : appui long sur « bonjour » = l'étagère des icônes
-  // d'app. Provisoire : sa vraie place (présentation, réglages) reste à décider.
-  const [shelfOpen, setShelfOpen] = useState(false);
+
   const launch = (regime) => {
     haptics.selection().catch(() => {});
     onLaunch(regime);
@@ -144,17 +141,7 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
     <View style={styles.body} collapsable={false}>
       <View style={styles.band}>
         <View style={styles.greeting}>
-          <Text
-            testID="home.hello"
-            style={[styles.hello, { color: theme.colors.text }]}
-            onLongPress={() => {
-              haptics.selection().catch(() => {});
-              setShelfOpen(true);
-            }}
-            suppressHighlighting
-          >
-            bonjour
-          </Text>
+          <Text testID="home.hello" style={[styles.hello, { color: theme.colors.text }]}>bonjour</Text>
           {ENOW_LINES_ON
             ? <RotatingLine color={theme.colors.textSecondary} />
             : <HubTip color={theme.colors.textSecondary} />}
@@ -180,7 +167,6 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
           défilent à l'horizontale). Le voile est gardé (« on laisse le masque
           actuel ») ; elle reste utilisable dessous. */}
       {bar ? <View style={[styles.bar, styles.barVeil]} pointerEvents="box-none">{bar}</View> : null}
-      <IconShelf visible={shelfOpen} onClose={() => setShelfOpen(false)} />
     </View>
   );
 }
