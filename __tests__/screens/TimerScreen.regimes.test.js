@@ -33,6 +33,7 @@ jest.mock('../../src/components/dial/TimeTimer', () => {
 let capturedSketch = null;
 
 let capturedAsideProps = null;
+const mockApplyHomePreset = jest.fn();
 jest.mock('../../src/components/layout/AsideZone', () => (props) => {
   capturedAsideProps = props;
   return null;
@@ -45,7 +46,9 @@ jest.mock('../../src/contexts/TimerConfigContext', () => ({
     mode: { current: 'mixte' },
     setMode: jest.fn(),
     timer: { currentDuration: 240, currentActivity: { id: 'none', emoji: '' }, selectedSoundId: 'bell_classic' },
-    palette: { currentColor: '#8B4513', paletteColors: ['#8B4513'] },
+    palette: { currentColor: '#8B4513', currentPalette: 'serenity', selectedColorIndex: -1, paletteColors: ['#8B4513'] },
+    setPalette: jest.fn(),
+    applyHomePreset: mockApplyHomePreset,
     display: { showTime: true },
     regimeMemory: {
       limit: { duration: 360, color: '#D4A853' },
@@ -177,12 +180,13 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
     expect(capturedSketch.ENOW_LOCKED_SCALE).toBe(60);
   });
 
-  it('accueil : le centre remplace le cadran, la barre et le volet restent au repos', async () => {
+  it('accueil : pas de cadran ni de volet, la barre activités / couleurs est là et utilisable', async () => {
     const r = await mount({ regime: null, onHome: jest.fn(), onOpenRegime: jest.fn() });
     expect(r.root.findAllByType(TimeTimer)).toHaveLength(0);
     expect(r.root.findAllByProps({ testID: 'home.centre' }).length).toBeGreaterThan(0);
     expect(r.root.findAllByProps({ testID: 'home.presets' })).toHaveLength(0);
-    expect(capturedAsideProps.dormant).toBe(true);
+    expect(capturedAsideProps).toBeNull(); // pas de volet sur l'accueil
+    expect(r.root.findAllByProps({ testID: 'palette.swipe' }).length).toBeGreaterThan(0);
   });
 
   it('accueil : un bouton porte son seul nom et le tap lance le régime', async () => {
@@ -193,6 +197,7 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
     await act(async () => {
       limit.props.onPress();
     });
+    expect(mockApplyHomePreset).toHaveBeenCalledWith('limit'); // le pré-réglage part avec la séance
     expect(onOpenRegime).toHaveBeenCalledWith('limit', { launch: true });
   });
 

@@ -189,7 +189,36 @@ export const TimerConfigProvider = ({ children, regime = null }) => {
   const maintainStore = usePersistedObject(REGIME_STORAGE_KEYS.maintain, getRegimeDefaultValues('maintain'), { migrate: migrateConfigSchema });
   const freeStore = usePersistedObject(REGIME_STORAGE_KEYS.free, getRegimeDefaultValues('free'), { migrate: migrateConfigSchema });
   const regimeStores = { limit: limitStore, maintain: maintainStore, free: freeStore };
-  const activeStore = (regime && regimeStores[regime]) || globalStore;
+
+  // Pré-réglage de l'écran d'accueil (T3-4, Eric 04/12) : la barre y est
+  // utilisable, mais aucun régime n'est choisi. Ce qu'on y touche (activité,
+  // couleur) part avec la séance lancée par un bouton (applyHomePreset) ; un
+  // glissement ouvre le régime avec sa propre mémoire. Non persisté, vidé
+  // après usage.
+  const [homeValues, setHomeValuesRaw] = useState(() => {
+    const base = getDefaultValues();
+    return { ...base, timer: { ...base.timer, currentActivity: null } };
+  });
+  const [homeTouched, setHomeTouched] = useState({ activity: false, color: false, palette: false });
+  const setHomeValues = useCallback((updater) => {
+    setHomeValuesRaw((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      const activity = next.timer.currentActivity !== prev.timer.currentActivity;
+      const color = next.palette.currentColor !== prev.palette.currentColor;
+      const palette = next.palette.currentPalette !== prev.palette.currentPalette;
+      if (activity || color || palette) {
+        setHomeTouched((t) => ({
+          activity: t.activity || activity,
+          color: t.color || color,
+          palette: t.palette || palette,
+        }));
+      }
+      return next;
+    });
+  }, []);
+  const homeStore = { values: homeValues, setValues: setHomeValues };
+
+  const activeStore = regime === 'home' ? homeStore : ((regime && regimeStores[regime]) || globalStore);
   const { values, setValues } = activeStore;
   const isLoading = globalStore.isLoading || limitStore.isLoading || maintainStore.isLoading || freeStore.isLoading;
 
@@ -203,6 +232,30 @@ export const TimerConfigProvider = ({ children, regime = null }) => {
       setValues((prev) => ({ ...prev, timer: { ...prev.timer, currentDuration: ENOW_REGIME_MAX_DURATION } }));
     }
   }, [regime, isLoading, values.timer.currentDuration, setValues]);
+
+  // Lancement par un bouton de l'accueil : le pré-réglage touché rejoint la
+  // mémoire du régime lancé, puis l'accueil repart à blanc.
+  const applyHomePreset = useCallback((r) => {
+    const target = regimeStores[r];
+    if (!target) {
+      return;
+    }
+    const { activity, color, palette } = homeTouched;
+    if (activity || color || palette) {
+      target.setValues((prev) => ({
+        ...prev,
+        timer: activity ? { ...prev.timer, currentActivity: homeValues.timer.currentActivity } : prev.timer,
+        palette: {
+          ...prev.palette,
+          ...(palette ? { currentPalette: homeValues.palette.currentPalette } : {}),
+          ...(color || palette ? { currentColor: homeValues.palette.currentColor } : {}),
+        },
+      }));
+    }
+    setHomeTouched({ activity: false, color: false, palette: false });
+    const base = getDefaultValues();
+    setHomeValuesRaw({ ...base, timer: { ...base.timer, currentActivity: null } });
+  }, [homeTouched, homeValues, limitStore.setValues, maintainStore.setValues, freeStore.setValues]);
 
   // Mémoire des trois régimes, en lecture seule (boutons de l'accueil).
   const regimeMemory = useMemo(() => {
@@ -257,9 +310,11 @@ export const TimerConfigProvider = ({ children, regime = null }) => {
     const colors = info.colors;
     const colors_timer = getTimerColors(values.palette.currentPalette);
     const color = values.palette.currentColor || colors[0];
-    const selectedColorIndex = colors.indexOf(color);
+    // Accueil non touché : aucune pastille entourée (rien n'est pré-réglé).
+    const untouchedHome = regime === 'home' && !homeTouched.color && !homeTouched.palette;
+    const selectedColorIndex = untouchedHome ? -1 : colors.indexOf(color);
     return { paletteInfo: info, paletteColors: colors, timerColors: colors_timer, currentColor: color, selectedColorIndex };
-  }, [values.palette.currentPalette, values.palette.currentColor]);
+  }, [values.palette.currentPalette, values.palette.currentColor, regime, homeTouched.color, homeTouched.palette]);
 
   const { paletteInfo, paletteColors, timerColors, currentColor, selectedColorIndex } = paletteData;
 
@@ -326,9 +381,11 @@ export const TimerConfigProvider = ({ children, regime = null }) => {
       flashActivity,
       isLoading,
     },
-    // Régime actif (null hors régime) et mémoire des trois (T3-4).
+    // Régime actif (null hors régime, 'home' sur l'accueil) et mémoire des trois (T3-4).
     regime,
     regimeMemory,
+    homeTouched,
+    applyHomePreset,
 
     // === ACTIONS ===
     // Reset complet aux défauts (outil dev « Vanilla », 07/08). Le provider
@@ -579,7 +636,7 @@ export const TimerConfigProvider = ({ children, regime = null }) => {
     // Transient
     setFlashActivity,
     handleActivitySelect,
-  }), [values, setValues, flashActivity, isLoading, paletteData, derivedScaleMode, setFlashActivity, handleActivitySelect, regime, regimeMemory]);
+  }), [values, setValues, flashActivity, isLoading, paletteData, derivedScaleMode, setFlashActivity, handleActivitySelect, regime, regimeMemory, homeTouched, applyHomePreset]);
 
   // Block children render until loaded
   if (isLoading) {
@@ -596,7 +653,7 @@ export const TimerConfigProvider = ({ children, regime = null }) => {
 
 TimerConfigProvider.propTypes = {
   children: PropTypes.node.isRequired,
-  regime: PropTypes.oneOf(['limit', 'maintain', 'free']),
+  regime: PropTypes.oneOf(['limit', 'maintain', 'free', 'home']),
 };
 
 /**

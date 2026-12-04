@@ -76,12 +76,10 @@ export default function App() {
   // ========== DEV MODE STATE ==========
   const [resetTrigger, setResetTrigger] = useState(0);
 
-  // Navigation (T3-4) : 'home' ou un régime ; `lastRegime` garde la mémoire
-  // affichée (au repos) par la barre sur l'accueil.
+  // Navigation (T3-4) : 'home' ou un régime. Sur l'accueil, la config est le
+  // pré-réglage de l'accueil (TimerConfigContext, regime 'home').
   const [nav, setNav] = useState({ screen: ENOW_HOME ? 'home' : 'maintain', entryFrom: null, autoStart: false });
-  const [lastRegime, setLastRegime] = useState('maintain');
   const openRegime = useCallback((regime, { launch = false } = {}) => {
-    setLastRegime(regime);
     setNav({ screen: regime, entryFrom: REGIME_ENTRY_FROM[regime], autoStart: launch });
   }, []);
   const goHome = useCallback(() => {
@@ -89,7 +87,7 @@ export default function App() {
       ? prev
       : { screen: 'home', entryFrom: HOME_ENTRY_FROM[prev.screen], autoStart: false }));
   }, []);
-  const configRegime = nav.screen === 'home' ? lastRegime : nav.screen;
+  const configRegime = nav.screen;
 
   // Initialize Analytics (M7.5)
   // Note: Apple Search Ads attribution is now handled by RevenueCat in PurchaseContext

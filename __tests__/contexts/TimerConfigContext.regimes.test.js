@@ -79,4 +79,34 @@ describe('TimerConfigContext — mémoire par régime', () => {
     act(() => result.current.setCurrentDuration(7133));
     expect(result.current.timer.currentDuration).toBe(3600);
   });
+
+  it('accueil : le pré-réglage (activité, couleur) part avec le régime lancé, pas avec les autres', () => {
+    const { result } = renderHook(() => useTimerConfig(), { wrapper: RegimeWrapper });
+    act(() => setRegimeOutside('home'));
+    const coffee = { id: 'break', emoji: '☕' };
+    act(() => result.current.setCurrentActivity(coffee));
+    act(() => result.current.setColorByValue('#8B7D72'));
+    expect(result.current.homeTouched).toEqual({ activity: true, color: true, palette: false });
+    act(() => result.current.applyHomePreset('limit'));
+    expect(result.current.homeTouched).toEqual({ activity: false, color: false, palette: false });
+
+    act(() => setRegimeOutside('limit'));
+    expect(result.current.timer.currentActivity).toEqual(coffee);
+    expect(result.current.palette.currentColor).toBe('#8B7D72');
+    expect(result.current.timer.currentDuration).toBe(360); // la durée reste celle du régime
+
+    act(() => setRegimeOutside('maintain'));
+    expect(result.current.timer.currentActivity).toBeNull();
+    expect(result.current.palette.currentColor).toBe('#97DFC6');
+  });
+
+  it('accueil non touché : lancer ne change pas la mémoire du régime', () => {
+    const { result } = renderHook(() => useTimerConfig(), { wrapper: RegimeWrapper });
+    act(() => setRegimeOutside('home'));
+    expect(result.current.palette.selectedColorIndex).toBe(-1);
+    act(() => result.current.applyHomePreset('free'));
+    act(() => setRegimeOutside('free'));
+    expect(result.current.palette.currentColor).toBe('#7D9B5E');
+    expect(result.current.timer.currentActivity).toBeNull();
+  });
 });

@@ -20,7 +20,7 @@ import { View, Text, TouchableOpacity, Pressable, StyleSheet, useWindowDimension
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import PropTypes from 'prop-types';
-import { Gesture, GestureDetector, Directions } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, Directions, ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import { useTheme } from '../theme/ThemeProvider';
 import { useTimerConfig } from '../contexts/TimerConfigContext';
 import { useTranslation } from '../hooks/useTranslation';
@@ -31,7 +31,7 @@ import { usePersistedState } from '../hooks/usePersistedState';
 import { useAnalytics } from '../hooks/useAnalytics';
 import { useSessionImmersion } from '../hooks/useSessionImmersion';
 import { useLiveActivity } from '../hooks/useLiveActivity';
-import { rs, getComponentSizes } from '../styles/responsive';
+import { rs } from '../styles/responsive';
 import TimeTimer from '../components/dial/TimeTimer';
 import PresetChips from '../components/home/PresetChips';
 import HomeCentre from '../components/home/HomeCentre';
@@ -49,7 +49,7 @@ import { usePaletteGating } from '../hooks/usePaletteGating';
 import { useSoundGating } from '../hooks/useSoundGating';
 import { usePremiumStatus } from '../hooks/usePremiumStatus';
 import { useModalStack } from '../contexts/ModalStackContext';
-import { getPaletteInfo } from '../config/timer-palettes';
+import { getPaletteInfo, getAllPalettes, TIMER_PALETTES } from '../config/timer-palettes';
 import { getSoundById } from '../config/sounds';
 import { pickDistraction } from '../components/dial/movements/pickDistraction';
 import { pickVariant } from '../components/dial/movements/movements';
@@ -92,13 +92,29 @@ function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDurati
   const analytics = useAnalytics();
   const {
     timer: { currentActivity },
-    palette: { currentColor, paletteColors },
+    palette: { currentPalette, selectedColorIndex },
     setCurrentActivity,
     setCurrentDuration,
     setSelectedSoundId,
     setColorByValue,
-    setColorIndex,
+    setPalette,
   } = useTimerConfig();
+  // Palettes en défilement horizontal (T3-4, Eric 04/12 : « remettre le swipe
+  // horizontal pour faire apparaître les palettes suivantes comme dans la
+  // v1 ») : une page = une palette, accès inchangé (gratuites, ou toutes en
+  // premium). Comme en v1, glisser ne choisit rien : un tap sur une pastille
+  // choisit la palette et la couleur.
+  const { isPremium: isPremiumUser } = usePremiumStatus();
+  const paletteNames = useMemo(() => getAllPalettes(isPremiumUser), [isPremiumUser]);
+  const palettePageWidth = 4 * COLOR_DOT_SIZE + 3 * theme.spacing.xs;
+  const paletteScrollRef = useRef(null);
+  const currentPaletteIndex = Math.max(0, paletteNames.indexOf(currentPalette));
+  useEffect(() => {
+    const id = setTimeout(() => {
+      paletteScrollRef.current?.scrollTo?.({ x: currentPaletteIndex * palettePageWidth, animated: false });
+    }, 50);
+    return () => clearTimeout(id);
+  }, [currentPaletteIndex, palettePageWidth]);
   // porte-2 (retour Eric « activer un rituel demande 3 taps ») : la rangée
   // d'accueil montre les 3 rituels FAVORIS — le lançable, pas l'atome. Un
   // tap = activité + couleur + durée + son, tout est prêt (la signature
@@ -155,6 +171,13 @@ function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDurati
       paddingHorizontal: theme.spacing.sm,
       paddingVertical: theme.spacing.xs,
       ...theme.shadow('sm'),
+    },
+    palettePage: {
+      flexDirection: 'row',
+      gap: theme.spacing.xs,
+    },
+    paletteStrip: {
+      alignItems: 'center',
     },
     separator: {
       backgroundColor: theme.colors.border,
@@ -224,30 +247,48 @@ function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDurati
 
       <View style={styles.separator} />
 
-      {paletteColors.map((color, index) => (
-        <TouchableOpacity
-          key={color}
-          testID={`palette.dot.${index}`}
-          accessible
-          accessibilityRole="button"
-          accessibilityLabel={t('accessibility.colorNumber', { number: index + 1 })}
-          accessibilityState={{ selected: currentColor === color }}
-          style={[
-            styles.colorDot,
-            currentColor === color && styles.colorDotActive,
-          ]}
-          onPress={() => {
-            haptics.selection().catch(() => {});
-            setColorIndex(index);
-            markMomentEvent?.(MOMENT_EVENTS.COLOR_SELECT);
-            analytics.trackColorSelected(color);
-            onColorTouch?.();
-          }}
-          activeOpacity={0.7}
-        >
-          <View style={[styles.colorDotInner, { backgroundColor: color }]} />
-        </TouchableOpacity>
-      ))}
+      <GHScrollView
+        ref={paletteScrollRef}
+        testID="palette.swipe"
+        horizontal
+        pagingEnabled
+        nestedScrollEnabled
+        showsHorizontalScrollIndicator={false}
+        style={{ width: palettePageWidth }}
+        contentContainerStyle={styles.paletteStrip}
+      >
+        {paletteNames.map((name) => (
+          <View key={name} style={[styles.palettePage, { width: palettePageWidth }]}>
+            {TIMER_PALETTES[name].colors.map((color, index) => {
+              const selected = name === currentPalette && selectedColorIndex === index;
+              return (
+                <TouchableOpacity
+                  key={`${name}-${color}`}
+                  testID={name === currentPalette ? `palette.dot.${index}` : `palette.${name}.dot.${index}`}
+                  accessible
+                  accessibilityRole="button"
+                  accessibilityLabel={t('accessibility.colorNumber', { number: index + 1 })}
+                  accessibilityState={{ selected }}
+                  style={[styles.colorDot, selected && styles.colorDotActive]}
+                  onPress={() => {
+                    haptics.selection().catch(() => {});
+                    if (name !== currentPalette) {
+                      setPalette(name);
+                    }
+                    setColorByValue(color);
+                    markMomentEvent?.(MOMENT_EVENTS.COLOR_SELECT);
+                    analytics.trackColorSelected(color);
+                    onColorTouch?.();
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <View style={[styles.colorDotInner, { backgroundColor: color }]} />
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        ))}
+      </GHScrollView>
     </View>
   );
 }
@@ -599,6 +640,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
     setCurrentDuration,
     setCurrentActivity,
     setMode,
+    applyHomePreset,
   } = useTimerConfig();
   // Accueil dédié (03/12) : le régime vient de l'extérieur (App.js). « limiter » et
   // « maintenir » sont les outils T3 ; « libre » est le minuteur 3.0 (tool null,
@@ -1439,10 +1481,6 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
   const centreSlideStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: centreSlideX.value }, { translateY: centreSlideY.value }],
   }));
-  // Footprint du centre de l'accueil = celui du cadran (TimeTimer : disque +
-  // padding vertical) — la barre reste au même pixel entre accueil et régime.
-  const homeCentreSize = getComponentSizes(currentMode).timerCircle;
-  const homeCentreHeight = homeCentreSize + 2 * rs(20, 'height');
 
   const handleRootTouchStart = useCallback(() => {
     dismissDistractionLabel();
@@ -1664,6 +1702,33 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
       timer.startTimer();
     }
   }, [snapshot, currentDuration]);
+  // Écran d'accueil (T3-4, Eric 04/12) : la barre en haut, utilisable (un
+  // pré-réglage pour la séance lancée par un bouton), « bonjour », le vide, les
+  // trois régimes en bas, aérés. Pas de volet ici.
+  if (isHome) {
+    const launchFromHome = (r) => {
+      applyHomePreset?.(r);
+      onOpenRegime?.(r, { launch: true });
+    };
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        <Animated.View style={[styles.container, centreSlideStyle]}>
+          <HomeCentre
+            bar={(
+              <CompactRow
+                onActivityTouch={firstRun.markActivityTouched}
+                onColorTouch={firstRun.markColorTouched}
+                markMomentEvent={markMomentEvent}
+              />
+            )}
+            gesture={onOpenRegime ? homeFlingGesture : null}
+            onLaunch={launchFromHome}
+          />
+        </Animated.View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView
       style={[styles.container, { backgroundColor: theme.colors.background }]}
@@ -1710,25 +1775,16 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
             style={[dialAnimatedStyle, centreSlideStyle]}
             onLayout={(e) => { dialRectRef.current = e.nativeEvent.layout; }}
           >
-            {isHome ? (
-              <View style={{ height: homeCentreHeight, justifyContent: 'center' }}>
-                <HomeCentre
-                  size={homeCentreSize}
-                  onLaunch={(r) => onOpenRegime && onOpenRegime(r, { launch: true })}
-                />
-              </View>
-            ) : (
-              <TimeTimer
-                immersed={immersed}
-                tool={tool}
-                onDialTap={handleDialTap}
-                onTimerRef={handleTimerRef}
-                onDialRef={handleDialRef}
-                onTimerComplete={handleTimerComplete}
-                onDurationCommit={() => markMomentEvent(MOMENT_EVENTS.DURATION_COMMIT_REST)}
-                distraction={distraction}
-              />
-            )}
+            <TimeTimer
+              immersed={immersed}
+              tool={tool}
+              onDialTap={handleDialTap}
+              onTimerRef={handleTimerRef}
+              onDialRef={handleDialRef}
+              onTimerComplete={handleTimerComplete}
+              onDurationCommit={() => markMomentEvent(MOMENT_EVENTS.DURATION_COMMIT_REST)}
+              distraction={distraction}
+            />
           </Animated.View>
           <View
             style={[styles.centreSide, styles.chromeSide]}
