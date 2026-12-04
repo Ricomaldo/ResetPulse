@@ -21,7 +21,8 @@
       "buildNumber": "31",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSSupportsLiveActivities": true
+        "NSSupportsLiveActivities": true,
+        "EXDevMenuShowFloatingActionButton": false
       },
       "appleTeamId": "X22C5XKG29"
     },

@@ -41,7 +41,7 @@ const PulseButton = React.memo(function PulseButton({
   emojiMotion = true,  // T3-2 : mouvements de l'emoji (réglage display.emojiMotion)
   frontProgress = null, // T3-2 : si non null, l'emoji est traversé par le front
 }) {
-  const { ENOW_HALO_WAVE, ENOW_HUB_PIVOT, ENOW_HUB_TRANSPARENT, ENOW_SWAP_INK, ENOW_FURNITURE_INK, ENOW_HUB_LAYOUT, ENOW_HUB_FILLED } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
+  const { ENOW_HALO_WAVE, ENOW_HUB_PIVOT, ENOW_HUB_TRANSPARENT, ENOW_SWAP_INK, ENOW_FURNITURE_INK, ENOW_HUB_LAYOUT, ENOW_HUB_FILLED, ENOW_HUB_RIM } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
   const theme = useTheme();
 
   // === MOUVEMENT ===
@@ -270,7 +270,11 @@ const PulseButton = React.memo(function PulseButton({
         style={[
           styles.button,
           ENOW_HUB_FILLED
-            ? { backgroundColor: color || theme.colors.text, borderWidth: 0 }
+            ? {
+              backgroundColor: color || theme.colors.text,
+              borderColor: theme.colors.background,
+              borderWidth: (ENOW_HUB_RIM || 0) * buttonSize,
+            }
             : ENOW_HUB_TRANSPARENT && ENOW_HUB_LAYOUT !== 'stacked'
               ? { backgroundColor: 'transparent', borderWidth: 0 }
               : { backgroundColor: bgColor },

@@ -39,7 +39,7 @@ describe('PulseButton — moyeu plein', () => {
     expect(byId(r, 'icon.play')).toHaveLength(0);
     const filled = r.root.findAll((n) => {
       const style = [].concat(n.props.style || []).flat();
-      return style.some((s) => s && s.backgroundColor === '#8FB77F' && s.borderWidth === 0);
+      return style.some((s) => s && s.backgroundColor === '#8FB77F' && typeof s.borderWidth === 'number');
     });
     expect(filled.length).toBeGreaterThan(0);
   });

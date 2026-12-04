@@ -171,6 +171,10 @@ export const ENOW_DRAIN_TOOL = true;
  *  sans bordure ni triangle de lecture. En séance, une petite icône pause ; à la fin, reset.
  *  Prime sur ENOW_HUB_LAYOUT. */
 export const ENOW_HUB_FILLED = true;
+/** Liseré du moyeu plein, en fraction du moyeu, couleur du fond (04/12) : invisible à
+ *  l'accueil (crème sur crème), il détache le moyeu du secteur de même couleur dans les
+ *  régimes — sans lui, cadran plein, le moyeu disparaît. 0 = pas de liseré. */
+export const ENOW_HUB_RIM = 0.04;
 
 /** Disposition du moyeu : 'stacked' = disque + emoji (fantôme/front) en haut + icône lecture/pause en bas ; 'legacy' = pivot T3-2. */
 export const ENOW_HUB_LAYOUT = 'stacked';

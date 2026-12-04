@@ -36,6 +36,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeProvider';
 import { DIAL_LAYOUT } from '../dial/timerConstants';
+import { ENOW_HUB_RIM } from '../../config/enow-sketch';
 
 const HUB_RATIO = 0.34; // = moyeu du cadran (TimerDial : circleSize * 0.34)
 // Disque visible du cadran = taille du composant moins la marge des graduations
@@ -282,7 +283,19 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
           testID="home.breath.hub"
           accessibilityRole="button"
           accessibilityLabel="respirer"
-          style={[styles.centred, styles.hub, { width: hub, height: hub, borderRadius: hub / 2, backgroundColor: color }]}
+          style={[
+            styles.centred,
+            styles.hub,
+            {
+              width: hub,
+              height: hub,
+              borderRadius: hub / 2,
+              backgroundColor: color,
+              // Même liseré que le moyeu des régimes (PulseButton) : même diamètre coloré.
+              borderColor: theme.colors.background,
+              borderWidth: (ENOW_HUB_RIM || 0) * hub,
+            },
+          ]}
         >
           {emoji ? (
             <Text testID="home.breath.emoji" style={{ fontSize: hub * 0.45 }}>{emoji}</Text>
