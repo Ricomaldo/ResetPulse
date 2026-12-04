@@ -3,9 +3,9 @@
   "version": "3.0.0",
   "main": "index.js",
   "scripts": {
-    "start": "expo start",
+    "start": "expo start --port 8083",
     "android": "expo run:android",
-    "ios": "expo run:ios",
+    "ios": "expo run:ios --port 8083",
     "web": "expo start --web",
     "test": "jest",
     "test:watch": "jest --watch",

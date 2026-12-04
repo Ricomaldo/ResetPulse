@@ -88,6 +88,17 @@ npm run ios / npm run android
 npm run test               # jest
 ```
 
+**Debug réparé (04/12)** : React Native compilé depuis les sources
+(`expo-build-properties` → `ios.buildReactNativeFromSource: true`), ce qui
+lève l'erreur `RCTPackagerConnection` de `expo-dev-launcher`. Metro sur le
+port **8083** (registre `~/_aegis/registry/devices/orion/dev-ports.yaml`,
+scripts `start` / `ios` pinnés) ; build Debug simulateur :
+`xcodebuild … -configuration Debug -destination 'platform=iOS Simulator,id=<udid>'
+-derivedDataPath ios/build/sim-debug RCT_METRO_PORT=8083 build`, puis
+Metro (`npx expo start --dev-client --port 8083`) : rechargement à chaud,
+plus de recompilation pour une retouche JS. Le Release reste pour le
+téléphone.
+
 Le build iOS passe par Xcode (`ios/enow4.xcworkspace` depuis le prebuild
 du 03/12), jamais par EAS. Signature GUI pour les deux cibles (app +
 widget `TimerActivity`) après chaque prebuild propre — Xcode signe avec

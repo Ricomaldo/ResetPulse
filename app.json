@@ -62,6 +62,9 @@
           "android": {
             "targetSdkVersion": 36,
             "compileSdkVersion": 36
+          },
+          "ios": {
+            "buildReactNativeFromSource": true
           }
         }
       ],
