@@ -120,7 +120,8 @@ const DialProgress = React.memo(function DialProgress({
         importantForAccessibility="no"
         testID="dial.radial"
       >
-        {p > 0 ? <Circle testID="dial.radial.disc" cx={centerX} cy={centerY} r={r} fill={fillColor} /> : null}
+        {/* Même couleur que le moyeu, plus claire : le moyeu reste le point dense (04/12 nuit). */}
+        {p > 0 ? <Circle testID="dial.radial.disc" cx={centerX} cy={centerY} r={r} fill={fillColor} opacity={0.42} /> : null}
       </Svg>
     );
   }

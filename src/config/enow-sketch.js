@@ -185,7 +185,7 @@ export const ENOW_RADIAL = true;
 /** Liseré du moyeu plein, en fraction du moyeu, couleur du fond (04/12) : invisible à
  *  l'accueil (crème sur crème), il détache le moyeu du secteur de même couleur dans les
  *  régimes — sans lui, cadran plein, le moyeu disparaît. 0 = pas de liseré. */
-export const ENOW_HUB_RIM = 0.04;
+export const ENOW_HUB_RIM = 0; // retiré (Eric 04/12 nuit) : moyeu plein, disque du temps plus clair
 
 /** Disposition du moyeu : 'stacked' = disque + emoji (fantôme/front) en haut + icône lecture/pause en bas ; 'legacy' = pivot T3-2. */
 export const ENOW_HUB_LAYOUT = 'stacked';

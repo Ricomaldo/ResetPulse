@@ -1,7 +1,7 @@
 /**
  * @fileoverview Phrases tournantes sous « bonjour » (T3-4, Eric 04/12).
  *
- * Onze phrases (l'injonction « touche le moyeu… » retirée, Eric 04/12 : « je ne veux
+ * Onze phrases, en anglais pour l'instant (Eric 04/12 nuit), sans injonction (« je ne veux
  * pas d'injonction ») — questions et affirmations mêlées, à l'essai —, tirées au
  * hasard, chacune avec un poids proche mais pas égal des autres (fréquences
  * d'apparition voisines, pas identiques). Jamais deux fois la même de suite.
@@ -11,17 +11,17 @@
  */
 
 export const ENOW_LINES = [
-  { text: 'comment veux-tu canaliser ton énergie ?', weight: 1.3 },
-  { text: "l'enjeu n'a jamais été le temps.", weight: 1.1 },
-  { text: 'contenir ou soutenir ?', weight: 1.2 },
-  { text: 'pose ton souffle au centre.', weight: 1.0 },
-  { text: "qu'est-ce qui déborde, en ce moment ?", weight: 0.9 },
-  { text: "qu'est-ce que tu veux tenir jusqu'au bout ?", weight: 0.95 },
-  { text: 'le temps est un contenant, pas une contrainte.', weight: 0.8 },
-  { text: "tu n'as rien à prouver au cadran.", weight: 0.75 },
-  { text: "une couleur, un geste, puis l'élan.", weight: 0.85 },
-  { text: 'où va ton énergie, là, maintenant ?', weight: 1.15 },
-  { text: 'rien ne presse. ou si ?', weight: 0.7 },
+  { text: 'how do you want to channel your energy?', weight: 1.3 },
+  { text: 'time was never the point.', weight: 1.1 },
+  { text: 'focus or limit?', weight: 1.2 },
+  { text: 'the centre is where the breath rests.', weight: 1.0 },
+  { text: "what's overflowing, right now?", weight: 0.9 },
+  { text: 'what do you want to hold until the end?', weight: 0.95 },
+  { text: 'time is a container, not a constraint.', weight: 0.8 },
+  { text: 'you have nothing to prove to the dial.', weight: 0.75 },
+  { text: 'a colour, a gesture, then the leap.', weight: 0.85 },
+  { text: 'where is your energy going, right now?', weight: 1.15 },
+  { text: 'no rush. or is there?', weight: 0.7 },
 ];
 
 /**

@@ -20,10 +20,9 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../../theme/ThemeProvider';
 import { rs } from '../../styles/responsive';
 import haptics from '../../utils/haptics';
-import { CLOSED_VISIBLE } from '../layout/AsideZone';
 import { ENOW_LINES, pickLine } from '../../config/enow-lines';
 import {
-  ENOW_BREATH_LABEL, ENOW_FREE_LABEL, ENOW_LIMIT_LABEL, ENOW_LINE_SHOW_MS, ENOW_LINE_SILENCE_MS, ENOW_MAINTAIN_LABEL,
+  ENOW_FREE_LABEL, ENOW_LIMIT_LABEL, ENOW_LINE_SHOW_MS, ENOW_LINE_SILENCE_MS, ENOW_MAINTAIN_LABEL,
 } from '../../config/enow-sketch';
 
 const REGIME_LABELS = {
@@ -118,14 +117,10 @@ RegimeButton.propTypes = {
   regime: PropTypes.oneOf(['limit', 'maintain', 'free']).isRequired,
 };
 
-export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeight, centre, landscape = false, active = true, classicOn = false, locked = false }) {
+export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeight, centre, landscape = false, active = true }) {
   const theme = useTheme();
 
   const launch = (regime) => {
-    // Quand le temps défile (classic en séance), la navigation est bloquée.
-    if (locked) {
-      return;
-    }
     haptics.selection().catch(() => {});
     onLaunch(regime);
   };
@@ -138,7 +133,7 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
   // droite.
   const greeting = (
     <View style={[styles.greeting, landscape && styles.greetingSide]}>
-      <Text testID="home.hello" style={[styles.hello, { color: theme.colors.text }]}>bonjour</Text>
+      <Text testID="home.hello" style={[styles.hello, { color: theme.colors.text }]}>hello</Text>
       <RotatingLine color={theme.colors.textSecondary} active={active} />
     </View>
   );
@@ -150,20 +145,13 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
       <View style={[styles.zone, { width: zoneWidth, height: zoneHeight }]} testID="home.zone">
         {centre}
       </View>
-      <View style={[styles.band, styles.ctas, locked && styles.ctasLocked]}>
+      <View style={[styles.band, styles.ctas]}>
         {/* Au-dessus de la bande voilée de personalize (04/12 soir) : la marge
             vit sur le conteneur intérieur, pas sur la bande (elle décentrerait
             la zone). */}
         <View style={styles.ctasInner}>
           {landscape ? greeting : null}
-          {/* Classic au-dessus (il bascule l'accueil entre breath et classic) ; focus
-            à gauche, limit à droite (Eric 04/12 soir). */}
-          <RegimeButton
-            regime="free"
-            onLaunch={launch}
-            compact={landscape}
-            label={classicOn ? (ENOW_BREATH_LABEL || 'breath') : null}
-          />
+          {/* Focus à gauche, limit à droite (04/12 nuit : classic sort d'enow). */}
           <View style={[styles.row, landscape && styles.rowCompact]}>
             <RegimeButton regime="maintain" onLaunch={launch} primary compact={landscape} />
             <RegimeButton regime="limit" onLaunch={launch} primary compact={landscape} />
@@ -185,8 +173,6 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
 
 HomeCentre.propTypes = {
   active: PropTypes.bool,
-  classicOn: PropTypes.bool,
-  locked: PropTypes.bool,
   bar: PropTypes.node,
   centre: PropTypes.node,
   gesture: PropTypes.object,
@@ -231,10 +217,7 @@ const styles = StyleSheet.create({
   ctasInner: {
     alignItems: 'center',
     gap: rs(14, 'min'),
-    marginBottom: CLOSED_VISIBLE + rs(10, 'min'),
-  },
-  ctasLocked: {
-    opacity: 0.35,
+    marginBottom: rs(28, 'min'),
   },
   // Paysage : la bande à droite du rond est étroite (~ 215 pt sur iPhone 17).
   buttonCompact: {
@@ -256,8 +239,8 @@ const styles = StyleSheet.create({
   greeting: {
     alignItems: 'center',
     paddingHorizontal: rs(24, 'min'),
-    // Sous CompactRow et le compteur (en surimpression en haut, 04/12 soir).
-    paddingTop: rs(118, 'min'),
+    // Le sas n'a plus rien au-dessus (04/12 nuit).
+    paddingTop: rs(84, 'min'),
   },
   greetingSide: {
     paddingTop: 0,
