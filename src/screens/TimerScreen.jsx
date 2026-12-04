@@ -35,6 +35,9 @@ import { rs, getComponentSizes } from '../styles/responsive';
 import TimeTimer from '../components/dial/TimeTimer';
 import PresetChips from '../components/home/PresetChips';
 import HomeCentre from '../components/home/HomeCentre';
+import SettingsPage from '../components/home/SettingsPage';
+import { useEnowPrefs } from '../contexts/EnowPrefsContext';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import BreathCircle from '../components/home/BreathCircle';
 import ModeToast from '../components/ModeToast';
 import { CLOSED_VISIBLE } from '../components/layout/AsideZone';
@@ -85,18 +88,25 @@ const noop = () => {};
 // marque, sans emoji), les deux lieux. Rien d'autre.
 function HomePanel({ active, onLaunch, zoneWidth, zoneHeight, breath, landscape }) {
   const theme = useTheme();
+  const { animationsOn } = useEnowPrefs();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   return (
-    <HomeCentre
-      onLaunch={onLaunch}
-      zoneWidth={zoneWidth}
-      zoneHeight={zoneHeight}
-      landscape={landscape}
-      active={active}
-      centre={breath ? (
+    <>
+      <HomeCentre
+        onOpenSettings={() => setSettingsOpen(true)}
+        onLaunch={onLaunch}
+        zoneWidth={zoneWidth}
+        zoneHeight={zoneHeight}
+        landscape={landscape}
+        active={active}
+        centre={breath ? (
         // Hors du sas, la démo se tait (pas de travail invisible).
-        <BreathCircle color={theme.colors.brand.primary} emoji={null} {...breath} demoEveryMs={active ? breath.demoEveryMs : 0} />
-      ) : null}
-    />
+        // Sans animations (réglage ou « Réduire les animations »), pas de démo.
+          <BreathCircle color={theme.colors.brand.primary} emoji={null} {...breath} demoEveryMs={active && animationsOn ? breath.demoEveryMs : 0} />
+        ) : null}
+      />
+      <SettingsPage visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
+    </>
   );
 }
 
@@ -963,6 +973,16 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
   // Ce point de passage n'a lieu qu'UNE fois dans la vie de l'app (garde
   // !hasSeenFirstRun) : c'est aussi le premier démarrage de timer, donc le
   // point de mesure `first_moment_started` (ADR-016 §6).
+  // Garder l'écran allumé pendant que le temps défile (réglage du sas, 04/12 nuit).
+  const { prefs: enowPrefs } = useEnowPrefs();
+  useEffect(() => {
+    if (snapshot.running && enowPrefs.keepAwake) {
+      activateKeepAwakeAsync('enow-session').catch(() => {});
+    } else {
+      deactivateKeepAwake('enow-session').catch(() => {});
+    }
+  }, [snapshot.running, enowPrefs.keepAwake]);
+
   // Une séance à la fois (T3-4) : lancer un régime remet au repos une séance
   // laissée en pause dans un autre panneau.
   useEffect(() => {

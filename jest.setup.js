@@ -358,3 +358,10 @@ jest.mock('./src/theme/ThemeProvider', () => {
 
 // Suppress console warnings during tests (optional - comment out for debugging)
 // global.console.warn = jest.fn();
+// expo-keep-awake (T3-4, 04/12 nuit : écran allumé pendant la séance).
+jest.mock('expo-keep-awake', () => ({
+  activateKeepAwakeAsync: jest.fn(() => Promise.resolve()),
+  activateKeepAwake: jest.fn(() => Promise.resolve()),
+  deactivateKeepAwake: jest.fn(() => Promise.resolve()),
+  useKeepAwake: jest.fn(),
+}));

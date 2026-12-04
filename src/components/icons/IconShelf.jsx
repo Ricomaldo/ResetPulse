@@ -16,21 +16,23 @@ import { rs } from '../../styles/responsive';
 import haptics from '../../utils/haptics';
 import { APP_ICONS } from '../../config/enow-icons';
 
-export default function IconShelf({ visible, onClose }) {
+/**
+ * IconPicker — la rangée de vignettes (réutilisée par IconShelf et la page des
+ * réglages du sas, 04/12 nuit). `refreshKey` relit l'icône active.
+ */
+export function IconPicker({ refreshKey = 0 }) {
   const theme = useTheme();
   const [current, setCurrent] = useState(null);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (visible) {
-      try {
-        setCurrent(AltIcons.getAppIconName() ?? null);
-      } catch (e) {
-        setCurrent(null);
-      }
-      setError(null);
+    try {
+      setCurrent(AltIcons.getAppIconName() ?? null);
+    } catch (e) {
+      setCurrent(null);
     }
-  }, [visible]);
+    setError(null);
+  }, [refreshKey]);
 
   const choose = async (name) => {
     haptics.selection().catch(() => {});
@@ -43,6 +45,41 @@ export default function IconShelf({ visible, onClose }) {
   };
 
   return (
+    <View>
+      {!AltIcons.supportsAlternateIcons ? (
+        <Text style={[styles.note, { color: theme.colors.textSecondary }]}>{"this device can't change its app icon"}</Text>
+      ) : null}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
+        {APP_ICONS.map((icon) => {
+          const active = (current ?? null) === icon.name;
+          return (
+            <View key={icon.name ?? 'primary'} style={styles.item}>
+              <Pressable
+                testID={`icon.item.${icon.name ?? 'primary'}`}
+                accessibilityRole="button"
+                accessibilityLabel={`icon ${icon.family} ${icon.label}`}
+                accessibilityState={{ selected: active }}
+                onPress={() => choose(icon.name)}
+              >
+                <Image source={icon.thumb} style={styles.thumb} />
+              </Pressable>
+              <View style={[styles.dot, { backgroundColor: active ? theme.colors.text : 'transparent' }]} />
+            </View>
+          );
+        })}
+      </ScrollView>
+      {error ? <Text style={[styles.note, { color: theme.colors.danger }]}>{error}</Text> : null}
+    </View>
+  );
+}
+
+IconPicker.propTypes = {
+  refreshKey: PropTypes.number,
+};
+
+export default function IconShelf({ visible, onClose }) {
+  const theme = useTheme();
+  return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="fermer" />
       <View style={[styles.sheet, { backgroundColor: theme.colors.surface }]} testID="icon.shelf">
@@ -52,29 +89,7 @@ export default function IconShelf({ visible, onClose }) {
             <Text style={[styles.close, { color: theme.colors.textSecondary }]}>✕</Text>
           </Pressable>
         </View>
-        {!AltIcons.supportsAlternateIcons ? (
-          <Text style={[styles.note, { color: theme.colors.textSecondary }]}>{"cet appareil ne permet pas de changer d'icône"}</Text>
-        ) : null}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
-          {APP_ICONS.map((icon) => {
-            const active = (current ?? null) === icon.name;
-            return (
-              <View key={icon.name ?? 'primary'} style={styles.item}>
-                <Pressable
-                  testID={`icon.item.${icon.name ?? 'primary'}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`icône ${icon.family} ${icon.label}`}
-                  accessibilityState={{ selected: active }}
-                  onPress={() => choose(icon.name)}
-                >
-                  <Image source={icon.thumb} style={styles.thumb} />
-                </Pressable>
-                <View style={[styles.dot, { backgroundColor: active ? theme.colors.text : 'transparent' }]} />
-              </View>
-            );
-          })}
-        </ScrollView>
-        {error ? <Text style={[styles.note, { color: theme.colors.danger }]}>{error}</Text> : null}
+        <IconPicker refreshKey={visible ? 1 : 0} />
       </View>
     </Modal>
   );

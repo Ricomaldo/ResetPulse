@@ -15,11 +15,12 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { View, Text, TouchableOpacity, StyleSheet, Animated } from 'react-native';
+import { View, Text, TouchableOpacity, Pressable, StyleSheet, Animated } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../../theme/ThemeProvider';
 import { rs } from '../../styles/responsive';
 import haptics from '../../utils/haptics';
+import { SettingsIcon } from '../layout/Icons';
 import { ENOW_LINES, pickLine } from '../../config/enow-lines';
 import {
   ENOW_FREE_LABEL, ENOW_LIMIT_LABEL, ENOW_LINE_SHOW_MS, ENOW_LINE_SILENCE_MS, ENOW_MAINTAIN_LABEL,
@@ -117,7 +118,7 @@ RegimeButton.propTypes = {
   regime: PropTypes.oneOf(['limit', 'maintain', 'free']).isRequired,
 };
 
-export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeight, centre, landscape = false, active = true }) {
+export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeight, centre, landscape = false, active = true, onOpenSettings = null }) {
   const theme = useTheme();
 
   const launch = (regime) => {
@@ -162,6 +163,19 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
   );
   return (
     <View style={styles.screen} testID="home.centre">
+      {/* Les réglages, depuis le sas : une roue dentée discrète (04/12 nuit). */}
+      {onOpenSettings ? (
+        <Pressable
+          testID="home.settings"
+          accessibilityRole="button"
+          accessibilityLabel="settings"
+          onPress={onOpenSettings}
+          hitSlop={14}
+          style={styles.gear}
+        >
+          <SettingsIcon size={rs(26, 'min')} color={theme.colors.textSecondary} />
+        </Pressable>
+      ) : null}
       {gesture ? <GestureDetector gesture={gesture}>{body}</GestureDetector> : body}
       {/* CompactRow en surimpression, hors du glissement de l'accueil (ses palettes
           défilent à l'horizontale). Le voile est gardé (« on laisse le masque
@@ -173,6 +187,7 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
 
 HomeCentre.propTypes = {
   active: PropTypes.bool,
+  onOpenSettings: PropTypes.func,
   bar: PropTypes.node,
   centre: PropTypes.node,
   gesture: PropTypes.object,
@@ -241,6 +256,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: rs(24, 'min'),
     // Le sas n'a plus rien au-dessus (04/12 nuit).
     paddingTop: rs(84, 'min'),
+  },
+  gear: {
+    opacity: 0.6,
+    position: 'absolute',
+    right: rs(22, 'min'),
+    top: rs(10, 'min'),
+    zIndex: 2,
   },
   greetingSide: {
     paddingTop: 0,

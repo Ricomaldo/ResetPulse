@@ -13,6 +13,7 @@ import { DevPremiumProvider } from './src/dev/DevPremiumContext';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
 import { PurchaseProvider } from './src/contexts/PurchaseContext';
 import { TimerConfigProvider } from './src/contexts/TimerConfigContext';
+import { EnowPrefsProvider } from './src/contexts/EnowPrefsContext';
 import { CustomActivitiesProvider } from './src/contexts/CustomActivitiesContext';
 import { SessionCountProvider } from './src/contexts/SessionCountContext';
 import { RitualsProvider } from './src/contexts/RitualsContext';
@@ -237,7 +238,9 @@ export default function App() {
       <ThemeProvider>
         <PurchaseProvider>
           <ModalStackProvider>
-            <AppContent key={resetTrigger} nav={nav} onOpenRegime={openRegime} onHome={goHome} />
+            <EnowPrefsProvider>
+              <AppContent key={resetTrigger} nav={nav} onOpenRegime={openRegime} onHome={goHome} />
+            </EnowPrefsProvider>
             <ModalStackRenderer />
           </ModalStackProvider>
         </PurchaseProvider>
