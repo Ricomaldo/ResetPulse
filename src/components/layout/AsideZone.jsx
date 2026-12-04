@@ -107,7 +107,7 @@ const BOTTOM_SAFETY = rs(24); // == scrollContent.paddingBottom
 // pattern callback-prop que les autres remontées ci-dessus.
 // `dormant` (T3-4) : sur l'accueil, la bande fermée reste en place, estompée et
 // inactive — aucun régime n'est choisi, il n'y a rien à régler.
-export default function AsideZone({ isTimerRunning, hidden = false, dormant = false, sideInset = 0, onPaletteOpened, onAmbianceBorrowed, onOpenChange, onRitualApplied }) {
+export default function AsideZone({ isTimerRunning, hidden = false, dormant = false, sideInset = 0, openSignal = 0, onPaletteOpened, onAmbianceBorrowed, onOpenChange, onRitualApplied }) {
   const { ENOW_ZEN, ENOW_INK_LABELS, ENOW_FURNITURE_INK } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
   const theme = useTheme();
   const t = useTranslation();
@@ -232,6 +232,14 @@ export default function AsideZone({ isTimerRunning, hidden = false, dormant = fa
     });
     setIsOpen(open);
   };
+
+  // Ouverture demandée par l'écran (04/12 soir) : le glissement vers le haut
+  // depuis le centre ouvre personalize.
+  useEffect(() => {
+    if (openSignal > 0) {
+      snapTo(true);
+    }
+  }, [openSignal]);
 
   // Auto-collapse when timer starts
   useEffect(() => {
@@ -551,9 +559,10 @@ export default function AsideZone({ isTimerRunning, hidden = false, dormant = fa
 
   return (
     <View
-      style={[styles.asideContainer, dormant && { opacity: 0.35 }]}
+      // Sur l'accueil, la bande fermée est voilée ; ouverte, elle est pleine.
+      style={[styles.asideContainer, dormant && !isOpen && { opacity: 0.35 }]}
       onLayout={(e) => setContainerH(e.nativeEvent.layout.height)}
-      pointerEvents={hidden || dormant ? 'none' : 'box-none'}
+      pointerEvents={hidden ? 'none' : 'box-none'}
     >
       {/* porte-2 (retour Eric) : tap à l'extérieur = fermer — la base de
           l'affordance d'un bottom sheet. Voile très léger pour la profondeur,

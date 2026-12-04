@@ -79,14 +79,30 @@ const COLOR_DOT_SIZE = rs(26, 'min');
 // panneaux montés une fois pour toutes, en croix (src/config/enow-plateau.js).
 // Ressort du plateau : il garde l'élan du doigt, sans rebond au-delà du panneau.
 const PLATEAU_SPRING = { damping: 28, stiffness: 240, mass: 1, overshootClamping: true };
-const PANELS = ['home', 'maintain', 'limit', 'free'];
+const PANELS = ['home', 'maintain', 'limit']; // classic vit au centre (HomePanel)
 const FREE_SKETCH = resolveSketch('free');
 const noop = () => {};
 
 // Le panneau d'accueil : sa propre mémoire (le pré-réglage), quel que soit le
 // régime actif de l'écran.
-function HomePanel({ active, onLaunch, zoneWidth, zoneHeight, breath, landscape }) {
+function HomePanel({ active, onLaunch, zoneWidth, zoneHeight, breath, landscape, classicOn, classic, locked }) {
   const { palette: { currentColor }, timer: { currentActivity } } = useTimerConfig();
+  // La zone porte deux couches toujours montées (04/12 soir) : le cercle de
+  // respiration et le minuteur classic ; le bouton classic / breath choisit.
+  // Masquer classic garde sa séance (en pause).
+  const centre = (
+    <>
+      <View style={[StyleSheet.absoluteFill, homePanelStyles.layer, classicOn && homePanelStyles.hidden]} pointerEvents={classicOn ? 'none' : 'box-none'}>
+        {breath ? (
+          // Hors de l'accueil, la démo se tait (pas de travail invisible).
+          <BreathCircle color={currentColor} emoji={currentActivity?.emoji || null} {...breath} demoEveryMs={active ? breath.demoEveryMs : 0} />
+        ) : null}
+      </View>
+      <View style={[StyleSheet.absoluteFill, homePanelStyles.layer, !classicOn && homePanelStyles.hidden]} pointerEvents={classicOn ? 'box-none' : 'none'} testID="home.classic">
+        {classic}
+      </View>
+    </>
+  );
   return (
     <HomeCentre
       onLaunch={onLaunch}
@@ -94,17 +110,69 @@ function HomePanel({ active, onLaunch, zoneWidth, zoneHeight, breath, landscape 
       zoneHeight={zoneHeight}
       landscape={landscape}
       active={active}
-      centre={breath ? (
-        // Hors de l'accueil, la démo se tait (pas de travail invisible).
-        <BreathCircle color={currentColor} emoji={currentActivity?.emoji || null} {...breath} demoEveryMs={active ? breath.demoEveryMs : 0} />
-      ) : null}
+      classicOn={classicOn}
+      locked={locked}
+      centre={centre}
     />
   );
 }
 
+const homePanelStyles = StyleSheet.create({
+  hidden: {
+    opacity: 0,
+  },
+  layer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
+
+// Le minuteur classic (ex-libre) : sa mémoire, ses interrupteurs (la 3.0 :
+// cadran-horloge, graduations, réglage au doigt) et son minuteur, au centre de
+// l'accueil.
+const ClassicDial = React.memo(function ClassicDial({
+  active, dialStyle, immersed, distraction, onTimer, onDialTap, onDialRef, onTimerComplete, onDurationCommit,
+}) {
+  const handleTimer = useCallback((t) => onTimer('free', t), [onTimer]);
+  return (
+    <RegimeScope regime="free">
+      <SketchProvider regime="free">
+        <Animated.View style={active ? dialStyle : null}>
+          <TimeTimer
+            active={active}
+            immersed={active && immersed}
+            tool={null}
+            onDialTap={active ? onDialTap : noop}
+            onTimerRef={handleTimer}
+            onDialRef={active ? onDialRef : noop}
+            onTimerComplete={active ? onTimerComplete : noop}
+            onDurationCommit={active ? onDurationCommit : noop}
+            distraction={active ? distraction : null}
+          />
+        </Animated.View>
+      </SketchProvider>
+    </RegimeScope>
+  );
+});
+
+ClassicDial.propTypes = {
+  active: PropTypes.bool.isRequired,
+  dialStyle: PropTypes.any,
+  distraction: PropTypes.object,
+  immersed: PropTypes.bool,
+  onDialRef: PropTypes.func,
+  onDialTap: PropTypes.func,
+  onDurationCommit: PropTypes.func,
+  onTimer: PropTypes.func.isRequired,
+  onTimerComplete: PropTypes.func,
+};
+
 HomePanel.propTypes = {
   active: PropTypes.bool,
   breath: PropTypes.object,
+  classic: PropTypes.node,
+  classicOn: PropTypes.bool,
+  locked: PropTypes.bool,
   landscape: PropTypes.bool,
   onLaunch: PropTypes.func.isRequired,
   zoneHeight: PropTypes.number.isRequired,
@@ -835,7 +903,7 @@ function FocusHint() {
   );
 }
 
-function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId }) {
+function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId, onToggleClassic }) {
   const {
     ENOW_PRESETS_MIN, ENOW_ZEN, ENOW_ZEN_TOAST_MS, ENOW_WHEEL_IN_SESSION,
     ENOW_TOOL_DURATION_LOCKED, ENOW_RESET_GOES_HOME, ENOW_TAP_PAUSE, ENOW_SCREEN_TAPS,
@@ -868,6 +936,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
     setCurrentActivity,
     setMode,
     applyHomePreset,
+    regimeMemory,
   } = useTimerConfig();
   // Accueil dédié (03/12) : le régime vient de l'extérieur (App.js). « limiter » et
   // « maintenir » sont les outils T3 ; « libre » est le minuteur 3.0 (tool null,
@@ -1302,10 +1371,12 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
     // L'écran n'est plus remonté (plateau) : ce que le remontage remettait à
     // zéro par séance l'est ici — le zen ne suit pas d'un panneau à l'autre.
     setZen(false);
-    if (targetKey.value === screenKey) {
-      return; // déjà en route : le geste a lancé le ressort
-    }
+    const cur = PANEL_POS[targetKey.value];
+    const next = PANEL_POS[screenKey];
     targetKey.value = screenKey;
+    if (cur[0] === next[0] && cur[1] === next[1]) {
+      return; // déjà en route (le geste a lancé le ressort) ou même place (accueil ⇄ classic)
+    }
     const [px, py] = PANEL_POS[screenKey];
     plateauX.value = withSpring(-px * plateauSize.w, PLATEAU_SPRING);
     plateauY.value = withSpring(-py * plateauSize.h, PLATEAU_SPRING);
@@ -1325,6 +1396,8 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
   useEffect(() => {
     lockedSV.value = !!(snapshot.running || snapshot.isCompleted);
   }, [snapshot.running, snapshot.isCompleted]);
+  const [sheetSignal, setSheetSignal] = useState(0);
+  const openSheet = useCallback(() => setSheetSignal((n) => n + 1), []);
   const navigateTo = useCallback((key) => {
     if (key === 'home') {
       onHome?.();
@@ -1374,7 +1447,12 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
       const pos = PANEL_POS[key];
       const axis = axisSV.value;
       const travelled = axis === 'x' ? plateauX.value + pos[0] * w : plateauY.value + pos[1] * h;
-      const target = pickTarget(key, axis, travelled, axis === 'x' ? e.velocityX : e.velocityY, axis === 'x' ? w : h);
+      const picked = pickTarget(key, axis, travelled, axis === 'x' ? e.velocityX : e.velocityY, axis === 'x' ? w : h);
+      // Vers le haut depuis le centre : personalize (le volet) ; le plateau reste.
+      if (picked === 'sheet') {
+        runOnJS(openSheet)();
+      }
+      const target = picked === 'sheet' ? key : picked;
       const tp = PANEL_POS[target];
       targetKey.value = target;
       screenSV.value = target; // sans attendre le rendu : un geste suivant part de là
@@ -1396,7 +1474,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
       const tp = PANEL_POS[targetKey.value];
       plateauX.value = withSpring(-tp[0] * w, PLATEAU_SPRING);
       plateauY.value = withSpring(-tp[1] * h, PLATEAU_SPRING);
-    }), [onOpenRegime, navigateTo]);
+    }), [onOpenRegime, navigateTo, openSheet]);
   // Outils : un tap sur le moyeu = start / pause, ailleurs = zen (T3-2).
   // maxDistance : un glissement refusé (verrou) ne doit pas devenir un tap.
   const screenTapGesture = useMemo(() => Gesture.Tap()
@@ -1999,6 +2077,12 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
   // 04/12 soir (Eric) : partout le compte à rebours classique — le restant en
   // séance, la durée réglée au repos ; plus de « écoulé / cible ».
   const topTimeSeconds = inSession ? snapshot.remaining : currentDuration;
+  // Sur l'accueil (breath), le compteur montre classic (Eric 04/12 soir) : son
+  // temps restant s'il est en pause, sinon la durée de sa mémoire.
+  const freeTimer = panelTimersRef.current.free;
+  const homeTimeSeconds = freeTimer && (freeTimer.isPaused || freeTimer.isCompleted)
+    ? freeTimer.remaining
+    : (regimeMemory?.free?.duration ?? currentDuration);
   // Tap sur le compteur : roue de durée (T3-2). En séance, le tap met en
   // pause et la roue part du temps restant ; OK = nouvelle séance de la durée
   // choisie (retour au repos, durée posée, démarrage) — hors noyau, via
@@ -2056,9 +2140,17 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
   // pré-réglage pour la séance lancée par un bouton), « bonjour », le vide, les
   // trois régimes en bas, aérés. Pas de volet ici.
   const launchFromHome = (r) => {
+    // Le bouton classic / breath bascule le centre (04/12 soir) ; les autres lancent.
+    if (r === 'free') {
+      onToggleClassic?.();
+      return;
+    }
     applyHomePreset?.(r);
     onOpenRegime?.(r, { launch: true });
   };
+  // Le centre de la croix : l'accueil (breath) ou classic.
+  const isCentre = isHome || regime === 'free';
+  const navLocked = !!(snapshot.running || snapshot.isCompleted);
   // La zone du cadran : exactement le cadre de TimeTimer (disque + padding
   // vertical), pour que le cercle de l'accueil tombe là où tombe le cadran.
   const dialCircle = getComponentSizes(currentMode).timerCircle;
@@ -2115,7 +2207,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
                 <View
                   key={key}
                   style={[styles.panel, panelBox, { left: PANEL_POS[key][0] * plateauSize.w, top: PANEL_POS[key][1] * plateauSize.h }]}
-                  pointerEvents={key === screenKey ? 'box-none' : 'none'}
+                  pointerEvents={(key === 'home' ? isCentre : key === screenKey) ? 'box-none' : 'none'}
                 >
                   {key === 'home' ? (
                     <RegimeScope regime="home">
@@ -2127,6 +2219,21 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
                           zoneHeight={dialZoneHeight}
                           breath={breath}
                           landscape={isLandscape}
+                          classicOn={regime === 'free'}
+                          locked={navLocked}
+                          classic={(
+                            <ClassicDial
+                              active={regime === 'free'}
+                              dialStyle={dialAnimatedStyle}
+                              immersed={immersed}
+                              distraction={distraction}
+                              onTimer={handlePanelTimer}
+                              onDialTap={handleDialTap}
+                              onDialRef={handleDialRef}
+                              onTimerComplete={handleTimerComplete}
+                              onDurationCommit={handleDurationCommit}
+                            />
+                          )}
                         />
                       </SketchProvider>
                     </RegimeScope>
@@ -2138,7 +2245,6 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
                       height={plateauSize.h}
                       landscape={isLandscape}
                       dialStyle={dialAnimatedStyle}
-                      dice={key === 'free' ? dice : null}
                       immersed={immersed}
                       distraction={distraction}
                       onTimer={handlePanelTimer}
@@ -2270,7 +2376,8 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
                 (Eric 04/12 soir) ; voilé sur l'accueil. */}
             <View style={isHome ? styles.barVeil : null} pointerEvents={isHome ? 'none' : 'box-none'}>
               <TopTime
-                seconds={topTimeSeconds}
+                seconds={isHome ? homeTimeSeconds : topTimeSeconds}
+                accessory={regime === 'free' ? dice : null}
                 running={!!snapshot.running}
                 onToggle={isHome ? null : handleTopToggle}
                 onPress={isTool ? handleTopTimePress : null}
@@ -2314,7 +2421,8 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
         <AsideZone
           dormant={isHome}
           isTimerRunning={snapshot.running}
-          hidden={immersed || (ENOW_ZEN && zen) || isHome}
+          hidden={immersed || (ENOW_ZEN && zen)}
+          openSignal={sheetSignal}
           sideInset={isLandscape ? plateauSize.w - sideBandW : 0}
           onPaletteOpened={dormantTips.markPalettesOpened}
           onAmbianceBorrowed={borrowCoach.notifyBorrowed}
@@ -2356,6 +2464,8 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
 
 TimerScreenContent.propTypes = {
   autoStart: PropTypes.bool,
+  classicOn: PropTypes.bool,
+  onToggleClassic: PropTypes.func,
   launchId: PropTypes.number,
   onHome: PropTypes.func,
   onOpenRegime: PropTypes.func,
@@ -2367,7 +2477,7 @@ TimerScreenContent.propTypes = {
  * @param {'free'|'limit'|'maintain'} [props.regime] - régime (défaut : maintenir)
  * @param {Function} [props.onHome] - retour à l'accueil ; absent = pas d'accueil
  */
-export default function TimerScreen({ regime = 'maintain', onHome, onOpenRegime, autoStart = false, launchId = 0 }) {
+export default function TimerScreen({ regime = 'maintain', onHome, onOpenRegime, autoStart = false, launchId = 0, classicOn = false, onToggleClassic }) {
   return (
     <SafeAreaProvider>
       <SketchProvider regime={regime}>
@@ -2377,6 +2487,8 @@ export default function TimerScreen({ regime = 'maintain', onHome, onOpenRegime,
           onOpenRegime={onOpenRegime}
           autoStart={autoStart}
           launchId={launchId}
+          classicOn={classicOn}
+          onToggleClassic={onToggleClassic}
         />
       </SketchProvider>
     </SafeAreaProvider>
@@ -2385,6 +2497,8 @@ export default function TimerScreen({ regime = 'maintain', onHome, onOpenRegime,
 
 TimerScreen.propTypes = {
   autoStart: PropTypes.bool,
+  classicOn: PropTypes.bool,
+  onToggleClassic: PropTypes.func,
   launchId: PropTypes.number,
   onHome: PropTypes.func,
   onOpenRegime: PropTypes.func,

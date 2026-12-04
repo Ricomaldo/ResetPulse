@@ -195,12 +195,13 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
     expect(capturedSketch.ENOW_LOCKED_SCALE).toBe(60);
   });
 
-  it('accueil : aucun cadran actif, volet caché, la barre activités / couleurs est là et utilisable', async () => {
+  it('accueil : aucun cadran actif, personalize voilée, la barre activités / couleurs est là et utilisable', async () => {
     const r = await mount({ regime: null, onHome: jest.fn(), onOpenRegime: jest.fn() });
     expect(activeDial(r)).toHaveLength(0);
     expect(r.root.findAllByProps({ testID: 'home.centre' }).length).toBeGreaterThan(0);
     expect(r.root.findAllByProps({ testID: 'home.presets' })).toHaveLength(0);
-    expect(capturedAsideProps.hidden).toBe(true); // pas de volet sur l'accueil
+    expect(capturedAsideProps.dormant).toBe(true); // personalize voilée sur l'accueil (04/12 soir)
+    expect(capturedAsideProps.hidden).toBe(false);
     expect(r.root.findAllByProps({ testID: 'palette.swipe' }).length).toBeGreaterThan(0);
   });
 
@@ -267,13 +268,35 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
     jest.useRealTimers();
   });
 
-  it('plateau : les trois régimes sont montés dès l’accueil, chacun avec son outil', async () => {
+  it('plateau : focus et limit montés dès l’accueil, classic au centre, chacun avec son outil', async () => {
     const r = await mount({ regime: null, onHome: jest.fn(), onOpenRegime: jest.fn() });
-    ['maintain', 'limit', 'free'].forEach((key) => {
+    ['maintain', 'limit'].forEach((key) => {
       expect(r.root.findAllByProps({ testID: `panel.${key}` }).length).toBeGreaterThan(0);
     });
+    expect(r.root.findAllByProps({ testID: 'home.classic' }).length).toBeGreaterThan(0);
     const tools = r.root.findAll((n) => n.type === TimeTimer).map((n) => n.props.tool);
     expect(tools.sort()).toEqual([null, 'limit', 'maintain'].sort());
+  });
+
+  it('classic : le bouton bascule le centre (breath ⇄ classic) sans lancer de séance', async () => {
+    const onToggleClassic = jest.fn();
+    const onOpenRegime = jest.fn();
+    const r = await mount({ regime: null, onHome: jest.fn(), onOpenRegime, onToggleClassic });
+    const free = r.root.findAll((n) => n.props.testID === 'home.regime.free' && typeof n.props.onPress === 'function')[0];
+    expect(free.props.accessibilityLabel).toBe('classic');
+    await act(async () => {
+      free.props.onPress();
+    });
+    expect(onToggleClassic).toHaveBeenCalledTimes(1);
+    expect(onOpenRegime).not.toHaveBeenCalled();
+    expect(mockApplyHomePreset).not.toHaveBeenCalledWith('free');
+  });
+
+  it('classic affiché : le bouton dit « breath » et le cadran classic est actif', async () => {
+    const r = await mount({ regime: 'free', onHome: jest.fn(), onOpenRegime: jest.fn(), onToggleClassic: jest.fn() });
+    const free = r.root.findAll((n) => n.props.testID === 'home.regime.free' && typeof n.props.onPress === 'function')[0];
+    expect(free.props.accessibilityLabel).toBe('breath');
+    expect(activeDial(r)[0].props.tool).toBeNull();
   });
 });
 

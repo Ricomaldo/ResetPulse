@@ -187,7 +187,7 @@ describe('TimerScreen — dé Distraction enchaîné : cancel-and-replace, retou
 
   it('trois taps rapides : un seul retour à null, 2 s après le DERNIER tirage', async () => {
     await act(async () => {
-      renderer = create(<TimerScreen />);
+      renderer = create(<TimerScreen regime="free" />); // le dé vit avec classic (04/12 soir)
     });
 
     // Tap 1 (t=0) : un tirage part vers le dial.

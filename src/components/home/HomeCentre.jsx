@@ -20,6 +20,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../../theme/ThemeProvider';
 import { rs } from '../../styles/responsive';
 import haptics from '../../utils/haptics';
+import { CLOSED_VISIBLE } from '../layout/AsideZone';
 import { ENOW_LINES, pickLine } from '../../config/enow-lines';
 import {
   ENOW_BREATH_LABEL, ENOW_FREE_LABEL, ENOW_LIMIT_LABEL, ENOW_LINE_SHOW_MS, ENOW_LINE_SILENCE_MS, ENOW_MAINTAIN_LABEL,
@@ -117,10 +118,14 @@ RegimeButton.propTypes = {
   regime: PropTypes.oneOf(['limit', 'maintain', 'free']).isRequired,
 };
 
-export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeight, centre, landscape = false, active = true, classicOn = false }) {
+export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeight, centre, landscape = false, active = true, classicOn = false, locked = false }) {
   const theme = useTheme();
 
   const launch = (regime) => {
+    // Quand le temps défile (classic en séance), la navigation est bloquée.
+    if (locked) {
+      return;
+    }
     haptics.selection().catch(() => {});
     onLaunch(regime);
   };
@@ -145,19 +150,24 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
       <View style={[styles.zone, { width: zoneWidth, height: zoneHeight }]} testID="home.zone">
         {centre}
       </View>
-      <View style={[styles.band, styles.ctas]}>
-        {landscape ? greeting : null}
-        {/* Classic au-dessus (il bascule l'accueil entre breath et classic) ; focus
+      <View style={[styles.band, styles.ctas, locked && styles.ctasLocked]}>
+        {/* Au-dessus de la bande voilée de personalize (04/12 soir) : la marge
+            vit sur le conteneur intérieur, pas sur la bande (elle décentrerait
+            la zone). */}
+        <View style={styles.ctasInner}>
+          {landscape ? greeting : null}
+          {/* Classic au-dessus (il bascule l'accueil entre breath et classic) ; focus
             à gauche, limit à droite (Eric 04/12 soir). */}
-        <RegimeButton
-          regime="free"
-          onLaunch={launch}
-          compact={landscape}
-          label={classicOn ? (ENOW_BREATH_LABEL || 'breath') : null}
-        />
-        <View style={[styles.row, landscape && styles.rowCompact]}>
-          <RegimeButton regime="maintain" onLaunch={launch} primary compact={landscape} />
-          <RegimeButton regime="limit" onLaunch={launch} primary compact={landscape} />
+          <RegimeButton
+            regime="free"
+            onLaunch={launch}
+            compact={landscape}
+            label={classicOn ? (ENOW_BREATH_LABEL || 'breath') : null}
+          />
+          <View style={[styles.row, landscape && styles.rowCompact]}>
+            <RegimeButton regime="maintain" onLaunch={launch} primary compact={landscape} />
+            <RegimeButton regime="limit" onLaunch={launch} primary compact={landscape} />
+          </View>
         </View>
       </View>
     </View>
@@ -176,6 +186,7 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
 HomeCentre.propTypes = {
   active: PropTypes.bool,
   classicOn: PropTypes.bool,
+  locked: PropTypes.bool,
   bar: PropTypes.node,
   centre: PropTypes.node,
   gesture: PropTypes.object,
@@ -217,6 +228,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: rs(20, 'min'),
     paddingVertical: rs(8, 'min'),
   },
+  ctasInner: {
+    alignItems: 'center',
+    gap: rs(14, 'min'),
+    marginBottom: CLOSED_VISIBLE + rs(10, 'min'),
+  },
+  ctasLocked: {
+    opacity: 0.35,
+  },
   // Paysage : la bande à droite du rond est étroite (~ 215 pt sur iPhone 17).
   buttonCompact: {
     minHeight: rs(48, 'min'),
@@ -228,10 +247,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   // Aérés, pas écrasés au bord : une vraie marge sous le dernier bouton.
+  // En bas, juste au-dessus de la bande de personalize (04/12 soir).
   ctas: {
     alignItems: 'center',
-    gap: rs(18, 'min'),
-    justifyContent: 'center',
+    justifyContent: 'flex-end',
   },
   // Sous CompactRow (en surimpression en haut).
   greeting: {

@@ -2,11 +2,13 @@
  * @fileoverview Le plateau (T3-4, Eric 04/12) : l'accueil et les trois régimes sont
  * quatre panneaux en croix, sur un plateau qui suit le doigt.
  *
- *            soutenir (maintain) · accueil · contenir (limit)
- *                                libre (free)
+ *            focus (maintain) · accueil · limit (limit)
  *
- * Le doigt tire le panneau voisin : vers la droite → soutenir (il vit à gauche),
- * vers la gauche → contenir, vers le haut → libre. Le retour est le geste inverse.
+ * Le doigt tire le panneau voisin : vers la droite → focus (il vit à gauche),
+ * vers la gauche → limit. Le retour est le geste inverse. Classic (free) n'est
+ * plus un panneau : il s'affiche au centre, à la place du cercle de respiration
+ * (même position que l'accueil). Vers le haut, depuis le centre : personalize
+ * (le volet), sans bouger le plateau (Eric 04/12 soir).
  * Fonctions pures, utilisables sur le fil UI ('worklet') et testées dans Jest.
  */
 
@@ -15,7 +17,7 @@ export const PANEL_POS = {
   home: [0, 0],
   maintain: [-1, 0],
   limit: [1, 0],
-  free: [0, 1],
+  free: [0, 0], // classic : au centre, à la place du cercle de respiration
 };
 
 /** Part de l'écran à franchir pour changer de panneau, sans élan. */
@@ -31,11 +33,11 @@ export const PLATEAU_RUBBER = 0.15;
  */
 export function neighbours(screen) {
   'worklet';
-  if (screen === 'home') {
+  if (screen === 'home' || screen === 'free') {
     return [
       { axis: 'x', sign: 1, target: 'maintain' },
       { axis: 'x', sign: -1, target: 'limit' },
-      { axis: 'y', sign: -1, target: 'free' },
+      { axis: 'y', sign: -1, target: 'sheet' }, // personalize : le volet, pas un panneau
     ];
   }
   if (screen === 'maintain') {
@@ -43,9 +45,6 @@ export function neighbours(screen) {
   }
   if (screen === 'limit') {
     return [{ axis: 'x', sign: 1, target: 'home' }];
-  }
-  if (screen === 'free') {
-    return [{ axis: 'y', sign: 1, target: 'home' }];
   }
   return [];
 }
@@ -63,7 +62,8 @@ export function pickAxis(dx, dy) {
 export function dragOffset(screen, axis, translation, size) {
   'worklet';
   const sign = translation >= 0 ? 1 : -1;
-  const allowed = neighbours(screen).some((n) => n.axis === axis && n.sign === sign);
+  // Le volet n'est pas un panneau : le plateau ne le suit pas (élastique).
+  const allowed = neighbours(screen).some((n) => n.axis === axis && n.sign === sign && n.target !== 'sheet');
   if (!allowed) {
     return translation * PLATEAU_RUBBER;
   }

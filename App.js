@@ -42,7 +42,7 @@ if (__DEV__) {
 // plateau glisse (TimerScreen, 04/12). L'état de navigation vit
 // dans App pour que le provider de config, au-dessus, suive le régime : chaque
 // régime a sa mémoire (TimerConfigContext, mémoire par régime).
-function AppContent({ nav, onOpenRegime, onHome }) {
+function AppContent({ nav, onOpenRegime, onHome, onToggleClassic }) {
   const theme = useTheme();
 
   useEffect(() => {
@@ -61,6 +61,8 @@ function AppContent({ nav, onOpenRegime, onHome }) {
         regime={nav.screen === 'home' ? null : nav.screen}
         autoStart={nav.autoStart}
         launchId={nav.launchId}
+        classicOn={nav.classicOn}
+        onToggleClassic={ENOW_HOME ? onToggleClassic : undefined}
         onOpenRegime={ENOW_HOME ? onOpenRegime : undefined}
         onHome={ENOW_HOME ? onHome : undefined}
       />
@@ -72,10 +74,12 @@ AppContent.propTypes = {
   nav: PropTypes.shape({
     screen: PropTypes.string.isRequired,
     autoStart: PropTypes.bool,
+    classicOn: PropTypes.bool,
     launchId: PropTypes.number,
   }).isRequired,
   onHome: PropTypes.func.isRequired,
   onOpenRegime: PropTypes.func.isRequired,
+  onToggleClassic: PropTypes.func.isRequired,
 };
 
 export default function App() {
@@ -84,14 +88,25 @@ export default function App() {
 
   // Navigation (T3-4) : 'home' ou un régime. Sur l'accueil, la config est le
   // pré-réglage de l'accueil (TimerConfigContext, regime 'home').
-  const [nav, setNav] = useState({ screen: ENOW_HOME ? 'home' : 'maintain', autoStart: false, launchId: 0 });
+  // classicOn (04/12 soir) : le centre de la croix affiche classic (free) à la
+  // place du cercle de respiration ; le bouton classic / breath le bascule.
+  const [nav, setNav] = useState({ screen: ENOW_HOME ? 'home' : 'maintain', classicOn: false, autoStart: false, launchId: 0 });
   const openRegime = useCallback((regime, { launch = false } = {}) => {
-    setNav((prev) => ({ screen: regime, autoStart: launch, launchId: prev.launchId + 1 }));
+    setNav((prev) => ({ ...prev, screen: regime, autoStart: launch, launchId: prev.launchId + 1 }));
   }, []);
   const goHome = useCallback(() => {
-    setNav((prev) => (prev.screen === 'home'
-      ? prev
-      : { screen: 'home', autoStart: false, launchId: prev.launchId + 1 }));
+    setNav((prev) => {
+      const centre = prev.classicOn ? 'free' : 'home';
+      return prev.screen === centre
+        ? prev
+        : { ...prev, screen: centre, autoStart: false, launchId: prev.launchId + 1 };
+    });
+  }, []);
+  const toggleClassic = useCallback(() => {
+    setNav((prev) => {
+      const classicOn = !prev.classicOn;
+      return { ...prev, classicOn, screen: classicOn ? 'free' : 'home', autoStart: false, launchId: prev.launchId + 1 };
+    });
   }, []);
   const configRegime = nav.screen;
 
@@ -237,7 +252,8 @@ export default function App() {
       <ThemeProvider>
         <PurchaseProvider>
           <ModalStackProvider>
-            <AppContent key={resetTrigger} nav={nav} onOpenRegime={openRegime} onHome={goHome} />
+            <AppContent key={resetTrigger} nav={nav} onOpenRegime={openRegime} onHome={goHome}
+              onToggleClassic={toggleClassic} />
             <ModalStackRenderer />
           </ModalStackProvider>
         </PurchaseProvider>
