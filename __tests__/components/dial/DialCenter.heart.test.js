@@ -47,6 +47,7 @@ describe('DialCenter — le cœur du lieu', () => {
     expect(p.haloMaxScale).toBe(ENOW_HEART[tool].scale);
     expect(p.haloRipple).toBe(false);
     expect(p.emojiMotion).toBe(false);
+    expect(p.haloMinScale).toBe(1); // l'onde part du bord du moyeu : le rythme vu est le rythme voulu
   });
 
   it('animations coupées : plus de battement', async () => {

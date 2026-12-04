@@ -71,6 +71,7 @@ const DialCenter = React.memo(function DialCenter({
         haloPeriod={period}
         haloRipple={heart ? false : haloRipple}
         haloMaxScale={maxScale}
+        haloMinScale={heart ? 1 : undefined}
         distraction={distraction}
         frontProgress={frontProgress}
       />

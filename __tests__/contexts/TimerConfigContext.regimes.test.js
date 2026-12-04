@@ -68,11 +68,17 @@ describe('TimerConfigContext — mémoire par régime', () => {
 
   it('le son de fin est fixé par lieu (04/12 nuit) : choisir un autre son ne change rien dans un lieu', () => {
     const { result } = renderHook(() => useTimerConfig(), { wrapper: RegimeWrapper });
-    expect(result.current.timer.selectedSoundId).toBe('marimba_dry');
+    expect(result.current.timer.selectedSoundId).toBe('contrabass_pluck');
     act(() => result.current.setSelectedSoundId('bell_classic'));
-    expect(result.current.timer.selectedSoundId).toBe('marimba_dry');
+    expect(result.current.timer.selectedSoundId).toBe('contrabass_pluck');
     act(() => setRegimeOutside('maintain'));
     expect(result.current.timer.selectedSoundId).toBe('singing_bowl');
+  });
+
+  it('les sons des lieux sont gratuits : le garde-fou premium ne les fait jamais « rentrer »', () => {
+    const { ENOW_REGIME_SOUND } = require('../../src/config/enow-sketch');
+    const { isSoundPremium } = require('../../src/config/sounds');
+    Object.values(ENOW_REGIME_SOUND).forEach((id) => expect(isSoundPremium(id)).toBe(false));
   });
 
   it('regimeMemory expose les trois mémoires, quel que soit le régime actif', () => {

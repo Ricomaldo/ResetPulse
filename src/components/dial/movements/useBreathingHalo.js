@@ -77,6 +77,7 @@ const HALO_START_DELAY_FRACTION = 0.5;
  * @param {boolean} params.active - Halo autorisé (shouldPulse && état non-complete)
  * @param {number} [params.wavePeriod] - Période de l'onde en ms (ENOW_HALO_WAVE)
  * @param {number} [params.waveMaxScale] - Scale max de l'onde (ENOW_HALO_WAVE)
+ * @param {number} [params.waveMinScale] - Scale de départ de l'onde (ENOW_HALO_WAVE)
  * @returns {Object} Style animé à poser sur le View du halo (cercle absolu)
  */
 export default function useBreathingHalo({
@@ -84,6 +85,7 @@ export default function useBreathingHalo({
   active,
   wavePeriod = DEFAULT_WAVE_PERIOD, // ms, aller-retour complet (mode onde)
   waveMaxScale = DEFAULT_WAVE_MAX_SCALE, // scale atteint à la bordure du cadran (mode onde)
+  waveMinScale = WAVE_MIN_SCALE, // départ de l'onde ; le cœur d'un lieu part du bord du moyeu (1)
 }) {
   const { ENOW_HALO_WAVE } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
   const reduceMotionEnabled = useReducedMotion();
@@ -105,11 +107,11 @@ export default function useBreathingHalo({
     }
 
     if (ENOW_HALO_WAVE) {
-      scale.value = WAVE_MIN_SCALE;
+      scale.value = waveMinScale;
       scale.value = withRepeat(
         withSequence(
           withTiming(waveMaxScale, { duration: wavePeriod / 2, easing: Easing.inOut(Easing.ease) }),
-          withTiming(WAVE_MIN_SCALE, { duration: wavePeriod / 2, easing: Easing.inOut(Easing.ease) })
+          withTiming(waveMinScale, { duration: wavePeriod / 2, easing: Easing.inOut(Easing.ease) })
         ),
         -1,
         false
@@ -162,7 +164,7 @@ export default function useBreathingHalo({
       cancelAnimation(opacity);
     };
     // Deps restreintes : scale/opacity sont des refs stables (useSharedValue).
-  }, [safeTempo, isActive, wavePeriod, waveMaxScale]);
+  }, [safeTempo, isActive, wavePeriod, waveMaxScale, waveMinScale]);
 
   return useAnimatedStyle(() => ({
     opacity: opacity.value,

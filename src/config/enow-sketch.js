@@ -117,7 +117,7 @@ export const ENOW_HEART = {
 };
 
 /** Le son de fin, fixé par lieu (Eric 04/12 nuit) — proposition, à juger à l'oreille. */
-export const ENOW_REGIME_SOUND = { maintain: 'singing_bowl', limit: 'marimba_dry' };
+export const ENOW_REGIME_SOUND = { maintain: 'singing_bowl', limit: 'contrabass_pluck' }; // deux sons gratuits : hors du garde-fou premium
 
 /** Plafond de durée de chaque régime, en secondes (cadran-horloge de 60). Au chargement, une
  *  mémoire au-delà y est ramenée (le 118:53 de T3-3 venait de l'auto-échelle 2 h de libre). */

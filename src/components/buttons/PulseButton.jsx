@@ -38,6 +38,7 @@ const PulseButton = React.memo(function PulseButton({
   haloPeriod = 1000,   // T3-2 : période de l'onde (ms)
   haloRipple = false,  // T3-2 : onde creuse (RippleLayer) — masque l'onde pleine d'ici
   haloMaxScale = 3,    // T3-2 : scale du halo à la bordure du cadran
+  haloMinScale = undefined, // T3-4 : départ de l'onde (le cœur d'un lieu part du bord du moyeu)
   emojiMotion = true,  // T3-2 : mouvements de l'emoji (réglage display.emojiMotion)
   frontProgress = null, // T3-2 : si non null, l'emoji est traversé par le front
 }) {
@@ -95,6 +96,7 @@ const PulseButton = React.memo(function PulseButton({
     active: haloActive && !(ENOW_HALO_WAVE && haloRipple), // l'onde creuse vit dans RippleLayer
     wavePeriod: haloPeriod,
     waveMaxScale: haloMaxScale,
+    waveMinScale: haloMinScale,
   });
 
   // === DIMENSIONS ===
@@ -322,6 +324,7 @@ PulseButton.propTypes = {
   emoji:               PropTypes.string,
   emojiMotion:         PropTypes.bool,
   haloMaxScale:        PropTypes.number,
+  haloMinScale:        PropTypes.number,
   haloRipple:          PropTypes.bool,
   haloPeriod:          PropTypes.number,
   frontProgress:       PropTypes.number,
