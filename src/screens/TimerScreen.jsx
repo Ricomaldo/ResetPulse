@@ -51,6 +51,8 @@ import { useSoundGating } from '../hooks/useSoundGating';
 import { usePremiumStatus } from '../hooks/usePremiumStatus';
 import { useModalStack } from '../contexts/ModalStackContext';
 import { getPaletteInfo, getAllPalettes, TIMER_PALETTES } from '../config/timer-palettes';
+import { getAllActivities } from '../config/activities';
+import { ENOW_ROW_ALL_ACTIVITIES } from '../config/enow-sketch';
 import { getSoundById } from '../config/sounds';
 import { pickDistraction } from '../components/dial/movements/pickDistraction';
 import { pickVariant } from '../components/dial/movements/movements';
@@ -132,6 +134,21 @@ function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDurati
   // assumée pour l'instant, à repenser plus tard.
   const { favoriteRituals } = useRituals();
   const { customActivities } = useCustomActivities();
+  // Accueil (granulaire) : toutes les activités — les tiennes d'abord — en
+  // pages de trois qu'on fait défiler au doigt, comme les palettes.
+  const allActivities = useMemo(
+    () => [...(customActivities || []), ...getAllActivities()],
+    [customActivities],
+  );
+  const showAllActivities = granular && ENOW_ROW_ALL_ACTIVITIES;
+  const activityPageWidth = 3 * ACTIVITY_SIZE + 2 * theme.spacing.xs;
+  const activityPages = useMemo(() => {
+    const pages = [];
+    for (let i = 0; i < allActivities.length; i += 3) {
+      pages.push(allActivities.slice(i, i + 3));
+    }
+    return pages;
+  }, [allActivities]);
 
   const styles = StyleSheet.create({
     activityButton: {
@@ -225,7 +242,47 @@ function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDurati
           <View style={[styles.noneHub, { backgroundColor: rowColor }]} />
         </TouchableOpacity>
       )}
-      {favoriteRituals.map((ritual) => {
+      {showAllActivities && (
+        <View style={[styles.paletteWindow, { width: activityPageWidth }]}>
+          <GHScrollView
+            testID="activity.swipe"
+            horizontal
+            pagingEnabled
+            nestedScrollEnabled
+            showsHorizontalScrollIndicator={false}
+            style={{ width: activityPageWidth, flexGrow: 0 }}
+            contentContainerStyle={styles.paletteStrip}
+          >
+            {activityPages.map((page, p) => (
+              <View key={`page-${p}`} style={[styles.palettePage, { width: activityPageWidth }]}>
+                {page.map((activity) => {
+                  const isActive = currentActivity?.id === activity.id;
+                  return (
+                    <TouchableOpacity
+                      key={activity.id}
+                      testID={`activity.item.${activity.id}`}
+                      accessible
+                      accessibilityRole="button"
+                      accessibilityLabel={activity.label || activity.id}
+                      accessibilityState={{ selected: isActive }}
+                      style={[styles.activityButton, isActive && styles.activityButtonActive]}
+                      onPress={() => {
+                        haptics.impact('light').catch(() => {});
+                        setCurrentActivity(activity);
+                        onActivityTouch?.();
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.activityEmoji}>{activity.emoji}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ))}
+          </GHScrollView>
+        </View>
+      )}
+      {!showAllActivities && favoriteRituals.map((ritual) => {
         const payload = buildRitualApplyPayload(ritual, customActivities);
         const isActive = currentActivity?.id === payload.activity?.id;
         return (

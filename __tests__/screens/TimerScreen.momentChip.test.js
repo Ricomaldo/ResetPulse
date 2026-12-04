@@ -225,14 +225,20 @@ describe('TimerScreen — chip intelligent (CompactRow, Q3b)', () => {
     expect(mockTrackRitualApplied).toHaveBeenCalledWith('home_row', 'full');
   });
 
-  it('écran d’accueil (granulaire, T3-4) : le tap pose l’activité seule, ni couleur, ni durée, ni son', async () => {
+  it('écran d’accueil (granulaire, T3-4) : toutes les activités, le tap pose l’activité seule, ni couleur, ni durée, ni son', async () => {
     await act(async () => {
       renderer = create(<TimerScreen regime={null} onOpenRegime={jest.fn()} onHome={jest.fn()} />);
     });
 
-    pressChip();
+    // Sur l'accueil, CompactRow montre toutes les activités (pas les rituels).
+    expect(renderer.root.findAllByProps({ testID: 'ritual.item.ritual_work' })).toHaveLength(0);
+    const activity = renderer.root.findAll((n) => n.props.testID === 'activity.item.yoga' && typeof n.props.onPress === 'function')[0];
+    act(() => {
+      activity.props.onPress();
+    });
 
     expect(mockSetCurrentActivity).toHaveBeenCalledTimes(1);
+    expect(mockSetCurrentActivity.mock.calls[0][0].id).toBe('yoga');
     expect(mockSetCurrentDuration).not.toHaveBeenCalled();
     expect(mockSetSelectedSoundId).not.toHaveBeenCalled();
     expect(mockSetColorByValue).not.toHaveBeenCalled();

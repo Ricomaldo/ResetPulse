@@ -24,6 +24,17 @@ jest.mock('../../src/config/test-mode', () => ({
   DEV_MODE: false,
 }));
 
+// Arc enow : l'interrupteur « premium d'abord » est testé à part (fin de fichier) ;
+// ici on teste le vrai chemin RevenueCat.
+let mockPremiumDev = false;
+jest.mock('../../src/config/enow-sketch', () => {
+  // defineProperty, pas un getter dans un littéral étalé : Babel aplatirait le
+  // getter en valeur figée.
+  const actual = { ...jest.requireActual('../../src/config/enow-sketch') };
+  Object.defineProperty(actual, 'ENOW_PREMIUM_DEV', { get: () => mockPremiumDev, enumerable: true });
+  return actual;
+});
+
 // Mock React.useContext to return our mock context
 const originalUseContext = React.useContext;
 jest.spyOn(React, 'useContext').mockImplementation((context) => {
@@ -198,5 +209,18 @@ describe('usePremiumStatus', () => {
       // The actual implementation checks DEV_MODE and uses devPremiumOverride
       expect(mockDevPremiumContext.devPremiumOverride).toBe(true);
     });
+  });
+});
+
+describe('usePremiumStatus — premium d’abord (ENOW_PREMIUM_DEV, arc enow)', () => {
+  afterEach(() => {
+    mockPremiumDev = false;
+  });
+
+  it('renvoie premium sans attendre RevenueCat quand l’interrupteur est posé', () => {
+    mockPremiumDev = true;
+    mockUsePurchases.mockReturnValue({ isPremium: false, isLoading: true });
+    const { result } = renderHook(() => usePremiumStatus());
+    expect(result.current).toEqual({ isPremium: true, isLoading: false });
   });
 });

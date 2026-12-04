@@ -144,6 +144,15 @@ export const ENOW_HUB_TIP_HIDE_MS = 14000;
  *  limiter »). Le code garde l'identifiant 'limit'. */
 export const ENOW_LIMIT_LABEL = 'contenir';
 
+/** Premium d'abord (Eric 04/12 : « on dev le premium d'abord ») : l'app se comporte comme
+ *  pour un utilisateur premium — toutes les palettes, sons et activités ouverts.
+ *  usePremiumStatus renvoie isPremium = true. false = statut RevenueCat réel. */
+export const ENOW_PREMIUM_DEV = true;
+
+/** CompactRow sur l'écran d'accueil : toutes les activités, en défilement horizontal par
+ *  pages de trois (comme les palettes), au lieu des trois rituels favoris. */
+export const ENOW_ROW_ALL_ACTIVITIES = true;
+
 /** Présentation (seuil + tips de première fois) sautée : obsolète, à refaire avec la thèse produit (03/12). */
 export const ENOW_SKIP_ONBOARDING = true;
 

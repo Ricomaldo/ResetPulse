@@ -5,6 +5,7 @@ import { useContext } from 'react';
 import { usePurchases } from '../contexts/PurchaseContext';
 import { DevPremiumContext } from '../dev/DevPremiumContext';
 import { DEV_MODE } from '../config/test-mode';
+import { ENOW_PREMIUM_DEV } from '../config/enow-sketch';
 
 /**
  * Hook pour vérifier le statut premium de l'utilisateur
@@ -20,6 +21,11 @@ export const usePremiumStatus = () => {
 
   // En mode dev, vérifier l'override
   const devContext = useContext(DevPremiumContext);
+
+  // Arc enow : premium d'abord (ENOW_PREMIUM_DEV), tout est ouvert.
+  if (ENOW_PREMIUM_DEV) {
+    return { isPremium: true, isLoading: false };
+  }
 
   // Si DEV_MODE et qu'on a un override défini, l'utiliser
   if (DEV_MODE && devContext && devContext.devPremiumOverride !== null) {
