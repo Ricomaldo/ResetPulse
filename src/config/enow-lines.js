@@ -1,7 +1,8 @@
 /**
  * @fileoverview Phrases tournantes sous « bonjour » (T3-4, Eric 04/12).
  *
- * Douze phrases — questions et affirmations mêlées, à l'essai —, tirées au
+ * Onze phrases (l'injonction « touche le moyeu… » retirée, Eric 04/12 : « je ne veux
+ * pas d'injonction ») — questions et affirmations mêlées, à l'essai —, tirées au
  * hasard, chacune avec un poids proche mais pas égal des autres (fréquences
  * d'apparition voisines, pas identiques). Jamais deux fois la même de suite.
  *
@@ -12,12 +13,11 @@
 export const ENOW_LINES = [
   { text: 'comment veux-tu canaliser ton énergie ?', weight: 1.3 },
   { text: "l'enjeu n'a jamais été le temps.", weight: 1.1 },
-  { text: 'contenir ou maintenir ?', weight: 1.2 },
+  { text: 'contenir ou soutenir ?', weight: 1.2 },
   { text: 'pose ton souffle au centre.', weight: 1.0 },
   { text: "qu'est-ce qui déborde, en ce moment ?", weight: 0.9 },
   { text: "qu'est-ce que tu veux tenir jusqu'au bout ?", weight: 0.95 },
   { text: 'le temps est un contenant, pas une contrainte.', weight: 0.8 },
-  { text: "touche le moyeu, respire avec l'onde.", weight: 1.05 },
   { text: "tu n'as rien à prouver au cadran.", weight: 0.75 },
   { text: "une couleur, un geste, puis l'élan.", weight: 0.85 },
   { text: 'où va ton énergie, là, maintenant ?', weight: 1.15 },

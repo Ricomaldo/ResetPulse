@@ -1,8 +1,8 @@
 import { ENOW_LINES, pickLine } from '../../src/config/enow-lines';
 
 describe('phrases tournantes de l’écran d’accueil (T3-4)', () => {
-  it('douze phrases, poids proches mais pas tous égaux', () => {
-    expect(ENOW_LINES).toHaveLength(12);
+  it('onze phrases, poids proches mais pas tous égaux', () => {
+    expect(ENOW_LINES).toHaveLength(11);
     const weights = ENOW_LINES.map((l) => l.weight);
     expect(new Set(weights).size).toBeGreaterThan(1);
     weights.forEach((w) => {

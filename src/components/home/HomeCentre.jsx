@@ -2,14 +2,15 @@
  * @fileoverview HomeCentre — l'écran d'accueil (T3-4).
  *
  * Mise en page (Eric 04/12) : CompactRow en haut, utilisable — un
- * pré-réglage qui part avec la séance lancée par un bouton ; puis « bonjour » ;
+ * pré-réglage qui part avec la séance lancée par un bouton ; puis « bonjour »
+ * et une phrase qui passe, entre de longs silences ;
  * au centre, la zone du cadran (cercle de respiration) ; puis les trois
  * régimes dans la partie basse, aérés. Pas de volet sur l'accueil.
  *
  * Chaque bouton porte son seul nom (Eric 04/12 : « laisse juste le nom ») :
  *   - tap → le régime s'ouvre et la séance est lancée, avec le pré-réglage
  *     de l'accueil s'il a été touché, sinon la mémoire du régime ;
- *   - glissement (→ limiter, ← maintenir, ↑ libre), hors de la barre → le
+ *   - glissement (→ contenir, ← soutenir, ↑ libre), hors de la barre → le
  *     régime s'ouvre au réglage, avec sa propre mémoire.
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -21,50 +22,29 @@ import { rs } from '../../styles/responsive';
 import haptics from '../../utils/haptics';
 import { ENOW_LINES, pickLine } from '../../config/enow-lines';
 import {
-  ENOW_LINE_ROTATE_MS, ENOW_LIMIT_LABEL, ENOW_LINES_ON, ENOW_HUB_TIP, ENOW_HUB_TIP_SHOW_MS, ENOW_HUB_TIP_HIDE_MS,
+  ENOW_LIMIT_LABEL, ENOW_LINE_SHOW_MS, ENOW_LINE_SILENCE_MS, ENOW_MAINTAIN_LABEL,
 } from '../../config/enow-sketch';
 
-const REGIME_LABELS = { limit: ENOW_LIMIT_LABEL || 'limiter', maintain: 'maintenir', free: 'libre' };
-
-// La phrase sous « bonjour » : tirée au hasard (pondéré), change toutes les
-// ENOW_LINE_ROTATE_MS, en fondu. Hauteur réservée (deux lignes) : rien ne bouge.
-function RotatingLine({ color }) {
-  const [index, setIndex] = useState(() => pickLine(null));
-  const opacity = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    if (!ENOW_LINE_ROTATE_MS) {
-      return undefined;
-    }
-    const id = setInterval(() => {
-      Animated.timing(opacity, { toValue: 0, duration: 350, useNativeDriver: true }).start(() => {
-        setIndex((prev) => pickLine(prev));
-        Animated.timing(opacity, { toValue: 1, duration: 350, useNativeDriver: true }).start();
-      });
-    }, ENOW_LINE_ROTATE_MS);
-    return () => clearInterval(id);
-  }, [opacity]);
-  return (
-    <Animated.Text testID="home.line" numberOfLines={2} style={[styles.sub, { color, opacity }]}>
-      {ENOW_LINES[index].text}
-    </Animated.Text>
-  );
-}
-
-RotatingLine.propTypes = {
-  color: PropTypes.string.isRequired,
+const REGIME_LABELS = {
+  limit: ENOW_LIMIT_LABEL || 'limiter',
+  maintain: ENOW_MAINTAIN_LABEL || 'maintenir',
+  free: 'libre',
 };
 
-// L'astuce du moyeu (phrases masquées, Eric 04/12) : apparaît, reste, s'efface,
-// revient — lentement. Même place, même hauteur réservée que la phrase.
-function HubTip({ color }) {
+// La phrase sous « bonjour » (Eric 04/12 : « les phrases tournantes avec des
+// longs silences entre ») : une phrase tirée au hasard (pondéré) apparaît en
+// fondu, reste ENOW_LINE_SHOW_MS, s'efface, puis rien pendant
+// ENOW_LINE_SILENCE_MS, puis une autre. Hauteur réservée (deux lignes) : rien ne
+// bouge. Minuteries JS : une boucle native avec des Animated.delay pouvait ne
+// jamais revenir (vu au simulateur, 04/12).
+function RotatingLine({ color }) {
+  const [index, setIndex] = useState(() => pickLine(null));
   const opacity = useRef(new Animated.Value(0)).current;
-  // Minuteries JS plutôt qu'Animated.loop : une boucle native avec des
-  // Animated.delay pouvait ne jamais revenir (vu sur le simulateur, 04/12).
   useEffect(() => {
     let timer = null;
     let alive = true;
     const fade = (toValue, done) => {
-      Animated.timing(opacity, { toValue, duration: 800, useNativeDriver: true }).start(() => {
+      Animated.timing(opacity, { toValue, duration: 900, useNativeDriver: true }).start(() => {
         if (alive) {
           done();
         }
@@ -74,12 +54,13 @@ function HubTip({ color }) {
       fade(1, () => {
         timer = setTimeout(() => {
           fade(0, () => {
-            timer = setTimeout(cycle, ENOW_HUB_TIP_HIDE_MS);
+            setIndex((prev) => pickLine(prev));
+            timer = setTimeout(cycle, ENOW_LINE_SILENCE_MS);
           });
-        }, ENOW_HUB_TIP_SHOW_MS);
+        }, ENOW_LINE_SHOW_MS);
       });
     };
-    timer = setTimeout(cycle, 2000);
+    timer = setTimeout(cycle, 1500);
     return () => {
       alive = false;
       clearTimeout(timer);
@@ -87,13 +68,13 @@ function HubTip({ color }) {
     };
   }, [opacity]);
   return (
-    <Animated.Text testID="home.tip" numberOfLines={2} style={[styles.sub, { color, opacity }]}>
-      {ENOW_HUB_TIP}
+    <Animated.Text testID="home.line" numberOfLines={2} style={[styles.sub, { color, opacity }]}>
+      {ENOW_LINES[index].text}
     </Animated.Text>
   );
 }
 
-HubTip.propTypes = {
+RotatingLine.propTypes = {
   color: PropTypes.string.isRequired,
 };
 
@@ -142,21 +123,19 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
       <View style={styles.band}>
         <View style={styles.greeting}>
           <Text testID="home.hello" style={[styles.hello, { color: theme.colors.text }]}>bonjour</Text>
-          {ENOW_LINES_ON
-            ? <RotatingLine color={theme.colors.textSecondary} />
-            : <HubTip color={theme.colors.textSecondary} />}
+          <RotatingLine color={theme.colors.textSecondary} />
         </View>
       </View>
       <View style={[styles.zone, { width: zoneWidth, height: zoneHeight }]} testID="home.zone">
         {centre}
       </View>
       <View style={[styles.band, styles.ctas]}>
-        {/* Libre au-dessus ; maintenir à gauche, limiter à droite (Eric 04/12). */}
-        <RegimeButton regime="free" onLaunch={launch} />
+        {/* Soutenir à gauche, contenir à droite ; libre en dessous (Eric 04/12). */}
         <View style={styles.row}>
           <RegimeButton regime="maintain" onLaunch={launch} primary />
           <RegimeButton regime="limit" onLaunch={launch} primary />
         </View>
+        <RegimeButton regime="free" onLaunch={launch} />
       </View>
     </View>
   );

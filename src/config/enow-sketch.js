@@ -128,21 +128,19 @@ export const ENOW_BREATH_DEMO_MS = 15000;
  *  toujours au même endroit, seul le trait disparaît. */
 export const ENOW_BREATH_BORDER = false;
 
-/** Phrase sous « bonjour » qui change (src/config/enow-lines.js), en ms. 5 s = une demi-onde
- *  longue (une inspiration). 0 = phrase fixe. */
-export const ENOW_LINE_ROTATE_MS = 5000;
-/** Phrases tournantes masquées pour l'instant (Eric 04/12) : à leur place, l'astuce du moyeu
- *  revient à intervalle régulier lent. true = phrases tournantes. */
-export const ENOW_LINES_ON = false;
-/** L'astuce du cercle de respiration, sous « bonjour » : apparaît ENOW_HUB_TIP_SHOW_MS, puis
- *  s'efface ENOW_HUB_TIP_HIDE_MS, en boucle (première apparition après 2 s). */
-export const ENOW_HUB_TIP = "touche le moyeu, respire avec l'onde.";
-export const ENOW_HUB_TIP_SHOW_MS = 6000;
-export const ENOW_HUB_TIP_HIDE_MS = 14000;
+/** Phrases tournantes sous « bonjour » (src/config/enow-lines.js), avec de longs silences
+ *  entre elles (Eric 04/12 : « les phrases tournantes avec des longs silences entre »).
+ *  Une phrase reste ENOW_LINE_SHOW_MS, puis rien pendant ENOW_LINE_SILENCE_MS, puis une
+ *  autre. L'astuce du moyeu est retirée (« je ne veux pas d'injonction »). */
+export const ENOW_LINE_SHOW_MS = 6000;
+export const ENOW_LINE_SILENCE_MS = 20000;
 
 /** Libellé du régime « limit » à l'écran (Eric 04/12 : « essaye aussi contenir à la place de
  *  limiter »). Le code garde l'identifiant 'limit'. */
 export const ENOW_LIMIT_LABEL = 'contenir';
+/** Libellé du régime « maintain » à l'écran (Eric 04/12 : « soutenir » à la place de
+ *  « maintenir »). Le code garde l'identifiant 'maintain'. */
+export const ENOW_MAINTAIN_LABEL = 'soutenir';
 
 /** Premium d'abord (Eric 04/12 : « on dev le premium d'abord ») : l'app se comporte comme
  *  pour un utilisateur premium — toutes les palettes, sons et activités ouverts.

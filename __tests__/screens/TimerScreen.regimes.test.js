@@ -189,7 +189,7 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
     expect(r.root.findAllByProps({ testID: 'palette.swipe' }).length).toBeGreaterThan(0);
   });
 
-  it('accueil : la zone du cadran porte le cercle de respiration ; libre au-dessus, maintenir à gauche, limiter à droite', async () => {
+  it('accueil : la zone du cadran porte le cercle de respiration ; soutenir à gauche, contenir à droite, libre en dessous', async () => {
     const r = await mount({ regime: null, onHome: jest.fn(), onOpenRegime: jest.fn() });
     expect(r.root.findAllByProps({ testID: 'home.breath' }).length).toBeGreaterThan(0);
     expect(r.root.findAllByProps({ testID: 'home.breath.hub' }).length).toBeGreaterThan(0);
@@ -199,7 +199,7 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
       .findAll((n) => typeof n.props.testID === 'string' && n.props.testID.startsWith('home.regime.') && typeof n.props.onPress === 'function')
       .map((n) => n.props.testID)
       .filter((id, i, all) => all.indexOf(id) === i); // un nœud hôte + un composite par bouton
-    expect(order).toEqual(['home.regime.free', 'home.regime.maintain', 'home.regime.limit']);
+    expect(order).toEqual(['home.regime.maintain', 'home.regime.limit', 'home.regime.free']);
   });
 
   it('accueil : un bouton porte son seul nom et le tap lance le régime', async () => {
@@ -207,6 +207,8 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
     const r = await mount({ regime: null, onHome: jest.fn(), onOpenRegime });
     const limit = r.root.findAll((n) => n.props.testID === 'home.regime.limit' && typeof n.props.onPress === 'function')[0];
     expect(limit.props.accessibilityLabel).toBe('contenir'); // libellé à l'essai (04/12)
+    const maintain = r.root.findAll((n) => n.props.testID === 'home.regime.maintain' && typeof n.props.onPress === 'function')[0];
+    expect(maintain.props.accessibilityLabel).toBe('soutenir');
     await act(async () => {
       limit.props.onPress();
     });
