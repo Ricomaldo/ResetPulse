@@ -40,6 +40,7 @@
     "@types/jest": "29.5.14",
     "babel-preset-expo": "~55.0.8",
     "expo": "~55.0.28",
+    "expo-alternate-app-icons": "^11.0.0",
     "expo-asset": "~55.0.18",
     "expo-audio": "~55.0.16",
     "expo-build-properties": "^57.0.8",

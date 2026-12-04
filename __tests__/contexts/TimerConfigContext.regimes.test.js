@@ -36,7 +36,7 @@ describe('TimerConfigContext — mémoire par régime', () => {
     Object.keys(mockSeeds).forEach((k) => delete mockSeeds[k]);
   });
 
-  it('chaque régime part sur ses valeurs : limiter 6 min or, maintenir 60 min vert d’eau, libre 37 min sauge', () => {
+  it('chaque régime part sur ses valeurs : limiter 6 min or, maintenir 60 min vert de marque, libre 37 min sauge', () => {
     const { result } = renderHook(() => useTimerConfig(), { wrapper: RegimeWrapper });
     expect(result.current.regime).toBe('limit');
     expect(result.current.timer.currentDuration).toBe(360);
@@ -45,7 +45,7 @@ describe('TimerConfigContext — mémoire par régime', () => {
 
     act(() => setRegimeOutside('maintain'));
     expect(result.current.timer.currentDuration).toBe(3600);
-    expect(result.current.palette.currentColor).toBe('#97DFC6');
+    expect(result.current.palette.currentColor).toBe('#8FB77F');
 
     act(() => setRegimeOutside('free'));
     expect(result.current.timer.currentDuration).toBe(37 * 60);
@@ -59,7 +59,7 @@ describe('TimerConfigContext — mémoire par régime', () => {
 
     act(() => setRegimeOutside('maintain'));
     expect(result.current.timer.currentDuration).toBe(3600);
-    expect(result.current.palette.currentColor).toBe('#97DFC6');
+    expect(result.current.palette.currentColor).toBe('#8FB77F');
 
     act(() => setRegimeOutside('limit'));
     expect(result.current.timer.currentDuration).toBe(900);
@@ -97,7 +97,7 @@ describe('TimerConfigContext — mémoire par régime', () => {
 
     act(() => setRegimeOutside('maintain'));
     expect(result.current.timer.currentActivity).toBeNull();
-    expect(result.current.palette.currentColor).toBe('#97DFC6');
+    expect(result.current.palette.currentColor).toBe('#8FB77F');
   });
 
   it('accueil non touché : lancer ne change pas la mémoire du régime', () => {
