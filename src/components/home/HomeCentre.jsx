@@ -77,7 +77,9 @@ export default function HomeCentre({ bar, gesture, onLaunch }) {
   );
   return (
     <View style={styles.screen} testID="home.centre">
-      {bar ? <View style={styles.bar}>{bar}</View> : null}
+      {/* Le voile de la barre sur l'accueil (opacité réduite) est gardé : elle
+          reste utilisable dessous (Eric 04/12 : « on laisse le masque actuel »). */}
+      {bar ? <View style={[styles.bar, styles.barVeil]}>{bar}</View> : null}
       {gesture ? <GestureDetector gesture={gesture}>{body}</GestureDetector> : body}
     </View>
   );
@@ -93,6 +95,9 @@ const styles = StyleSheet.create({
   bar: {
     alignItems: 'center',
     paddingTop: rs(12, 'min'),
+  },
+  barVeil: {
+    opacity: 0.35,
   },
   body: {
     flex: 1,
