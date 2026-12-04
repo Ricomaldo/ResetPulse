@@ -13,7 +13,8 @@ export const DEV_MODE = __DEV__;
 // Affiche le FAB wrench pour contrôle dev (premium, onboarding reset, etc.)
 // Note: Nécessite DEV_MODE = true pour fonctionner (ici toujours vrai en
 // même temps que DEV_MODE puisque dérivé de la même globale __DEV__).
-export const SHOW_DEV_FAB = __DEV__;
+// Masqué (Eric 04/12, T3-4) : la clé recouvrait l'écran d'accueil.
+export const SHOW_DEV_FAB = false;
 
 // État premium par défaut au lancement
 // true = premium (tout débloqué), false = freemium (4 activités + bouton +)

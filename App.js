@@ -1,6 +1,6 @@
 // App.js
 import React, { useCallback, useEffect, useState } from 'react';
-import { StatusBar, View, StyleSheet } from 'react-native';
+import { LogBox, StatusBar, View, StyleSheet } from 'react-native';
 import PropTypes from 'prop-types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -31,6 +31,12 @@ const ONBOARDING_COMPLETED_KEY = 'onboarding_v2_completed';
 const FIRST_RUN_COMPLETED_KEY = '@ResetPulse:hasSeenFirstRun';
 // Seuil (ADR-016 §1, 2 écrans chaleureux) — cf. src/hooks/useFirstRun.js
 const THRESHOLD_COMPLETED_KEY = '@ResetPulse:hasSeenThreshold';
+
+// Debug au simulateur (T3-4, 04/12) : RevenueCat n'a pas de boutique au
+// simulateur et remplit la bannière d'erreurs qui recouvre le bas de l'écran.
+if (__DEV__) {
+  LogBox.ignoreLogs([/RevenueCat|Purchases|\[RC\]|offerings/i]);
+}
 
 // Accueil et régimes (T3-4, 03/12) : un seul écran. L'accueil est le centre de
 // TimerScreen (régime null) ; la barre, les presets et le volet restent fixes,
