@@ -37,10 +37,15 @@ const REGIME_LABELS = {
 // ENOW_LINE_SILENCE_MS, puis une autre. Hauteur réservée (deux lignes) : rien ne
 // bouge. Minuteries JS : une boucle native avec des Animated.delay pouvait ne
 // jamais revenir (vu au simulateur, 04/12).
-function RotatingLine({ color }) {
+function RotatingLine({ color, active = true }) {
   const [index, setIndex] = useState(() => pickLine(null));
   const opacity = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    // Hors de l'accueil (plateau), les phrases se taisent ; elles reprennent au retour.
+    if (!active) {
+      opacity.setValue(0);
+      return undefined;
+    }
     let timer = null;
     let alive = true;
     const fade = (toValue, done) => {
@@ -66,7 +71,7 @@ function RotatingLine({ color }) {
       clearTimeout(timer);
       opacity.stopAnimation();
     };
-  }, [opacity]);
+  }, [opacity, active]);
   return (
     <Animated.Text testID="home.line" numberOfLines={2} style={[styles.sub, { color, opacity }]}>
       {ENOW_LINES[index].text}
@@ -75,6 +80,7 @@ function RotatingLine({ color }) {
 }
 
 RotatingLine.propTypes = {
+  active: PropTypes.bool,
   color: PropTypes.string.isRequired,
 };
 
@@ -109,7 +115,7 @@ RegimeButton.propTypes = {
   regime: PropTypes.oneOf(['limit', 'maintain', 'free']).isRequired,
 };
 
-export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeight, centre, landscape = false }) {
+export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeight, centre, landscape = false, active = true }) {
   const theme = useTheme();
 
   const launch = (regime) => {
@@ -126,7 +132,7 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
   const greeting = (
     <View style={[styles.greeting, landscape && styles.greetingSide]}>
       <Text testID="home.hello" style={[styles.hello, { color: theme.colors.text }]}>bonjour</Text>
-      <RotatingLine color={theme.colors.textSecondary} />
+      <RotatingLine color={theme.colors.textSecondary} active={active} />
     </View>
   );
   const body = (
@@ -160,6 +166,7 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
 }
 
 HomeCentre.propTypes = {
+  active: PropTypes.bool,
   bar: PropTypes.node,
   centre: PropTypes.node,
   gesture: PropTypes.object,

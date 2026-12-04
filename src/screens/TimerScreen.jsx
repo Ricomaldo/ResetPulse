@@ -84,7 +84,7 @@ const noop = () => {};
 
 // Le panneau d'accueil : sa propre mémoire (le pré-réglage), quel que soit le
 // régime actif de l'écran.
-function HomePanel({ onLaunch, zoneWidth, zoneHeight, breath, landscape }) {
+function HomePanel({ active, onLaunch, zoneWidth, zoneHeight, breath, landscape }) {
   const { palette: { currentColor }, timer: { currentActivity } } = useTimerConfig();
   return (
     <HomeCentre
@@ -92,14 +92,17 @@ function HomePanel({ onLaunch, zoneWidth, zoneHeight, breath, landscape }) {
       zoneWidth={zoneWidth}
       zoneHeight={zoneHeight}
       landscape={landscape}
+      active={active}
       centre={breath ? (
-        <BreathCircle color={currentColor} emoji={currentActivity?.emoji || null} {...breath} />
+        // Hors de l'accueil, la démo se tait (pas de travail invisible).
+        <BreathCircle color={currentColor} emoji={currentActivity?.emoji || null} {...breath} demoEveryMs={active ? breath.demoEveryMs : 0} />
       ) : null}
     />
   );
 }
 
 HomePanel.propTypes = {
+  active: PropTypes.bool,
   breath: PropTypes.object,
   landscape: PropTypes.bool,
   onLaunch: PropTypes.func.isRequired,
@@ -112,11 +115,19 @@ HomePanel.propTypes = {
 // (bande haute | cadran | bande basse) : le cadran tombe exactement sous
 // l'espaceur de la coquille, qui porte le compteur et le slot. Seul le panneau
 // actif est branché sur l'écran ; les autres gardent leur séance en pause.
-function RegimePanel({
-  regime, active, contentStyle, sideStyle, diceSideStyle, dialStyle, dice, immersed, distraction,
+const RegimePanel = React.memo(function RegimePanel({
+  regime, active, width, height, landscape, dialStyle, dice, immersed, distraction,
   onTimer, onDialTap, onDialRef, onTimerComplete, onDurationCommit,
 }) {
   const handleTimer = useCallback((t) => onTimer(regime, t), [onTimer, regime]);
+  // Mémoïsé : pendant une séance, l'écran se redessine chaque seconde ; les
+  // panneaux inactifs, eux, ne bougent pas.
+  const contentStyle = useMemo(() => [
+    panelStyles.content,
+    { width, height, flexDirection: landscape ? 'row' : 'column' },
+  ], [width, height, landscape]);
+  const diceSideStyle = landscape ? panelStyles.diceSideLandscape : panelStyles.diceSide;
+  const sideStyle = panelStyles.side;
   return (
     <RegimeScope regime={regime}>
       <SketchProvider regime={regime}>
@@ -140,14 +151,37 @@ function RegimePanel({
       </SketchProvider>
     </RegimeScope>
   );
-}
+});
+
+// Mêmes règles que le squelette de la coquille (styles.content / centreSide).
+const panelStyles = StyleSheet.create({
+  content: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  side: {
+    alignSelf: 'stretch',
+    flex: 1,
+  },
+  diceSide: {
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  // Paysage : CompactRow occupe le milieu de la bande gauche ; le dé de libre
+  // se pose en bas de la bande.
+  diceSideLandscape: {
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingBottom: 24,
+  },
+});
 
 RegimePanel.propTypes = {
   active: PropTypes.bool.isRequired,
-  contentStyle: PropTypes.any,
   dialStyle: PropTypes.any,
   dice: PropTypes.node,
-  diceSideStyle: PropTypes.any,
+  height: PropTypes.number.isRequired,
+  landscape: PropTypes.bool,
   distraction: PropTypes.object,
   immersed: PropTypes.bool,
   onDialRef: PropTypes.func,
@@ -156,7 +190,7 @@ RegimePanel.propTypes = {
   onTimer: PropTypes.func.isRequired,
   onTimerComplete: PropTypes.func,
   regime: PropTypes.oneOf(['limit', 'maintain', 'free']).isRequired,
-  sideStyle: PropTypes.any,
+  width: PropTypes.number.isRequired,
 };
 
 // `granular` (écran d'accueil, T3-4, Eric 04/12) : « c'est du preset granulaire
@@ -1232,6 +1266,9 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
   const axisSV = useSharedValue('x');
   useEffect(() => {
     screenSV.value = screenKey;
+    // L'écran n'est plus remonté (plateau) : ce que le remontage remettait à
+    // zéro par séance l'est ici — le zen ne suit pas d'un panneau à l'autre.
+    setZen(false);
     if (targetKey.value === screenKey) {
       return; // déjà en route : le geste a lancé le ressort
     }
@@ -1249,9 +1286,12 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
     plateauX.value = -px * plateauSize.w;
     plateauY.value = -py * plateauSize.h;
   }, [plateauSize]);
+  // Verrou : pendant que le temps s'écoule, et sur une séance finie (on la
+  // remet au repos d'un tap avant de partir — sinon ses effets de fin se
+  // rejoueraient au retour). En pause, on glisse.
   useEffect(() => {
-    lockedSV.value = !!snapshot.running;
-  }, [snapshot.running]);
+    lockedSV.value = !!(snapshot.running || snapshot.isCompleted);
+  }, [snapshot.running, snapshot.isCompleted]);
   const navigateTo = useCallback((key) => {
     if (key === 'home') {
       onHome?.();
@@ -1304,11 +1344,25 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
       const target = pickTarget(key, axis, travelled, axis === 'x' ? e.velocityX : e.velocityY, axis === 'x' ? w : h);
       const tp = PANEL_POS[target];
       targetKey.value = target;
+      screenSV.value = target; // sans attendre le rendu : un geste suivant part de là
       plateauX.value = withSpring(-tp[0] * w, { ...PLATEAU_SPRING, velocity: axis === 'x' ? e.velocityX : 0 });
       plateauY.value = withSpring(-tp[1] * h, { ...PLATEAU_SPRING, velocity: axis === 'y' ? e.velocityY : 0 });
       if (target !== key) {
         runOnJS(navigateTo)(target);
       }
+    })
+    .onFinalize((_e, success) => {
+      'worklet';
+      // Geste annulé après avoir bougé le plateau : retour au panneau visé,
+      // jamais coincé entre deux.
+      if (success) {
+        return;
+      }
+      const w = sizeSV.value[0];
+      const h = sizeSV.value[1];
+      const tp = PANEL_POS[targetKey.value];
+      plateauX.value = withSpring(-tp[0] * w, PLATEAU_SPRING);
+      plateauY.value = withSpring(-tp[1] * h, PLATEAU_SPRING);
     }), [onOpenRegime, navigateTo]);
   // Outils : un tap sur le moyeu = start / pause, ailleurs = zen (T3-2).
   // maxDistance : un glissement refusé (verrou) ne doit pas devenir un tap.
@@ -1720,6 +1774,10 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
     };
   }, [dialOffsetY]);
 
+  const handleDurationCommit = useCallback(
+    () => markMomentEvent(MOMENT_EVENTS.DURATION_COMMIT_REST),
+    [markMomentEvent],
+  );
   const plateauStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: plateauX.value }, { translateY: plateauY.value }],
   }));
@@ -1795,12 +1853,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
       alignSelf: 'stretch',
       flex: 1,
     },
-    // Pas de padding sur la bande (base flex 0 : il décentrerait le cadran) ;
-    // l'écart du dé vit sur son conteneur.
-    diceSide: {
-      alignItems: 'center',
-      justifyContent: isLandscape ? 'center' : 'flex-end',
-    },
+    // L'écart du dé vit sur son conteneur (la bande du dé : panelStyles).
     diceGap: {
       marginBottom: isLandscape ? 0 : theme.spacing.sm,
     },
@@ -2003,7 +2056,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
   const panelBox = { width: plateauSize.w, height: plateauSize.h };
   // Paysage (T3-4) : les deux bandes de part et d'autre du rond.
   const sideBandW = Math.max(0, (plateauSize.w - dialCircle) / 2);
-  const handleDurationCommit = () => markMomentEvent(MOMENT_EVENTS.DURATION_COMMIT_REST);
+
 
   return (
     <SafeAreaView
@@ -2036,6 +2089,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
                     <RegimeScope regime="home">
                       <SketchProvider regime="home">
                         <HomePanel
+                          active={isHome}
                           onLaunch={launchFromHome}
                           zoneWidth={dialCircle}
                           zoneHeight={dialZoneHeight}
@@ -2048,9 +2102,9 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
                     <RegimePanel
                       regime={key}
                       active={key === screenKey}
-                      contentStyle={[styles.content, panelBox]}
-                      sideStyle={styles.centreSide}
-                      diceSideStyle={styles.diceSide}
+                      width={plateauSize.w}
+                      height={plateauSize.h}
+                      landscape={isLandscape}
                       dialStyle={dialAnimatedStyle}
                       dice={key === 'free' ? dice : null}
                       immersed={immersed}
