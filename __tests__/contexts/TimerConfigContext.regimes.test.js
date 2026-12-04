@@ -10,7 +10,7 @@
 // on teste l'aiguillage du contexte, pas la persistance.
 import React, { useState } from 'react';
 import { renderHook, act } from '../test-utils';
-import { TimerConfigProvider, useTimerConfig } from '../../src/contexts/TimerConfigContext';
+import { TimerConfigProvider, RegimeScope, useTimerConfig } from '../../src/contexts/TimerConfigContext';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')
@@ -109,4 +109,30 @@ describe('TimerConfigContext — mémoire par régime', () => {
     expect(result.current.palette.currentColor).toBe('#7D9B5E');
     expect(result.current.timer.currentActivity).toBeNull();
   });
+
+  it('RegimeScope : un panneau du plateau voit la mémoire de SON régime, et y écrit', () => {
+    let inScope;
+    function Probe() {
+      inScope = useTimerConfig();
+      return null;
+    }
+    function Wrapper({ children }) {
+      const [regime, setRegime] = useState('home');
+      setRegimeOutside = setRegime;
+      return (
+        <TimerConfigProvider regime={regime}>
+          <RegimeScope regime="maintain"><Probe /></RegimeScope>
+          {children}
+        </TimerConfigProvider>
+      );
+    }
+    const { result } = renderHook(() => useTimerConfig(), { wrapper: Wrapper });
+    expect(result.current.regime).toBe('home');
+    expect(inScope.regime).toBe('maintain');
+    expect(inScope.timer.currentDuration).toBe(3600);
+    act(() => inScope.setCurrentDuration(1500));
+    act(() => setRegimeOutside('maintain'));
+    expect(result.current.timer.currentDuration).toBe(1500); // même mémoire
+  });
 });
+
