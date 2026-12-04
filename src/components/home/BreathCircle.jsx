@@ -283,20 +283,22 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
           testID="home.breath.hub"
           accessibilityRole="button"
           accessibilityLabel="respirer"
-          style={[
-            styles.centred,
-            styles.hub,
-            {
-              width: hub,
-              height: hub,
-              borderRadius: hub / 2,
-              backgroundColor: color,
-              // Même liseré que le moyeu des régimes (PulseButton) : même diamètre coloré.
-              borderColor: theme.colors.background,
-              borderWidth: (ENOW_HUB_RIM || 0) * hub,
-            },
-          ]}
+          style={[styles.centred, styles.hub, { width: hub, height: hub, borderRadius: hub / 2 }]}
         >
+          {/* Le disque coloré, réduit du liseré des régimes (PulseButton) : même
+              diamètre coloré partout, sans filet d'anticrénelage sur le fond. */}
+          <View
+            pointerEvents="none"
+            style={[
+              styles.centred,
+              {
+                width: hub * (1 - 2 * (ENOW_HUB_RIM || 0)),
+                height: hub * (1 - 2 * (ENOW_HUB_RIM || 0)),
+                borderRadius: hub,
+                backgroundColor: color,
+              },
+            ]}
+          />
           {emoji ? (
             <Text testID="home.breath.emoji" style={{ fontSize: hub * 0.45 }}>{emoji}</Text>
           ) : null}

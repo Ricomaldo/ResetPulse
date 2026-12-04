@@ -349,6 +349,8 @@ export default function TimeTimer({
 
 TimeTimer.propTypes = {
   onRunningChange: PropTypes.func,
+  // Plateau (T3-4) : panneau actif ou non — seul l'actif est branché sur l'écran.
+  active: PropTypes.bool,
   onTimerRef: PropTypes.func,
   onDialRef: PropTypes.func,
   onDialTap: PropTypes.func,

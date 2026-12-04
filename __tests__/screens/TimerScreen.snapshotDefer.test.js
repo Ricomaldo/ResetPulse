@@ -42,6 +42,9 @@ let capturedOnTimerRef = null;
 
 jest.mock('../../src/components/dial/TimeTimer', () => {
   return function TimeTimerStub(props) {
+    if (props.active === false) {
+      return null; // panneau inactif du plateau (T3-4)
+    }
     capturedOnTimerRef = props.onTimerRef;
     return null;
   };
@@ -52,6 +55,7 @@ jest.mock('../../src/components/first-run/FirstRunTips', () => () => null);
 jest.mock('../../src/components/first-run/FirstRunThreshold', () => () => null);
 
 jest.mock('../../src/contexts/TimerConfigContext', () => ({
+  RegimeScope: ({ children }) => children,
   useTimerConfig: () => ({
     mode: { current: 'mixte' },
     setMode: jest.fn(),
@@ -181,6 +185,11 @@ describe('TimerScreen — handleTimerRef casse la chaîne imbriquée (fix drag r
     });
 
     expect(typeof capturedOnTimerRef).toBe('function');
+    // Plateau (T3-4) : le montage branche le panneau actif via un différé à 0 ms ;
+    // on le laisse passer avant la mesure de référence.
+    await act(async () => {
+      jest.advanceTimersByTime(0);
+    });
 
     // Baseline : TimerScreen arme déjà d'autres minuteurs à lui, sans
     // rapport avec le correctif (pastille « surprends-moi » 4s, invitations
@@ -206,7 +215,7 @@ describe('TimerScreen — handleTimerRef casse la chaîne imbriquée (fix drag r
     expect(jest.getTimerCount()).toBe(timerCountBeforeBurst + 1);
 
     await act(async () => {
-      jest.runAllTimers();
+      jest.runOnlyPendingTimers(); // plateau : l’accueil monté a ses minuteries en boucle (respiration, phrases)
     });
 
     // 236 s restants = 4 s écoulés = 00:04 (sketch enow : écoulé sur cible)
@@ -239,7 +248,8 @@ describe('TimerScreen — handleTimerRef casse la chaîne imbriquée (fix drag r
     // sur l'objet frais avant même que le différé de snapshot ne parte —
     // c'est la garantie que le tap (start/stop/reset) ne dépend jamais du
     // différé, seulement de l'assignation synchrone `timerRef.current = timer`.
-    const dialTapView = renderer.root.findByType(TimeTimer);
+    // Plateau (T3-4) : un cadran par panneau ; le tap vit sur celui du panneau actif.
+    const dialTapView = renderer.root.findAll((n) => n.type === TimeTimer && n.props.active)[0];
     act(() => {
       dialTapView.props.onDialTap();
     });

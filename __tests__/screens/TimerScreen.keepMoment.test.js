@@ -20,6 +20,9 @@ jest.mock('react-native-safe-area-context', () =>
 let capturedOnTimerRef = null;
 jest.mock('../../src/components/dial/TimeTimer', () => {
   return function TimeTimerStub(props) {
+    if (props.active === false) {
+      return null; // panneau inactif du plateau (T3-4)
+    }
     capturedOnTimerRef = props.onTimerRef;
     return null;
   };
@@ -42,6 +45,7 @@ jest.mock('../../src/hooks/usePersistedState', () => ({
 }));
 
 jest.mock('../../src/contexts/TimerConfigContext', () => ({
+  RegimeScope: ({ children }) => children,
   useTimerConfig: () => ({
     mode: { current: 'mixte' },
     setMode: jest.fn(),

@@ -20,7 +20,6 @@ import { ModalStackProvider } from './src/contexts/ModalStackContext';
 import ModalStackRenderer from './src/components/modals/ModalStackRenderer';
 import TimerScreen from './src/screens/TimerScreen';
 import { ENOW_HOME } from './src/config/enow-sketch';
-import { REGIME_ENTRY_FROM, HOME_ENTRY_FROM } from './src/config/enow-regime';
 import { ErrorBoundary } from './src/components/layout';
 import Analytics from './src/services/analytics';
 import logger from './src/utils/logger';
@@ -39,8 +38,8 @@ if (__DEV__) {
 }
 
 // Accueil et régimes (T3-4, 03/12) : un seul écran. L'accueil est le centre de
-// TimerScreen (régime null) ; la barre, les presets et le volet restent fixes,
-// seul le centre glisse (TimerScreen, `entryFrom`). L'état de navigation vit
+// TimerScreen (régime null) ; la barre et le volet restent fixes, seul le
+// plateau glisse (TimerScreen, 04/12). L'état de navigation vit
 // dans App pour que le provider de config, au-dessus, suive le régime : chaque
 // régime a sa mémoire (TimerConfigContext, mémoire par régime).
 function AppContent({ nav, onOpenRegime, onHome }) {
@@ -56,11 +55,12 @@ function AppContent({ nav, onOpenRegime, onHome }) {
         barStyle={theme.isDark ? 'light-content' : 'dark-content'}
         backgroundColor={theme.colors.background}
       />
+      {/* Le plateau (T3-4, 04/12) : TimerScreen n'est plus jamais remonté ; il
+          glisse d'un panneau à l'autre (src/config/enow-plateau.js). */}
       <TimerScreen
-        key={nav.screen}
         regime={nav.screen === 'home' ? null : nav.screen}
-        entryFrom={nav.entryFrom}
         autoStart={nav.autoStart}
+        launchId={nav.launchId}
         onOpenRegime={ENOW_HOME ? onOpenRegime : undefined}
         onHome={ENOW_HOME ? onHome : undefined}
       />
@@ -71,8 +71,8 @@ function AppContent({ nav, onOpenRegime, onHome }) {
 AppContent.propTypes = {
   nav: PropTypes.shape({
     screen: PropTypes.string.isRequired,
-    entryFrom: PropTypes.arrayOf(PropTypes.number),
     autoStart: PropTypes.bool,
+    launchId: PropTypes.number,
   }).isRequired,
   onHome: PropTypes.func.isRequired,
   onOpenRegime: PropTypes.func.isRequired,
@@ -84,14 +84,14 @@ export default function App() {
 
   // Navigation (T3-4) : 'home' ou un régime. Sur l'accueil, la config est le
   // pré-réglage de l'accueil (TimerConfigContext, regime 'home').
-  const [nav, setNav] = useState({ screen: ENOW_HOME ? 'home' : 'maintain', entryFrom: null, autoStart: false });
+  const [nav, setNav] = useState({ screen: ENOW_HOME ? 'home' : 'maintain', autoStart: false, launchId: 0 });
   const openRegime = useCallback((regime, { launch = false } = {}) => {
-    setNav({ screen: regime, entryFrom: REGIME_ENTRY_FROM[regime], autoStart: launch });
+    setNav((prev) => ({ screen: regime, autoStart: launch, launchId: prev.launchId + 1 }));
   }, []);
   const goHome = useCallback(() => {
     setNav((prev) => (prev.screen === 'home'
       ? prev
-      : { screen: 'home', entryFrom: HOME_ENTRY_FROM[prev.screen], autoStart: false }));
+      : { screen: 'home', autoStart: false, launchId: prev.launchId + 1 }));
   }, []);
   const configRegime = nav.screen;
 

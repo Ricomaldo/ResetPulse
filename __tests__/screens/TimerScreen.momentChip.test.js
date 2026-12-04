@@ -19,6 +19,9 @@ jest.mock('react-native-safe-area-context', () =>
 
 let capturedTimeTimerProps = null;
 jest.mock('../../src/components/dial/TimeTimer', () => (props) => {
+    if (props.active === false) {
+      return null; // panneau inactif du plateau (T3-4)
+    }
   capturedTimeTimerProps = props;
   return null;
 });
@@ -41,6 +44,7 @@ const mockSetColorIndex = jest.fn();
 const mockTrackRitualApplied = jest.fn();
 
 jest.mock('../../src/contexts/TimerConfigContext', () => ({
+  RegimeScope: ({ children }) => children,
   useTimerConfig: () => ({
     mode: { current: 'mixte' },
     setMode: jest.fn(),

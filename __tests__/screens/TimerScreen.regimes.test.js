@@ -24,6 +24,9 @@ let capturedOnTimerRef = null;
 jest.mock('../../src/components/dial/TimeTimer', () => {
   const { useSketch } = require('../../src/config/enow-regime');
   return function TimeTimerStub(props) {
+    if (props.active === false) {
+      return null; // panneau inactif du plateau (T3-4)
+    }
     capturedOnTimerRef = props.onTimerRef;
     capturedSketch = useSketch();
     return null;
@@ -42,6 +45,7 @@ jest.mock('../../src/components/first-run/FirstRunTips', () => () => null);
 jest.mock('../../src/components/first-run/FirstRunThreshold', () => () => null);
 
 jest.mock('../../src/contexts/TimerConfigContext', () => ({
+  RegimeScope: ({ children }) => children,
   useTimerConfig: () => ({
     mode: { current: 'mixte' },
     setMode: jest.fn(),
@@ -157,6 +161,9 @@ function makeTimer(over = {}) {
   };
 }
 
+// Plateau (T3-4) : un cadran par panneau, tous montés ; seul l'actif est branché.
+const activeDial = (r) => r.root.findAll((n) => n.type === TimeTimer && n.props.active);
+
 async function mount(props) {
   let renderer;
   await act(async () => {
@@ -174,18 +181,19 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
 
   it('libre : le cadran reçoit tool null, pas de reset, aucun preset (T3-4)', async () => {
     const r = await mount({ regime: 'free', onHome: jest.fn() });
-    expect(r.root.findByType(TimeTimer).props.tool).toBeNull();
+    expect(activeDial(r)).toHaveLength(1);
+    expect(activeDial(r)[0].props.tool).toBeNull();
     expect(r.root.findAllByProps({ testID: 'tool.reset' })).toHaveLength(0);
     expect(r.root.findAllByProps({ testID: 'home.presets' })).toHaveLength(0);
     expect(capturedSketch.ENOW_LOCKED_SCALE).toBe(60);
   });
 
-  it('accueil : pas de cadran ni de volet, la barre activités / couleurs est là et utilisable', async () => {
+  it('accueil : aucun cadran actif, volet caché, la barre activités / couleurs est là et utilisable', async () => {
     const r = await mount({ regime: null, onHome: jest.fn(), onOpenRegime: jest.fn() });
-    expect(r.root.findAllByType(TimeTimer)).toHaveLength(0);
+    expect(activeDial(r)).toHaveLength(0);
     expect(r.root.findAllByProps({ testID: 'home.centre' }).length).toBeGreaterThan(0);
     expect(r.root.findAllByProps({ testID: 'home.presets' })).toHaveLength(0);
-    expect(capturedAsideProps).toBeNull(); // pas de volet sur l'accueil
+    expect(capturedAsideProps.hidden).toBe(true); // pas de volet sur l'accueil
     expect(r.root.findAllByProps({ testID: 'palette.swipe' }).length).toBeGreaterThan(0);
   });
 
@@ -230,7 +238,7 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
 
   it.each(['limit', 'maintain'])('%s : le cadran reçoit l’outil, avec le sketch T3', async (regime) => {
     const r = await mount({ regime, onHome: jest.fn() });
-    expect(r.root.findByType(TimeTimer).props.tool).toBe(regime);
+    expect(activeDial(r)[0].props.tool).toBe(regime);
     expect(capturedSketch.ENOW_SCREEN_TAPS).toBe(true);
   });
 
@@ -251,4 +259,14 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
     expect(onHome).toHaveBeenCalledTimes(1);
     jest.useRealTimers();
   });
+
+  it('plateau : les trois régimes sont montés dès l’accueil, chacun avec son outil', async () => {
+    const r = await mount({ regime: null, onHome: jest.fn(), onOpenRegime: jest.fn() });
+    ['maintain', 'limit', 'free'].forEach((key) => {
+      expect(r.root.findAllByProps({ testID: `panel.${key}` }).length).toBeGreaterThan(0);
+    });
+    const tools = r.root.findAll((n) => n.type === TimeTimer).map((n) => n.props.tool);
+    expect(tools.sort()).toEqual([null, 'limit', 'maintain'].sort());
+  });
 });
+

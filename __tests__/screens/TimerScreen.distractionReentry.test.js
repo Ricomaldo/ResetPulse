@@ -40,6 +40,9 @@ let capturedDistraction = null;
 
 jest.mock('../../src/components/dial/TimeTimer', () => {
   return function TimeTimerStub(props) {
+    if (props.active === false) {
+      return null; // panneau inactif du plateau (T3-4)
+    }
     capturedDistraction = props.distraction;
     return null;
   };
@@ -50,6 +53,7 @@ jest.mock('../../src/components/first-run/FirstRunTips', () => () => null);
 jest.mock('../../src/components/first-run/FirstRunThreshold', () => () => null);
 
 jest.mock('../../src/contexts/TimerConfigContext', () => ({
+  RegimeScope: ({ children }) => children,
   useTimerConfig: () => ({
     mode: { current: 'mixte' },
     setMode: jest.fn(),

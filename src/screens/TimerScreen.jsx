@@ -18,11 +18,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import PropTypes from 'prop-types';
-import { Gesture, GestureDetector, Directions, ScrollView as GHScrollView } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import { useTheme } from '../theme/ThemeProvider';
-import { useTimerConfig } from '../contexts/TimerConfigContext';
+import { RegimeScope, useTimerConfig } from '../contexts/TimerConfigContext';
 import { useTranslation } from '../hooks/useTranslation';
 import { useFirstRun } from '../hooks/useFirstRun';
 import { useDormantTips } from '../hooks/useDormantTips';
@@ -41,7 +41,8 @@ import AsideZone, { CLOSED_VISIBLE } from '../components/layout/AsideZone';
 import FirstRunTips from '../components/first-run/FirstRunTips';
 import FirstRunThreshold from '../components/first-run/FirstRunThreshold';
 import { buildRitualApplyPayload, findRitualToKeep, deriveRitualName } from '../config/rituals';
-import { SketchProvider, REGIMES, SWIPE_TO_REGIME, HOME_DIRECTION, useSketch } from '../config/enow-regime';
+import { SketchProvider, REGIMES, resolveSketch, useSketch } from '../config/enow-regime';
+import { PANEL_POS, pickAxis, dragOffset, pickTarget } from '../config/enow-plateau';
 import { MOMENT_VIERGE, MOMENT_EVENTS, nextMomentState } from '../config/moment';
 import { useRituals } from '../hooks/useRituals';
 import { useCustomActivities } from '../hooks/useCustomActivities';
@@ -73,20 +74,88 @@ const LONG_SESSION_THRESHOLD_SECONDS = 1800; // 30 minutes
 const ACTIVITY_SIZE = rs(40, 'min');
 const COLOR_DOT_SIZE = rs(26, 'min');
 
-// Zone de tap plein écran (T3-2) : GestureDetector seulement si activé.
-// Glissement du centre entre l'accueil et un régime (T3-4, ex-App.js).
-const CENTRE_SLIDE_MS = 280;
+// Le plateau (T3-4, Eric 04/12) : l'accueil et les trois régimes sont quatre
+// panneaux montés une fois pour toutes, en croix (src/config/enow-plateau.js).
+// Ressort du plateau : il garde l'élan du doigt, sans rebond au-delà du panneau.
+const PLATEAU_SPRING = { damping: 28, stiffness: 240, mass: 1, overshootClamping: true };
+const PANELS = ['home', 'maintain', 'limit', 'free'];
+const FREE_SKETCH = resolveSketch('free');
+const noop = () => {};
 
-function ScreenTapZone({ enabled, gesture, style, children }) {
-  if (!enabled) {
-    return <View style={style}>{children}</View>;
-  }
+// Le panneau d'accueil : sa propre mémoire (le pré-réglage), quel que soit le
+// régime actif de l'écran.
+function HomePanel({ onLaunch, zoneWidth, zoneHeight, breath }) {
+  const { palette: { currentColor }, timer: { currentActivity } } = useTimerConfig();
   return (
-    <GestureDetector gesture={gesture}>
-      <View style={style} collapsable={false}>{children}</View>
-    </GestureDetector>
+    <HomeCentre
+      onLaunch={onLaunch}
+      zoneWidth={zoneWidth}
+      zoneHeight={zoneHeight}
+      centre={breath ? (
+        <BreathCircle color={currentColor} emoji={currentActivity?.emoji || null} {...breath} />
+      ) : null}
+    />
   );
 }
+
+HomePanel.propTypes = {
+  breath: PropTypes.object,
+  onLaunch: PropTypes.func.isRequired,
+  zoneHeight: PropTypes.number.isRequired,
+  zoneWidth: PropTypes.number.isRequired,
+};
+
+// Un panneau de régime : sa mémoire (RegimeScope), ses interrupteurs
+// (SketchProvider) et son minuteur (TimeTimer). Même squelette que la coquille
+// (bande haute | cadran | bande basse) : le cadran tombe exactement sous
+// l'espaceur de la coquille, qui porte le compteur et le slot. Seul le panneau
+// actif est branché sur l'écran ; les autres gardent leur séance en pause.
+function RegimePanel({
+  regime, active, contentStyle, sideStyle, diceSideStyle, dialStyle, dice, immersed, distraction,
+  onTimer, onDialTap, onDialRef, onTimerComplete, onDurationCommit,
+}) {
+  const handleTimer = useCallback((t) => onTimer(regime, t), [onTimer, regime]);
+  return (
+    <RegimeScope regime={regime}>
+      <SketchProvider regime={regime}>
+        <View style={contentStyle} pointerEvents={active ? 'box-none' : 'none'} testID={`panel.${regime}`}>
+          <View style={[sideStyle, diceSideStyle]} pointerEvents="box-none">{dice}</View>
+          <Animated.View style={active ? dialStyle : null}>
+            <TimeTimer
+              active={active}
+              immersed={active && immersed}
+              tool={regime === 'free' ? null : regime}
+              onDialTap={active ? onDialTap : noop}
+              onTimerRef={handleTimer}
+              onDialRef={active ? onDialRef : noop}
+              onTimerComplete={active ? onTimerComplete : noop}
+              onDurationCommit={active ? onDurationCommit : noop}
+              distraction={active ? distraction : null}
+            />
+          </Animated.View>
+          <View style={sideStyle} pointerEvents="none" />
+        </View>
+      </SketchProvider>
+    </RegimeScope>
+  );
+}
+
+RegimePanel.propTypes = {
+  active: PropTypes.bool.isRequired,
+  contentStyle: PropTypes.any,
+  dialStyle: PropTypes.any,
+  dice: PropTypes.node,
+  diceSideStyle: PropTypes.any,
+  distraction: PropTypes.object,
+  immersed: PropTypes.bool,
+  onDialRef: PropTypes.func,
+  onDialTap: PropTypes.func,
+  onDurationCommit: PropTypes.func,
+  onTimer: PropTypes.func.isRequired,
+  onTimerComplete: PropTypes.func,
+  regime: PropTypes.oneOf(['limit', 'maintain', 'free']).isRequired,
+  sideStyle: PropTypes.any,
+};
 
 // `granular` (écran d'accueil, T3-4, Eric 04/12) : « c'est du preset granulaire
 // de construction, pas du choix de rituel enregistré » — un tap sur une activité
@@ -691,10 +760,10 @@ function FocusHint() {
   );
 }
 
-function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart }) {
+function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId }) {
   const {
-    ENOW_PRESETS_MIN, ENOW_ZEN, ENOW_ZEN_TOAST_MS, ENOW_SWIPE_LOCK_IN_SESSION, ENOW_WHEEL_IN_SESSION,
-    ENOW_TOOL_DURATION_LOCKED, ENOW_RESET_GOES_HOME, ENOW_FILL_UP, ENOW_TAP_PAUSE, ENOW_DICE, ENOW_SCREEN_TAPS,
+    ENOW_PRESETS_MIN, ENOW_ZEN, ENOW_ZEN_TOAST_MS, ENOW_WHEEL_IN_SESSION,
+    ENOW_TOOL_DURATION_LOCKED, ENOW_RESET_GOES_HOME, ENOW_FILL_UP, ENOW_TAP_PAUSE, ENOW_SCREEN_TAPS,
     ENOW_BREATH, ENOW_BREATH_TAP_MS, ENOW_BREATH_HOLD_MS, ENOW_BREATH_BORDER, ENOW_BREATH_PEAK_MS, ENOW_BREATH_DEMO_MS,
   } = useSketch();
   const theme = useTheme();
@@ -864,7 +933,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
   // que la machine ADR-007 les produit déjà, pour piloter l'affichage sous le
   // disque et le tap (start / stop-rembobinage / reset).
   const timerRef = useRef(null);
-  const autoStartRef = useRef(!!autoStart);
+  const autoStartRef = useRef(false);
   // Différé du raccord snapshot (fix « Maximum update depth exceeded »,
   // lot-fix-drag) : voir handleTimerRef ci-dessous pour le mécanisme.
   const pendingSnapshotTimeoutRef = useRef(null);
@@ -889,6 +958,20 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
   // Ce point de passage n'a lieu qu'UNE fois dans la vie de l'app (garde
   // !hasSeenFirstRun) : c'est aussi le premier démarrage de timer, donc le
   // point de mesure `first_moment_started` (ADR-016 §6).
+  // Une séance à la fois (T3-4) : lancer un régime remet au repos une séance
+  // laissée en pause dans un autre panneau.
+  useEffect(() => {
+    if (!snapshot.running) {
+      return;
+    }
+    Object.keys(panelTimersRef.current).forEach((r) => {
+      const other = panelTimersRef.current[r];
+      if (r !== regime && other && (other.isPaused || other.isCompleted)) {
+        other.resetTimer();
+      }
+    });
+  }, [snapshot.running]);
+
   useEffect(() => {
     if (snapshot.running && !hasCompletedFirstRunRef.current && !firstRun.hasSeenFirstRun) {
       hasCompletedFirstRunRef.current = true;
@@ -906,6 +989,10 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
     pendingSnapshotTimeoutRef.current = null;
     const timer = timerRef.current;
     if (!timer) {
+      // L'accueil n'a pas de minuteur : l'écran revient au repos (plateau, T3-4).
+      setSnapshot((prev) => (prev.running || prev.isPaused || prev.isCompleted || prev.remaining
+        ? { running: false, remaining: 0, isCompleted: false, displayMessage: '' }
+        : prev));
       return;
     }
     setSnapshot((prev) => {
@@ -967,6 +1054,24 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
     [applySnapshotFromRef],
   );
 
+  // Le plateau (T3-4) : chaque régime a son panneau monté, avec son minuteur.
+  // L'écran n'écoute que le minuteur du panneau actif ; les autres sont rangés.
+  const panelTimersRef = useRef({});
+  const activeScreenRef = useRef(regime);
+  activeScreenRef.current = regime;
+  const handlePanelTimer = useCallback((r, timer) => {
+    panelTimersRef.current[r] = timer;
+    if (r === activeScreenRef.current) {
+      handleTimerRef(timer);
+    }
+  }, [handleTimerRef]);
+  // Changement de panneau (geste, bouton, reset) : le minuteur du nouveau
+  // panneau devient celui de l'écran ; un lancement depuis un bouton le démarre.
+  useEffect(() => {
+    autoStartRef.current = !!autoStart;
+    handleTimerRef(regime ? panelTimersRef.current[regime] || null : null);
+  }, [regime, launchId]);
+
   // Tracker Moment SALE/VIERGE (cf. src/config/moment.js) : ref pure, alimentée
   // par les événements existants de l'écran. Son lecteur (le « chip intelligent »)
   // a été retiré (revert 07/08, « remet comme avant » Eric) ; on garde
@@ -1023,22 +1128,6 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
     }
   }, [markMomentEvent, onHome, ENOW_RESET_GOES_HOME]);
 
-  // Retour à l'accueil = le geste inverse de l'arrivée : depuis limiter, doigt
-  // vers la gauche ; depuis maintenir, vers la droite ; depuis libre, vers le bas.
-  // Verrouillé en séance (on ne quitte que par reset en pause). Libre est le 3.0 :
-  // ses interrupteurs T3 sont neutres, le verrou y est donc posé en dur.
-  const homeDirection = HOME_DIRECTION[regime];
-  const swipe = useCallback((dir) => {
-    if (!onHome || dir !== homeDirection) {
-      return;
-    }
-    const timer = timerRef.current;
-    const inSessionNow = timer && (timer.running || timer.isPaused || timer.isCompleted);
-    if ((ENOW_SWIPE_LOCK_IN_SESSION || !isTool) && inSessionNow) {
-      return;
-    }
-    onHome();
-  }, [onHome, homeDirection, isTool, ENOW_SWIPE_LOCK_IN_SESSION]);
 
   // Un tap hors zones actives = bascule zen / complet + message (tap manuel seulement).
   const toggleZen = useCallback(() => {
@@ -1098,63 +1187,113 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
     }
     cur.zen();
   }, []);
-  const screenGesture = useMemo(() => {
-    const pan = Gesture.Pan()
-      .activeOffsetX([-30, 30])
-      .failOffsetY([-20, 20])
-      .onEnd((e) => {
-        'worklet';
-        if (Math.abs(e.translationX) > 60 || Math.abs(e.velocityX) > 600) {
-          runOnJS(swipe)(e.translationX > 0 ? 'right' : 'left');
-        }
-      });
-    const single = Gesture.Tap().onEnd((e, ok) => {
+  // Le plateau (T3-4, Eric 04/12) : un seul geste, sur une vue jamais remontée.
+  // Le plateau suit le doigt ; au lâcher, un ressort l'amène au panneau visé
+  // (distance ou élan) et la navigation suit. Un geste posé pendant le ressort
+  // le reprend là où il est. Verrou : pas de glissement pendant que le temps
+  // s'écoule ; en pause, on glisse (Eric 04/12). Libre ne se tire que depuis
+  // au-dessus du cadran (son cadran se règle au doigt dès 10 pt).
+  const [plateauSize, setPlateauSize] = useState({ w: winW, h: winH });
+  const screenKey = regime || 'home';
+  const plateauX = useSharedValue(-PANEL_POS[screenKey][0] * winW);
+  const plateauY = useSharedValue(-PANEL_POS[screenKey][1] * winH);
+  const targetKey = useSharedValue(screenKey);
+  const screenSV = useSharedValue(screenKey);
+  const sizeSV = useSharedValue([winW, winH]);
+  const lockedSV = useSharedValue(false);
+  const freeTopSV = useSharedValue(0);
+  const startSV = useSharedValue([0, 0]);
+  const axisSV = useSharedValue('x');
+  useEffect(() => {
+    screenSV.value = screenKey;
+    if (targetKey.value === screenKey) {
+      return; // déjà en route : le geste a lancé le ressort
+    }
+    targetKey.value = screenKey;
+    const [px, py] = PANEL_POS[screenKey];
+    plateauX.value = withSpring(-px * plateauSize.w, PLATEAU_SPRING);
+    plateauY.value = withSpring(-py * plateauSize.h, PLATEAU_SPRING);
+  }, [screenKey]);
+  // Première mesure, rotation : le plateau se recale sans animation.
+  useEffect(() => {
+    sizeSV.value = [plateauSize.w, plateauSize.h];
+    const [px, py] = PANEL_POS[targetKey.value];
+    cancelAnimation(plateauX);
+    cancelAnimation(plateauY);
+    plateauX.value = -px * plateauSize.w;
+    plateauY.value = -py * plateauSize.h;
+  }, [plateauSize]);
+  useEffect(() => {
+    lockedSV.value = !!snapshot.running;
+  }, [snapshot.running]);
+  const navigateTo = useCallback((key) => {
+    if (key === 'home') {
+      onHome?.();
+    } else {
+      onOpenRegime?.(key, { launch: false });
+    }
+  }, [onHome, onOpenRegime]);
+  const plateauPan = useMemo(() => Gesture.Pan()
+    .enabled(!!onOpenRegime)
+    .activeOffsetX([-14, 14])
+    .activeOffsetY([-14, 14])
+    .onTouchesDown((e, manager) => {
       'worklet';
-      if (ok) {runOnJS(screenTap)(e.x, e.y);}
-    });
-    return Gesture.Race(pan, single);
-  }, [screenTap, swipe]);
-  // Libre (3.0) : le cadran règle la durée au doigt sur presque toute la largeur
-  // (son geste part à 10 pt) — le retour à l'accueil se tire donc depuis le haut :
-  // le temps affiché et la bande au-dessus du cadran. Un détecteur par zone,
-  // d'où la fabrique.
-  const makeHomeDownGesture = useCallback(() => Gesture.Pan()
-    .activeOffsetY(30)
-    .failOffsetX([-25, 25])
+      const touch = e.allTouches[0];
+      if (lockedSV.value || (screenSV.value === 'free' && touch && touch.y > freeTopSV.value)) {
+        manager.fail();
+      }
+    })
+    .onStart((e) => {
+      'worklet';
+      cancelAnimation(plateauX);
+      cancelAnimation(plateauY);
+      startSV.value = [plateauX.value, plateauY.value];
+      axisSV.value = pickAxis(e.translationX, e.translationY);
+    })
+    .onUpdate((e) => {
+      'worklet';
+      const key = screenSV.value;
+      const w = sizeSV.value[0];
+      const h = sizeSV.value[1];
+      const pos = PANEL_POS[key];
+      if (axisSV.value === 'x') {
+        const baseX = -pos[0] * w;
+        plateauX.value = baseX + dragOffset(key, 'x', startSV.value[0] - baseX + e.translationX, w);
+      } else {
+        const baseY = -pos[1] * h;
+        plateauY.value = baseY + dragOffset(key, 'y', startSV.value[1] - baseY + e.translationY, h);
+      }
+    })
     .onEnd((e) => {
       'worklet';
-      if (e.translationY > 70 || e.velocityY > 600) {
-        runOnJS(swipe)('down');
+      const key = screenSV.value;
+      const w = sizeSV.value[0];
+      const h = sizeSV.value[1];
+      const pos = PANEL_POS[key];
+      const axis = axisSV.value;
+      const travelled = axis === 'x' ? plateauX.value + pos[0] * w : plateauY.value + pos[1] * h;
+      const target = pickTarget(key, axis, travelled, axis === 'x' ? e.velocityX : e.velocityY, axis === 'x' ? w : h);
+      const tp = PANEL_POS[target];
+      targetKey.value = target;
+      plateauX.value = withSpring(-tp[0] * w, { ...PLATEAU_SPRING, velocity: axis === 'x' ? e.velocityX : 0 });
+      plateauY.value = withSpring(-tp[1] * h, { ...PLATEAU_SPRING, velocity: axis === 'y' ? e.velocityY : 0 });
+      if (target !== key) {
+        runOnJS(navigateTo)(target);
       }
-    }), [swipe]);
-  const homeDownGesture = useMemo(() => makeHomeDownGesture(), [makeHomeDownGesture]);
-  const homeDownTopGesture = useMemo(() => makeHomeDownGesture(), [makeHomeDownGesture]);
-  const pullDownHome = regime === 'free' && !!onHome;
-  // Accueil (T3-4) : un glissement net par direction ouvre le régime au
-  // réglage, sans lancer (le tap sur un bouton, lui, lance).
-  const openRegimeAtRest = useCallback((r) => {
-    if (onOpenRegime && r) {
-      onOpenRegime(r, { launch: false });
-    }
-  }, [onOpenRegime]);
-  const homeFlingGesture = useMemo(() => {
-    const fling = (direction, name) =>
-      Gesture.Fling()
-        .direction(direction)
-        .onEnd(() => {
-          'worklet';
-          runOnJS(openRegimeAtRest)(SWIPE_TO_REGIME[name]);
-        });
-    return Gesture.Exclusive(
-      fling(Directions.RIGHT, 'right'),
-      fling(Directions.LEFT, 'left'),
-      fling(Directions.UP, 'up'),
-    );
-  }, [openRegimeAtRest]);
-  const screenZoneEnabled = isHome ? !!onOpenRegime : (ENOW_SCREEN_TAPS || pullDownHome);
-  const screenZoneGesture = isHome
-    ? homeFlingGesture
-    : (ENOW_SCREEN_TAPS && isTool ? screenGesture : homeDownGesture);
+    }), [onOpenRegime, navigateTo]);
+  // Outils : un tap sur le moyeu = start / pause, ailleurs = zen (T3-2).
+  // maxDistance : un glissement refusé (verrou) ne doit pas devenir un tap.
+  const screenTapGesture = useMemo(() => Gesture.Tap()
+    .enabled(!!(ENOW_SCREEN_TAPS && isTool))
+    .maxDistance(12)
+    .onEnd((e, ok) => {
+      'worklet';
+      if (ok) {
+        runOnJS(screenTap)(e.x, e.y);
+      }
+    }), [screenTap, ENOW_SCREEN_TAPS, isTool]);
+  const plateauGesture = useMemo(() => Gesture.Race(plateauPan, screenTapGesture), [plateauPan, screenTapGesture]);
 
   // Seuil composé Focus (P2-Focus) : « 1re séance accomplie >= 30 min » —
   // posé une fois pour toutes (one-shot, jamais désarmé), lu par
@@ -1553,17 +1692,17 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
     };
   }, [dialOffsetY]);
 
-  // Glissement du centre (T3-4) : seul le centre (cadran ou accueil) arrive du
-  // côté du geste ; la barre, les presets et le volet ne bougent pas.
-  const centreSlideX = useSharedValue(entryFrom ? entryFrom[0] * winW : 0);
-  const centreSlideY = useSharedValue(entryFrom ? entryFrom[1] * winH : 0);
-  useEffect(() => {
-    centreSlideX.value = withTiming(0, { duration: CENTRE_SLIDE_MS });
-    centreSlideY.value = withTiming(0, { duration: CENTRE_SLIDE_MS });
-  }, []);
-  const centreSlideStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: centreSlideX.value }, { translateY: centreSlideY.value }],
+  const plateauStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: plateauX.value }, { translateY: plateauY.value }],
   }));
+  // Le compteur et le slot (coquille) n'existent que dans les régimes : ils
+  // s'effacent quand le plateau approche de l'accueil (au centre de la croix).
+  const belowFadeStyle = useAnimatedStyle(() => {
+    const w = sizeSV.value[0] || 1;
+    const h = sizeSV.value[1] || 1;
+    const away = Math.abs(plateauX.value) / w + Math.abs(plateauY.value) / h;
+    return { opacity: Math.max(0, Math.min(1, (away - 0.5) * 2)) };
+  });
 
   const handleRootTouchStart = useCallback(() => {
     dismissDistractionLabel();
@@ -1667,9 +1806,16 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
     chromeBelow: {
       alignItems: 'center',
     },
-    // Accueil (T3-4) : la barre et les presets restent en place, au repos.
-    chromeDormant: {
+    // Accueil (T3-4) : la barre reste utilisable sous un voile.
+    barVeil: {
       opacity: 0.35,
+    },
+    // Le plateau : la fenêtre (rien ne déborde hors de l'écran) et ses panneaux.
+    plateauWindow: {
+      overflow: 'hidden',
+    },
+    panel: {
+      position: 'absolute',
     },
     // Le slot prend la largeur de la barre : les presets posés dessus ne
     // sont jamais comprimés (paysage, T3-4).
@@ -1790,48 +1936,38 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
   // Écran d'accueil (T3-4, Eric 04/12) : la barre en haut, utilisable (un
   // pré-réglage pour la séance lancée par un bouton), « bonjour », le vide, les
   // trois régimes en bas, aérés. Pas de volet ici.
-  if (isHome) {
-    const launchFromHome = (r) => {
-      applyHomePreset?.(r);
-      onOpenRegime?.(r, { launch: true });
-    };
-    // La zone du cadran : exactement le cadre de TimeTimer (disque + padding
-    // vertical), pour que le cercle tombe là où tombe le cadran des régimes.
-    const dialCircle = getComponentSizes(currentMode).timerCircle;
-    const dialZoneHeight = dialCircle + 2 * rs(20, 'height');
-    return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-        <Animated.View style={[styles.container, centreSlideStyle]}>
-          <HomeCentre
-            bar={(
-              <CompactRow
-                granular
-                onActivityTouch={firstRun.markActivityTouched}
-                onColorTouch={firstRun.markColorTouched}
-                markMomentEvent={markMomentEvent}
-              />
-            )}
-            gesture={onOpenRegime ? homeFlingGesture : null}
-            onLaunch={launchFromHome}
-            zoneWidth={dialCircle}
-            zoneHeight={dialZoneHeight}
-            centre={ENOW_BREATH ? (
-              <BreathCircle
-                size={dialCircle}
-                color={currentColor}
-                emoji={currentActivity?.emoji || null}
-                peakMs={ENOW_BREATH_PEAK_MS}
-                demoEveryMs={ENOW_BREATH_DEMO_MS}
-                tapMs={ENOW_BREATH_TAP_MS}
-                holdMs={ENOW_BREATH_HOLD_MS}
-                showBorder={ENOW_BREATH_BORDER}
-              />
-            ) : null}
-          />
-        </Animated.View>
-      </SafeAreaView>
-    );
-  }
+  const launchFromHome = (r) => {
+    applyHomePreset?.(r);
+    onOpenRegime?.(r, { launch: true });
+  };
+  // La zone du cadran : exactement le cadre de TimeTimer (disque + padding
+  // vertical), pour que le cercle de l'accueil tombe là où tombe le cadran.
+  const dialCircle = getComponentSizes(currentMode).timerCircle;
+  const dialZoneHeight = dialCircle + 2 * rs(20, 'height');
+  const breath = ENOW_BREATH ? {
+    size: dialCircle,
+    peakMs: ENOW_BREATH_PEAK_MS,
+    demoEveryMs: ENOW_BREATH_DEMO_MS,
+    tapMs: ENOW_BREATH_TAP_MS,
+    holdMs: ENOW_BREATH_HOLD_MS,
+    showBorder: ENOW_BREATH_BORDER,
+  } : null;
+  // Le dé vit dans le panneau de libre : ses interrupteurs, pas ceux du régime actif.
+  const dice = FREE_SKETCH.ENOW_DICE && !isFocus ? (
+    <Animated.View style={[chromeAnimatedStyle, styles.diceGap]} pointerEvents={immersed ? 'none' : 'box-none'}>
+      <View
+        style={showKeepMoment ? styles.distractionMuted : null}
+        pointerEvents={showKeepMoment ? 'none' : 'auto'}
+      >
+        <DistractionButton
+          showLabel={showDistractionLabel}
+          onDistraction={handleDistraction}
+        />
+      </View>
+    </Animated.View>
+  ) : null;
+  const panelBox = { width: plateauSize.w, height: plateauSize.h };
+  const handleDurationCommit = () => markMomentEvent(MOMENT_EVENTS.DURATION_COMMIT_REST);
 
   return (
     <SafeAreaView
@@ -1839,150 +1975,179 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
       onTouchStart={handleRootTouchStart}
     >
       <View style={styles.container}>
-        {/* CompactRow en haut, partout (Eric 04/12) : exactement la place qu'elle a
-            sur l'accueil (HomeCentre, styles.bar) ; elle ne glisse pas avec le centre. */}
-        {!isFocus && (
-          <ScreenTapZone enabled={pullDownHome} gesture={homeDownTopGesture}>
-            <Animated.View
-              style={[styles.chromeAbove, chromeAnimatedStyle]}
-              pointerEvents={immersed ? 'none' : 'box-none'}
-            >
-              <View ref={barRef} onLayout={handleBarLayout}>
-                <CompactRow
-                  onActivityTouch={firstRun.markActivityTouched}
-                  onColorTouch={firstRun.markColorTouched}
-                  markMomentEvent={markMomentEvent}
-                  lockDuration={ENOW_TOOL_DURATION_LOCKED && isTool && inSession}
-                />
-              </View>
-            </Animated.View>
-          </ScreenTapZone>
-        )}
-        <ScreenTapZone enabled={screenZoneEnabled} gesture={screenZoneGesture} style={styles.content}>
-          {/* Cadran au centre de l'écran (T3-4, Eric 03/12) : deux bandes égales
-              de part et d'autre — au-dessus / à gauche vide, en dessous / à
-              droite la barre. */}
-          {/* La bande du haut : la barre flotte au-dessus, hors du flux. Le dé
-              (libre) reste au-dessus du cadran : sous le compteur, il passait
-              sous le volet fermé (essayé le 04/12). */}
-          <View style={[styles.centreSide, styles.diceSide]} pointerEvents="box-none">
-            {ENOW_DICE && !isFocus && (
-              <Animated.View style={[chromeAnimatedStyle, styles.diceGap]} pointerEvents={immersed ? 'none' : 'box-none'}>
-                <View
-                  style={showKeepMoment ? styles.distractionMuted : null}
-                  pointerEvents={showKeepMoment ? 'none' : 'auto'}
-                >
-                  <DistractionButton
-                    showLabel={showDistractionLabel}
-                    onDistraction={handleDistraction}
-                  />
-                </View>
-              </Animated.View>
-            )}
-          </View>
-          {/* Le disque devient décor en immersion : transform pur
-              (scale + recentrage vertical), zéro redraw du dial. */}
-          <Animated.View
-            style={[dialAnimatedStyle, centreSlideStyle]}
-            onLayout={(e) => { dialRectRef.current = e.nativeEvent.layout; }}
+        {/* Le plateau (T3-4, Eric 04/12) : quatre panneaux montés en croix, un
+            seul geste sur une vue jamais remontée. */}
+        <GestureDetector gesture={plateauGesture}>
+          <View
+            style={[StyleSheet.absoluteFill, styles.plateauWindow]}
+            collapsable={false}
+            testID="plateau"
+            onLayout={(e) => {
+              const { width, height } = e.nativeEvent.layout;
+              if (width !== plateauSize.w || height !== plateauSize.h) {
+                setPlateauSize({ w: width, h: height });
+              }
+            }}
           >
-            <TimeTimer
-              immersed={immersed}
-              tool={tool}
-              onDialTap={handleDialTap}
-              onTimerRef={handleTimerRef}
-              onDialRef={handleDialRef}
-              onTimerComplete={handleTimerComplete}
-              onDurationCommit={() => markMomentEvent(MOMENT_EVENTS.DURATION_COMMIT_REST)}
-              distraction={distraction}
-            />
-          </Animated.View>
+            <Animated.View style={[panelBox, plateauStyle]}>
+              {PANELS.map((key) => (
+                <View
+                  key={key}
+                  style={[styles.panel, panelBox, { left: PANEL_POS[key][0] * plateauSize.w, top: PANEL_POS[key][1] * plateauSize.h }]}
+                  pointerEvents={key === screenKey ? 'box-none' : 'none'}
+                >
+                  {key === 'home' ? (
+                    <RegimeScope regime="home">
+                      <SketchProvider regime="home">
+                        <HomePanel
+                          onLaunch={launchFromHome}
+                          zoneWidth={dialCircle}
+                          zoneHeight={dialZoneHeight}
+                          breath={breath}
+                        />
+                      </SketchProvider>
+                    </RegimeScope>
+                  ) : (
+                    <RegimePanel
+                      regime={key}
+                      active={key === screenKey}
+                      contentStyle={[styles.content, panelBox]}
+                      sideStyle={styles.centreSide}
+                      diceSideStyle={styles.diceSide}
+                      dialStyle={dialAnimatedStyle}
+                      dice={key === 'free' ? dice : null}
+                      immersed={immersed}
+                      distraction={distraction}
+                      onTimer={handlePanelTimer}
+                      onDialTap={handleDialTap}
+                      onDialRef={handleDialRef}
+                      onTimerComplete={handleTimerComplete}
+                      onDurationCommit={handleDurationCommit}
+                    />
+                  )}
+                </View>
+              ))}
+            </Animated.View>
+          </View>
+        </GestureDetector>
+        {/* La coquille, fixe : même squelette que les panneaux. L'espaceur
+            tient la place du cadran ; dessous, le compteur et le slot du
+            régime actif (effacés sur l'accueil). */}
+        <View style={[styles.content, StyleSheet.absoluteFill]} pointerEvents="box-none">
+          <View style={styles.centreSide} pointerEvents="none" />
+          <View
+            style={{ width: dialCircle, height: dialZoneHeight }}
+            pointerEvents="none"
+            onLayout={(e) => {
+              dialRectRef.current = e.nativeEvent.layout;
+              freeTopSV.value = e.nativeEvent.layout.y;
+            }}
+          />
           <View
             style={[styles.centreSide, styles.chromeSide]}
             pointerEvents="box-none"
             onLayout={(e) => { chromeSideRectRef.current = e.nativeEvent.layout; }}
           >
             {!isFocus && (
-              <Animated.View
-                style={[styles.chromeBelow, chromeAnimatedStyle, isHome && styles.chromeDormant]}
-                onLayout={(e) => {
-                  belowChromeRectRef.current = e.nativeEvent.layout;
-                }}
-                pointerEvents={immersed || isHome ? 'none' : 'auto'}
-              >
-                {/* Le compteur sous le cadran (Eric 04/12 : « en haut, compteur sous le
-                    cadran »). Libre (3.0) : temps en pur affichage (hotfix-porte-1). */}
-                <Animated.View style={centreSlideStyle}>
+              <Animated.View style={belowFadeStyle} pointerEvents={isHome ? 'none' : 'box-none'}>
+                <Animated.View
+                  style={[styles.chromeBelow, chromeAnimatedStyle]}
+                  onLayout={(e) => {
+                    belowChromeRectRef.current = e.nativeEvent.layout;
+                  }}
+                  pointerEvents={immersed || isHome ? 'none' : 'auto'}
+                >
+                  {/* Le compteur sous le cadran (Eric 04/12 : « en haut, compteur sous le
+                      cadran »). Libre (3.0) : temps en pur affichage (hotfix-porte-1). */}
                   <TopTime seconds={topTimeSeconds}
                     targetSeconds={topTargetSeconds}
                     onPress={isTool ? handleTopTimePress : null} />
-                </Animated.View>
-                <View style={styles.belowSlot}>
-                  <View style={styles.completionMessageWrap}>
-                    <Text
-                      style={[styles.completionMessage, !snapshot.isCompleted && styles.completionMessageHidden]}
-                      numberOfLines={1}
-                    >
-                      {snapshot.displayMessage || ' '}
-                    </Text>
-                    {/* « fais-le respirer » (>= 2 séances) seule ici. « garde ce
-                    moment ? » (1re séance) a quitté ce slot (Option A, 07/08) :
-                    rendue en contrôle persistant à coachAnchor plus bas. */}
-                    <Text
-                      style={[
-                        styles.breatheInvitationText,
-                        !showBreatheInvitation && styles.completionMessageHidden,
-                      ]}
-                      numberOfLines={1}
-                      onPress={showBreatheInvitation ? handleBreatheInvitationTap : undefined}
-                      accessible={showBreatheInvitation}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('ambiances.breatheInvitation')}
-                    >
-                      {showBreatheInvitation ? t('ambiances.breatheInvitation') : ' '}
-                    </Text>
-                  </View>
-                  {/* Reset : outils seulement, visible en pause, petit, sous le cadran (T3-3). */}
-                  {/* Hors limiter / maintenir (accueil, libre), la place du reset
-                      reste réservée : la barre ne bouge pas d'un écran à l'autre (T3-4). */}
-                  {/* T3-4 : le reset se pose SUR le slot (comme les presets) — message
-                      de fin, reset et presets ne sont jamais visibles ensemble ; le
-                      slot reste court pour que la barre tienne au-dessus du volet
-                      avec le cadran au centre de l'écran. */}
-                  {isTool && (
-                    <View style={styles.presetsOverlay} pointerEvents="box-none">
-                      <Pressable
-                        testID="tool.reset"
-                        accessibilityRole="button"
-                        accessibilityLabel="reset"
-                        onPress={handleResetPress}
-                        disabled={!(snapshot.isPaused && !snapshot.running)}
-                        hitSlop={12}
-                        style={[styles.resetBtn, !(snapshot.isPaused && !snapshot.running) && styles.completionMessageHidden]}
+                  <View style={styles.belowSlot}>
+                    <View style={styles.completionMessageWrap}>
+                      <Text
+                        style={[styles.completionMessage, !snapshot.isCompleted && styles.completionMessageHidden]}
+                        numberOfLines={1}
                       >
-                        <Text style={{ color: theme.colors.textSecondary, fontSize: rs(20, 'min') }}>{'\u21BA'}</Text>
-                      </Pressable>
+                        {snapshot.displayMessage || ' '}
+                      </Text>
+                      {/* « fais-le respirer » (>= 2 séances) seule ici. « garde ce
+                        moment ? » (1re séance) a quitté ce slot (Option A, 07/08) :
+                        rendue en contrôle persistant à coachAnchor plus bas. */}
+                      <Text
+                        style={[
+                          styles.breatheInvitationText,
+                          !showBreatheInvitation && styles.completionMessageHidden,
+                        ]}
+                        numberOfLines={1}
+                        onPress={showBreatheInvitation ? handleBreatheInvitationTap : undefined}
+                        accessible={showBreatheInvitation}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('ambiances.breatheInvitation')}
+                      >
+                        {showBreatheInvitation ? t('ambiances.breatheInvitation') : ' '}
+                      </Text>
                     </View>
-                  )}
-                  {/* Outil au repos : durées prêtes posées SUR le slot du message de
-                      fin et du reset (tous deux invisibles au repos) — le passage
-                      repos → séance ne déplace jamais le cadran. */}
-                  {/* Presets fixes (T3-4) : au repos, dans tous les régimes et, au
-                    repos (estompés), sur l'accueil. */}
-                  {!inSession && ENOW_PRESETS_MIN && ENOW_PRESETS_MIN.length > 0 && (
-                    <View style={styles.presetsOverlay}>
-                      <PresetChips
-                        presetsMin={ENOW_PRESETS_MIN}
-                        currentDuration={currentDuration}
-                        onSelect={(sec) => { setCurrentDuration(sec); markMomentEvent(MOMENT_EVENTS.DURATION_COMMIT_REST); }}
-                      />
-                    </View>
-                  )}
-                </View>
+                    {/* Reset : outils seulement, visible en pause, petit, sous le cadran (T3-3). */}
+                    {/* Hors limiter / maintenir (accueil, libre), la place du reset
+                          reste réservée : la barre ne bouge pas d'un écran à l'autre (T3-4). */}
+                    {/* T3-4 : le reset se pose SUR le slot (comme les presets) — message
+                          de fin, reset et presets ne sont jamais visibles ensemble ; le
+                          slot reste court pour que la barre tienne au-dessus du volet
+                          avec le cadran au centre de l'écran. */}
+                    {isTool && (
+                      <View style={styles.presetsOverlay} pointerEvents="box-none">
+                        <Pressable
+                          testID="tool.reset"
+                          accessibilityRole="button"
+                          accessibilityLabel="reset"
+                          onPress={handleResetPress}
+                          disabled={!(snapshot.isPaused && !snapshot.running)}
+                          hitSlop={12}
+                          style={[styles.resetBtn, !(snapshot.isPaused && !snapshot.running) && styles.completionMessageHidden]}
+                        >
+                          <Text style={{ color: theme.colors.textSecondary, fontSize: rs(20, 'min') }}>{'\u21BA'}</Text>
+                        </Pressable>
+                      </View>
+                    )}
+                    {/* Outil au repos : durées prêtes posées SUR le slot du message de
+                          fin et du reset (tous deux invisibles au repos) — le passage
+                          repos → séance ne déplace jamais le cadran. */}
+                    {/* Presets fixes (T3-4) : au repos, dans tous les régimes et, au
+                        repos (estompés), sur l'accueil. */}
+                    {!inSession && ENOW_PRESETS_MIN && ENOW_PRESETS_MIN.length > 0 && (
+                      <View style={styles.presetsOverlay}>
+                        <PresetChips
+                          presetsMin={ENOW_PRESETS_MIN}
+                          currentDuration={currentDuration}
+                          onSelect={(sec) => { setCurrentDuration(sec); markMomentEvent(MOMENT_EVENTS.DURATION_COMMIT_REST); }}
+                        />
+                      </View>
+                    )}
+                  </View>
+                </Animated.View>
               </Animated.View>
             )}
           </View>
-        </ScreenTapZone>
+        </View>
+        {/* CompactRow en haut, partout (Eric 04/12), hors du plateau : elle ne
+            glisse pas. Sur l'accueil, granulaire et sous un voile (« on laisse le
+            masque actuel ») ; elle reste utilisable dessous. */}
+        {!isFocus && (
+          <Animated.View
+            style={[styles.chromeAbove, chromeAnimatedStyle]}
+            pointerEvents={immersed ? 'none' : 'box-none'}
+          >
+            <View ref={barRef} onLayout={handleBarLayout} style={isHome ? styles.barVeil : null}>
+              <CompactRow
+                granular={isHome}
+                onActivityTouch={firstRun.markActivityTouched}
+                onColorTouch={firstRun.markColorTouched}
+                markMomentEvent={markMomentEvent}
+                lockDuration={ENOW_TOOL_DURATION_LOCKED && isTool && inSession}
+              />
+            </View>
+          </Animated.View>
+        )}
         {/* QA visuelle passe 5, bug 1 : la ligne coach (prêt ou astuce
             dormante) vivait dans le flux de `chromeBelow`, centré par
             `content` — sur les stacks hautes (dé + message + rangée + dé
@@ -2019,7 +2184,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
         <AsideZone
           dormant={isHome}
           isTimerRunning={snapshot.running}
-          hidden={immersed || (ENOW_ZEN && zen)}
+          hidden={immersed || (ENOW_ZEN && zen) || isHome}
           onPaletteOpened={dormantTips.markPalettesOpened}
           onAmbianceBorrowed={borrowCoach.notifyBorrowed}
           onOpenChange={setSheetOpen}
@@ -2060,7 +2225,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
 
 TimerScreenContent.propTypes = {
   autoStart: PropTypes.bool,
-  entryFrom: PropTypes.arrayOf(PropTypes.number),
+  launchId: PropTypes.number,
   onHome: PropTypes.func,
   onOpenRegime: PropTypes.func,
   regime: PropTypes.oneOf(REGIMES),
@@ -2071,7 +2236,7 @@ TimerScreenContent.propTypes = {
  * @param {'free'|'limit'|'maintain'} [props.regime] - régime (défaut : maintenir)
  * @param {Function} [props.onHome] - retour à l'accueil ; absent = pas d'accueil
  */
-export default function TimerScreen({ regime = 'maintain', onHome, onOpenRegime, entryFrom = null, autoStart = false }) {
+export default function TimerScreen({ regime = 'maintain', onHome, onOpenRegime, autoStart = false, launchId = 0 }) {
   return (
     <SafeAreaProvider>
       <SketchProvider regime={regime}>
@@ -2079,8 +2244,8 @@ export default function TimerScreen({ regime = 'maintain', onHome, onOpenRegime,
           regime={regime}
           onHome={onHome}
           onOpenRegime={onOpenRegime}
-          entryFrom={entryFrom}
           autoStart={autoStart}
+          launchId={launchId}
         />
       </SketchProvider>
     </SafeAreaProvider>
@@ -2089,7 +2254,7 @@ export default function TimerScreen({ regime = 'maintain', onHome, onOpenRegime,
 
 TimerScreen.propTypes = {
   autoStart: PropTypes.bool,
-  entryFrom: PropTypes.arrayOf(PropTypes.number),
+  launchId: PropTypes.number,
   onHome: PropTypes.func,
   onOpenRegime: PropTypes.func,
   regime: PropTypes.oneOf(REGIMES), // null = l'accueil
