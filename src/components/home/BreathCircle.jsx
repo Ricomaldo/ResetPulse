@@ -15,6 +15,10 @@
  *     moyeu à la bordure, puis retour ;
  *   - appui long → onde pleine (disque), lente, en boucle tant que le doigt
  *     reste posé ; au lâcher, retour au moyeu.
+ *
+ * Un mouvement n'en interrompt jamais un autre (Eric 04/12) : tant qu'une onde
+ * n'est pas revenue au moyeu, ou qu'une démo se joue, un tap ou un appui long
+ * est ignoré. La démo attend elle aussi que tout soit au repos.
  */
 import React, { useCallback, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
@@ -50,6 +54,24 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
   // Démo-invitation : dernier contact avec le moyeu, et doigt posé ou non.
   const lastTouchRef = useRef(Date.now());
   const holdingRef = useRef(false);
+  // Le verrou : une onde est partie et n'est pas revenue (waveRef), une démo se
+  // joue (demoRef). Le doigt n'y peut rien tant que l'un des deux tient.
+  const waveRef = useRef(false);
+  const demoRef = useRef(false);
+  const waveTimer = useRef(null);
+  const demoTimer = useRef(null);
+  const ignoredPressRef = useRef(false);
+  const settleIn = useCallback((ms) => {
+    clearTimeout(waveTimer.current);
+    waveTimer.current = setTimeout(() => {
+      waveRef.current = false;
+    }, ms);
+  }, []);
+  useEffect(() => () => {
+    clearTimeout(waveTimer.current);
+    clearTimeout(demoTimer.current);
+  }, []);
+  const isBusy = () => waveRef.current || demoRef.current || holdingRef.current;
   // Démo mimée (Eric 04/12) : une main penchée arrive, l'index touche le
   // moyeu (petit cercle au bout du doigt, comme le simulateur), l'onde s'ouvre,
   // la main repart. hand : 0 = loin et invisible, 1 = posée sur le moyeu.
@@ -58,6 +80,8 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
   const tapMark = useSharedValue(0);
 
   const pulse = useCallback(() => {
+    waveRef.current = true;
+    settleIn(tapMs + peakMs);
     filled.value = 0;
     cancelAnimation(t);
     t.value = 0;
@@ -67,10 +91,12 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
       withTiming(1, { duration: tapMs / 2, easing: EASE }),
       withDelay(peakMs, withTiming(0, { duration: tapMs / 2, easing: EASE })),
     );
-  }, [t, filled, tapMs, peakMs]);
+  }, [t, filled, tapMs, peakMs, settleIn]);
 
   const breatheStart = useCallback(() => {
     holdingRef.current = true;
+    waveRef.current = true;
+    clearTimeout(waveTimer.current);
     filled.value = 1;
     cancelAnimation(t);
     t.value = withRepeat(
@@ -90,13 +116,14 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
     lastTouchRef.current = Date.now();
     cancelAnimation(t);
     const remaining = Math.max(0, Math.min(1, t.value));
+    settleIn(remaining * (holdMs / 2));
     t.value = withTiming(0, { duration: remaining * (holdMs / 2), easing: Easing.out(Easing.sin) }, (done) => {
       'worklet';
       if (done) {
         filled.value = 0;
       }
     });
-  }, [t, filled, holdMs]);
+  }, [t, filled, holdMs, settleIn]);
 
   // Les invitations alternent (Eric 04/12) : courte (un tap, l'onde creuse)
   // puis longue (la main reste posée, l'onde pleine monte, marque la pause au
@@ -106,6 +133,12 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
     const long = demoCountRef.current % 2 === 1;
     demoCountRef.current += 1;
     const holdFor = long ? holdMs / 2 + peakMs : 500;
+    // La démo tient le verrou jusqu'à ce que l'onde soit revenue au moyeu.
+    demoRef.current = true;
+    clearTimeout(demoTimer.current);
+    demoTimer.current = setTimeout(() => {
+      demoRef.current = false;
+    }, long ? 600 + holdFor + holdMs / 2 + 100 : 700 + tapMs + peakMs + 100);
     hand.value = withSequence(
       withTiming(1, { duration: 600, easing: EASE }),
       withDelay(holdFor, withTiming(0, { duration: 600, easing: EASE })),
@@ -130,7 +163,7 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
       }));
       setTimeout(pulse, 700);
     }
-  }, [hand, press, tapMark, pulse, breatheStart, breatheEnd, holdMs, peakMs]);
+  }, [hand, press, tapMark, pulse, breatheStart, breatheEnd, holdMs, peakMs, tapMs]);
 
   // Démo qui se joue seule, comme une invitation (Eric 04/12) : sans contact
   // depuis demoEveryMs, une onde creuse part d'elle-même du moyeu. Tout contact
@@ -140,7 +173,7 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
       return undefined;
     }
     const id = setInterval(() => {
-      if (!holdingRef.current && Date.now() - lastTouchRef.current >= demoEveryMs) {
+      if (!isBusy() && Date.now() - lastTouchRef.current >= demoEveryMs) {
         lastTouchRef.current = Date.now();
         playDemo();
       }
@@ -152,21 +185,40 @@ export default function BreathCircle({ size, color, emoji = null, tapMs, holdMs,
     lastTouchRef.current = Date.now();
   }, []);
 
+  // Un appui pendant qu'une onde voyage, ou pendant une démo, est ignoré : il
+  // compte seulement comme un contact (la démo suivante recule d'autant).
+  const onLongStart = useCallback(() => {
+    touched();
+    if (isBusy()) {
+      ignoredPressRef.current = true;
+      return;
+    }
+    ignoredPressRef.current = false;
+    breatheStart();
+  }, [touched, breatheStart]);
+  const onLongEnd = useCallback((success) => {
+    if (success && !ignoredPressRef.current) {
+      breatheEnd();
+    }
+    ignoredPressRef.current = false;
+  }, [breatheEnd]);
+  const onTap = useCallback(() => {
+    touched();
+    if (!isBusy()) {
+      pulse();
+    }
+  }, [touched, pulse]);
+
   const gesture = Gesture.Exclusive(
     Gesture.LongPress()
       .minDuration(350)
       .maxDistance(40)
       .runOnJS(true)
-      .onStart(breatheStart)
-      .onFinalize((_e, success) => {
-        if (success) {
-          breatheEnd();
-        }
-      }),
+      .onStart(onLongStart)
+      .onFinalize((_e, success) => onLongEnd(success)),
     Gesture.Tap().runOnJS(true).onEnd((_e, success) => {
       if (success) {
-        touched();
-        pulse();
+        onTap();
       }
     }),
   );
