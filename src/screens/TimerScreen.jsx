@@ -179,6 +179,10 @@ function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDurati
     paletteStrip: {
       alignItems: 'center',
     },
+    // Une palette visible à la fois : la fenêtre coupe les suivantes.
+    paletteWindow: {
+      overflow: 'hidden',
+    },
     separator: {
       backgroundColor: theme.colors.border,
       height: rs(24, 'min'),
@@ -247,48 +251,50 @@ function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDurati
 
       <View style={styles.separator} />
 
-      <GHScrollView
-        ref={paletteScrollRef}
-        testID="palette.swipe"
-        horizontal
-        pagingEnabled
-        nestedScrollEnabled
-        showsHorizontalScrollIndicator={false}
-        style={{ width: palettePageWidth }}
-        contentContainerStyle={styles.paletteStrip}
-      >
-        {paletteNames.map((name) => (
-          <View key={name} style={[styles.palettePage, { width: palettePageWidth }]}>
-            {TIMER_PALETTES[name].colors.map((color, index) => {
-              const selected = name === currentPalette && selectedColorIndex === index;
-              return (
-                <TouchableOpacity
-                  key={`${name}-${color}`}
-                  testID={name === currentPalette ? `palette.dot.${index}` : `palette.${name}.dot.${index}`}
-                  accessible
-                  accessibilityRole="button"
-                  accessibilityLabel={t('accessibility.colorNumber', { number: index + 1 })}
-                  accessibilityState={{ selected }}
-                  style={[styles.colorDot, selected && styles.colorDotActive]}
-                  onPress={() => {
-                    haptics.selection().catch(() => {});
-                    if (name !== currentPalette) {
-                      setPalette(name);
-                    }
-                    setColorByValue(color);
-                    markMomentEvent?.(MOMENT_EVENTS.COLOR_SELECT);
-                    analytics.trackColorSelected(color);
-                    onColorTouch?.();
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <View style={[styles.colorDotInner, { backgroundColor: color }]} />
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        ))}
-      </GHScrollView>
+      <View style={[styles.paletteWindow, { width: palettePageWidth }]}>
+        <GHScrollView
+          ref={paletteScrollRef}
+          testID="palette.swipe"
+          horizontal
+          pagingEnabled
+          nestedScrollEnabled
+          showsHorizontalScrollIndicator={false}
+          style={{ width: palettePageWidth, flexGrow: 0 }}
+          contentContainerStyle={styles.paletteStrip}
+        >
+          {paletteNames.map((name) => (
+            <View key={name} style={[styles.palettePage, { width: palettePageWidth }]}>
+              {TIMER_PALETTES[name].colors.map((color, index) => {
+                const selected = name === currentPalette && selectedColorIndex === index;
+                return (
+                  <TouchableOpacity
+                    key={`${name}-${color}`}
+                    testID={name === currentPalette ? `palette.dot.${index}` : `palette.${name}.dot.${index}`}
+                    accessible
+                    accessibilityRole="button"
+                    accessibilityLabel={t('accessibility.colorNumber', { number: index + 1 })}
+                    accessibilityState={{ selected }}
+                    style={[styles.colorDot, selected && styles.colorDotActive]}
+                    onPress={() => {
+                      haptics.selection().catch(() => {});
+                      if (name !== currentPalette) {
+                        setPalette(name);
+                      }
+                      setColorByValue(color);
+                      markMomentEvent?.(MOMENT_EVENTS.COLOR_SELECT);
+                      analytics.trackColorSelected(color);
+                      onColorTouch?.();
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <View style={[styles.colorDotInner, { backgroundColor: color }]} />
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ))}
+        </GHScrollView>
+      </View>
     </View>
   );
 }
