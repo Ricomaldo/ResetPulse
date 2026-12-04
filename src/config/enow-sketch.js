@@ -177,6 +177,11 @@ export const ENOW_DRAIN_TOOL = true;
  *  sans bordure ni triangle de lecture. En séance, une petite icône pause ; à la fin, reset.
  *  Prime sur ENOW_HUB_LAYOUT. */
 export const ENOW_HUB_FILLED = true;
+/** Le temps en rayon (Eric 04/12 soir) : dans focus et limit, plus de secteur d'horloge —
+ *  un disque plein grandit du moyeu à la bordure (focus) ou rétrécit de la bordure au moyeu
+ *  (limit). Le bord avance à vitesse constante (rayon linéaire dans le temps). Classic (free)
+ *  garde son cadran-horloge : booléen neutralisé dans ce régime. false = secteur. */
+export const ENOW_RADIAL = true;
 /** Liseré du moyeu plein, en fraction du moyeu, couleur du fond (04/12) : invisible à
  *  l'accueil (crème sur crème), il détache le moyeu du secteur de même couleur dans les
  *  régimes — sans lui, cadran plein, le moyeu disparaît. 0 = pas de liseré. */

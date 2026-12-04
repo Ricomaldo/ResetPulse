@@ -42,8 +42,9 @@ const DialProgress = React.memo(function DialProgress({
   scaleMode,
   strokeWidth,
   svgSize,
+  hubRadius = null,
 }) {
-  const { ENOW_GHOST_OPACITY, ENOW_SWAP_INK } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
+  const { ENOW_GHOST_OPACITY, ENOW_SWAP_INK, ENOW_RADIAL } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
   const theme = useTheme();
   const dial = useDialOrientation(isClockwise, scaleMode);
 
@@ -102,6 +103,27 @@ const DialProgress = React.memo(function DialProgress({
     inputRange: [0, 1],
     outputRange: [1.0, 1.0],
   });
+
+  // Le temps en rayon (ENOW_RADIAL, 04/12 soir) : un disque plein, du moyeu à
+  // la bordure ; son rayon suit `progress` (la part colorée) linéairement — le
+  // bord avance à vitesse constante. Ni secteur, ni fantôme, ni arc de bordure.
+  if (ENOW_RADIAL && hubRadius != null) {
+    const p = Math.max(0, Math.min(1, progress));
+    const r = hubRadius + (centerRadius - hubRadius) * p;
+    return (
+      <Svg
+        width={svgSize}
+        height={svgSize}
+        style={styles.svg}
+        pointerEvents="none"
+        accessible={false}
+        importantForAccessibility="no"
+        testID="dial.radial"
+      >
+        {p > 0 ? <Circle testID="dial.radial.disc" cx={centerX} cy={centerY} r={r} fill={fillColor} /> : null}
+      </Svg>
+    );
+  }
 
   if (progress <= 0 && ghostProgress <= 0) {return null;}
 
@@ -163,12 +185,14 @@ const DialProgress = React.memo(function DialProgress({
     prevProps.centerY === nextProps.centerY &&
     prevProps.centerRadius === nextProps.centerRadius &&
     prevProps.svgSize === nextProps.svgSize &&
+    prevProps.hubRadius === nextProps.hubRadius &&
     prevProps.progressPath === nextProps.progressPath
   );
 });
 
 DialProgress.displayName = 'DialProgress';
 DialProgress.propTypes = {
+  hubRadius: PropTypes.number,
   animatedColor: PropTypes.any,
   centerX: PropTypes.number.isRequired,
   centerY: PropTypes.number.isRequired,

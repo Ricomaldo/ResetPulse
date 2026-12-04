@@ -547,6 +547,8 @@ function TimerDial({
             scaleMode={scaleMode}
             animatedColor={null} // fin = couleur du rituel, disque plein — le vert générique est mort (verdicts CD Q5)
             isRunning={isRunning}
+            // Le temps en rayon (04/12 soir) : focus et limit, depuis le moyeu.
+            hubRadius={tool === 'maintain' || tool === 'limit' ? (circleSize * 0.34) / 2 : null}
           />
 
           {/* Graduation marks overlay: rendered above progress arc */}
