@@ -97,7 +97,7 @@ function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDurati
   const analytics = useAnalytics();
   const {
     timer: { currentActivity },
-    palette: { currentPalette, selectedColorIndex },
+    palette: { currentPalette, selectedColorIndex, currentColor: rowColor },
     setCurrentActivity,
     setCurrentDuration,
     setSelectedSoundId,
@@ -150,6 +150,13 @@ function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDurati
       : { backgroundColor: theme.colors.text, borderColor: theme.colors.text },
     activityEmoji: {
       fontSize: rs(20, 'min'),
+    },
+    // Moyeu / disque du cadran ≈ 0,40 (moyeu 0,34 du composant, disque = composant
+    // moins la marge des graduations) : même proportion dans la pastille.
+    noneHub: {
+      borderRadius: theme.borderRadius.round,
+      height: ACTIVITY_SIZE * 0.4,
+      width: ACTIVITY_SIZE * 0.4,
     },
     colorDot: {
       borderColor: theme.colors.shadow,
@@ -212,7 +219,10 @@ function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDurati
           }}
           activeOpacity={0.7}
         >
-          <Text style={[styles.activityEmoji, { color: theme.colors.text }]}>•</Text>
+          {/* « Activité libre » : un moyeu miniature dans la couleur choisie, à la
+              proportion du moyeu dans le disque du cadran (Eric 04/12, à la place
+              du point). */}
+          <View style={[styles.noneHub, { backgroundColor: rowColor }]} />
         </TouchableOpacity>
       )}
       {favoriteRituals.map((ritual) => {
