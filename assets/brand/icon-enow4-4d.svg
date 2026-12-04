@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">
+  <!-- Logo asymétrique 4d (T3-4) : petit rond à gauche, grand à droite — même géométrie que
+       icon-enow3-4d.svg (le miroir essayé le 03/12 n'est pas retenu, Eric 04/12 : « le petit à
+       gauche me paraît mieux »). Fond = vert de T3-1, gardé. -->
+  <rect width="100" height="100" fill="#1FA85C"/>
+  <circle cx="22.17" cy="61.165" r="11.165" fill="#0F1A12"/>
+  <circle cx="66.66" cy="49.995" r="22.335" fill="#0F1A12"/>
+</svg>
