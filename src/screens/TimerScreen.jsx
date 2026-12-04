@@ -1658,6 +1658,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
     chromeAbove: {
       alignItems: 'center',
       left: 0,
+      paddingTop: rs(12, 'min'), // = HomeCentre styles.bar : même pixel qu'à l'accueil
       position: 'absolute',
       right: 0,
       top: 0,
@@ -1669,9 +1670,6 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
     // Accueil (T3-4) : la barre et les presets restent en place, au repos.
     chromeDormant: {
       opacity: 0.35,
-    },
-    chromeHidden: {
-      opacity: 0,
     },
     // Le slot prend la largeur de la barre : les presets posés dessus ne
     // sont jamais comprimés (paysage, T3-4).
@@ -1841,16 +1839,22 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
       onTouchStart={handleRootTouchStart}
     >
       <View style={styles.container}>
+        {/* CompactRow en haut, partout (Eric 04/12) : exactement la place qu'elle a
+            sur l'accueil (HomeCentre, styles.bar) ; elle ne glisse pas avec le centre. */}
         {!isFocus && (
           <ScreenTapZone enabled={pullDownHome} gesture={homeDownTopGesture}>
             <Animated.View
-              style={[styles.chromeAbove, chromeAnimatedStyle, centreSlideStyle, isHome && styles.chromeHidden]}
-              pointerEvents={immersed ? 'none' : 'auto'}
+              style={[styles.chromeAbove, chromeAnimatedStyle]}
+              pointerEvents={immersed ? 'none' : 'box-none'}
             >
-              {/* Libre (3.0) : temps en pur affichage (hotfix-porte-1). */}
-              <TopTime seconds={topTimeSeconds}
-                targetSeconds={topTargetSeconds}
-                onPress={isTool ? handleTopTimePress : null} />
+              <View ref={barRef} onLayout={handleBarLayout}>
+                <CompactRow
+                  onActivityTouch={firstRun.markActivityTouched}
+                  onColorTouch={firstRun.markColorTouched}
+                  markMomentEvent={markMomentEvent}
+                  lockDuration={ENOW_TOOL_DURATION_LOCKED && isTool && inSession}
+                />
+              </View>
             </Animated.View>
           </ScreenTapZone>
         )}
@@ -1858,9 +1862,10 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
           {/* Cadran au centre de l'écran (T3-4, Eric 03/12) : deux bandes égales
               de part et d'autre — au-dessus / à gauche vide, en dessous / à
               droite la barre. */}
+          {/* La bande du haut : la barre flotte au-dessus, hors du flux. Le dé
+              (libre) reste au-dessus du cadran : sous le compteur, il passait
+              sous le volet fermé (essayé le 04/12). */}
           <View style={[styles.centreSide, styles.diceSide]} pointerEvents="box-none">
-            {/* Le dé (libre) vit au-dessus du cadran depuis T3-4 : sous le cadran,
-                la place va à la barre, fixe d'un écran à l'autre. */}
             {ENOW_DICE && !isFocus && (
               <Animated.View style={[chromeAnimatedStyle, styles.diceGap]} pointerEvents={immersed ? 'none' : 'box-none'}>
                 <View
@@ -1905,6 +1910,13 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
                 }}
                 pointerEvents={immersed || isHome ? 'none' : 'auto'}
               >
+                {/* Le compteur sous le cadran (Eric 04/12 : « en haut, compteur sous le
+                    cadran »). Libre (3.0) : temps en pur affichage (hotfix-porte-1). */}
+                <Animated.View style={centreSlideStyle}>
+                  <TopTime seconds={topTimeSeconds}
+                    targetSeconds={topTargetSeconds}
+                    onPress={isTool ? handleTopTimePress : null} />
+                </Animated.View>
                 <View style={styles.belowSlot}>
                   <View style={styles.completionMessageWrap}>
                     <Text
@@ -1966,14 +1978,6 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
                       />
                     </View>
                   )}
-                </View>
-                <View ref={barRef} onLayout={handleBarLayout}>
-                  <CompactRow
-                    onActivityTouch={firstRun.markActivityTouched}
-                    onColorTouch={firstRun.markColorTouched}
-                    markMomentEvent={markMomentEvent}
-                    lockDuration={ENOW_TOOL_DURATION_LOCKED && isTool && inSession}
-                  />
                 </View>
               </Animated.View>
             )}
