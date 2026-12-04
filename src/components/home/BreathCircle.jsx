@@ -30,14 +30,19 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeProvider';
+import { DIAL_LAYOUT } from '../dial/timerConstants';
 
 const HUB_RATIO = 0.34; // = moyeu du cadran (TimerDial : circleSize * 0.34)
+// Disque visible du cadran = taille du composant moins la marge des graduations
+// (DIAL_LAYOUT.BACKGROUND_OFFSET de chaque côté), plus l'anneau extérieur.
+const DISC_INSET = 2 * DIAL_LAYOUT.BACKGROUND_OFFSET - 12;
 const RING_WIDTH = 3;
 const EASE = Easing.inOut(Easing.sin);
 
 export default function BreathCircle({ size, color, tapMs, holdMs }) {
   const theme = useTheme();
   const hub = size * HUB_RATIO;
+  const disc = size - DISC_INSET; // la bordure : là où s'arrête l'onde
   // t : 0 = onde au moyeu, 1 = onde à la bordure. filled : 0 creuse, 1 pleine.
   const t = useSharedValue(0);
   const filled = useSharedValue(0);
@@ -93,7 +98,7 @@ export default function BreathCircle({ size, color, tapMs, holdMs }) {
   );
 
   const waveStyle = useAnimatedStyle(() => {
-    const d = hub + (size - hub) * t.value;
+    const d = hub + (disc - hub) * t.value;
     return {
       width: d,
       height: d,
@@ -111,7 +116,7 @@ export default function BreathCircle({ size, color, tapMs, holdMs }) {
         pointerEvents="none"
         style={[
           styles.centred,
-          { width: size, height: size, borderRadius: size / 2, borderColor: theme.colors.textSecondary },
+          { width: disc, height: disc, borderRadius: disc / 2, borderColor: theme.colors.textSecondary },
           styles.border,
         ]}
       />

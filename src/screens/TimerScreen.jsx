@@ -1554,10 +1554,14 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
       alignSelf: 'stretch',
       flex: 1,
     },
+    // Pas de padding sur la bande (base flex 0 : il décentrerait le cadran) ;
+    // l'écart du dé vit sur son conteneur.
     diceSide: {
       alignItems: 'center',
       justifyContent: isLandscape ? 'center' : 'flex-end',
-      paddingBottom: isLandscape ? 0 : theme.spacing.sm,
+    },
+    diceGap: {
+      marginBottom: isLandscape ? 0 : theme.spacing.sm,
     },
     // La bande de la barre : collée au cadran, dans l'espace au-dessus du
     // volet fermé (portrait) ou à droite du cadran (paysage).
@@ -1778,7 +1782,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
             {/* Le dé (libre) vit au-dessus du cadran depuis T3-4 : sous le cadran,
                 la place va à la barre, fixe d'un écran à l'autre. */}
             {ENOW_DICE && !isFocus && (
-              <Animated.View style={chromeAnimatedStyle} pointerEvents={immersed ? 'none' : 'box-none'}>
+              <Animated.View style={[chromeAnimatedStyle, styles.diceGap]} pointerEvents={immersed ? 'none' : 'box-none'}>
                 <View
                   style={showKeepMoment ? styles.distractionMuted : null}
                   pointerEvents={showKeepMoment ? 'none' : 'auto'}
