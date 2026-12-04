@@ -224,4 +224,18 @@ describe('TimerScreen — chip intelligent (CompactRow, Q3b)', () => {
     expect(mockSetColorByValue).toHaveBeenCalledWith('#111111');
     expect(mockTrackRitualApplied).toHaveBeenCalledWith('home_row', 'full');
   });
+
+  it('écran d’accueil (granulaire, T3-4) : le tap pose l’activité seule, ni couleur, ni durée, ni son', async () => {
+    await act(async () => {
+      renderer = create(<TimerScreen regime={null} onOpenRegime={jest.fn()} onHome={jest.fn()} />);
+    });
+
+    pressChip();
+
+    expect(mockSetCurrentActivity).toHaveBeenCalledTimes(1);
+    expect(mockSetCurrentDuration).not.toHaveBeenCalled();
+    expect(mockSetSelectedSoundId).not.toHaveBeenCalled();
+    expect(mockSetColorByValue).not.toHaveBeenCalled();
+    expect(mockTrackRitualApplied).not.toHaveBeenCalled();
+  });
 });

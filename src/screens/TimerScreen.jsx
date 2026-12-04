@@ -86,7 +86,11 @@ function ScreenTapZone({ enabled, gesture, style, children }) {
   );
 }
 
-function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDuration = false }) {
+// `granular` (écran d'accueil, T3-4, Eric 04/12) : « c'est du preset granulaire
+// de construction, pas du choix de rituel enregistré » — un tap sur une activité
+// ne pose QUE l'activité ; la couleur se choisit à part, la durée et le son
+// restent ceux du régime.
+function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDuration = false, granular = false }) {
   const { ENOW_NONE_CHIP, ENOW_CHIP_RING } = useSketch();
   const theme = useTheme();
   const t = useTranslation();
@@ -234,6 +238,10 @@ function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDurati
               // des favoris. La friction (durée→couleur→activité qui écrase) est
               // assumée, à repenser plus tard.
               setCurrentActivity(payload.activity);
+              if (granular) {
+                onActivityTouch?.();
+                return;
+              }
               if (!lockDuration) {
                 setCurrentDuration(payload.duration);
               }
@@ -1732,6 +1740,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, entryFrom, autoStart
           <HomeCentre
             bar={(
               <CompactRow
+                granular
                 onActivityTouch={firstRun.markActivityTouched}
                 onColorTouch={firstRun.markColorTouched}
                 markMomentEvent={markMomentEvent}
