@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">
-  <!-- Logo asymétrique, variante 4d (tour 4, ratio 1/2), sans la ligne.
-       Ø grand 44,67 · Ø petit 22,33 · assise à 27,67 du bas · vides horizontaux = 11 -->
-  <rect width="100" height="100" fill="#97DFC6"/>
-  <circle cx="22.17" cy="61.165" r="11.165" fill="#0F1A12"/>
-  <circle cx="66.66" cy="49.995" r="22.335" fill="#0F1A12"/>
-</svg>

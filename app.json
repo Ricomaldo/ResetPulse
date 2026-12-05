@@ -3,9 +3,6 @@
     "name": "enow 4",
     "slug": "resetPulse",
     "version": "3.0.0",
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
     "orientation": "default",
     "icon": "./assets/icon-enow-marque.png",
     "userInterfaceStyle": "automatic",
@@ -21,7 +18,6 @@
       "buildNumber": "31",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSSupportsLiveActivities": true,
         "EXDevMenuShowFloatingActionButton": false
       },
       "appleTeamId": "X22C5XKG29"
@@ -48,7 +44,6 @@
           ]
         }
       ],
-      "expo-localization",
       "expo-asset",
       [
         "expo-audio",
@@ -56,7 +51,6 @@
           "enableBackgroundPlayback": false
         }
       ],
-      "@bacons/apple-targets",
       [
         "expo-build-properties",
         {
@@ -69,7 +63,6 @@
           }
         }
       ],
-      "@react-native-community/datetimepicker",
       [
         "expo-alternate-app-icons",
         [
@@ -139,10 +132,6 @@
     "extra": {
       "eas": {
         "projectId": "f98f80b8-4a15-4ece-afa5-5311174f67b8"
-      },
-      "revenueCat": {
-        "iosKey": "appl_NJoSzWzcoJXLiNDMTGKJShISApt",
-        "androidKey": "goog_URjPIqpNSxbyogfdststoCOmQRg"
       }
     }
   }
