@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "enow 4",
+    "name": "enow 5",
     "slug": "resetPulse",
     "version": "3.0.0",
     "orientation": "portrait",
@@ -14,7 +14,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.irimwebforge.enow4",
+      "bundleIdentifier": "com.irimwebforge.enow5",
       "buildNumber": "31",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -88,7 +88,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#8FB77F"
       },
-      "package": "com.irimwebforge.enow4",
+      "package": "com.irimwebforge.enow5",
       "permissions": [
         "android.permission.SCHEDULE_EXACT_ALARM"
       ],
