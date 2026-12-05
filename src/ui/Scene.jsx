@@ -161,8 +161,8 @@ export default function Scene({ t, limit, focus, limitR, focusR }) {
             {`LIMIT  ·  NO MORE THAN ${minutesOf(limit.durationSec)} MIN`}
           </Label>
           <Label x={G.activity.x} y={G.activity.y} size={TY.activity.size} weight={TY.activity.weight} spacing={TY.activity.letterSpacing} color={colors.ink}>{act}</Label>
-          <Label x={G.counter.x} y={G.counter.y} size={TY.counter.size} weight={TY.counter.weight} spacing={TY.counter.letterSpacing} color={colors.cream} anim={limitCounterStyle} testID="limit-counter">
-            {formatClock(limit.remainingSec)}
+          <Label x={G.counter.x} y={G.counter.y} size={TY.counter.size} weight={limitStatus === 'finished' ? '800' : TY.counter.weight} spacing={TY.counter.letterSpacing} color={colors.cream} anim={limitCounterStyle} testID="limit-counter">
+            {limitStatus === 'finished' ? 'held.' : formatClock(limit.remainingSec)}
           </Label>
           {limitTip ? <Label x={G.tip.x} y={G.tip.y} center size={TY.tip.size} weight={TY.tip.weight} color={colors.cream} anim={limitTipStyle} testID="limit-tip">{limitTip}</Label> : null}
         </Animated.View>
@@ -173,8 +173,8 @@ export default function Scene({ t, limit, focus, limitR, focusR }) {
             {`FOCUS  ·  NO LESS THAN ${minutesOf(focus.durationSec)} MIN`}
           </Label>
           <Label x={G.activity.x} y={G.activity.y} size={TY.activity.size} weight={TY.activity.weight} spacing={TY.activity.letterSpacing} color={colors.ink}>{act}</Label>
-          <Label x={G.counter.x} y={G.counter.y} size={TY.counter.size} weight={TY.counter.weight} spacing={TY.counter.letterSpacing} color={colors.ink} anim={focusCounterStyle} testID="focus-counter">
-            {formatClock(focus.remainingSec)}
+          <Label x={G.counter.x} y={G.counter.y} size={TY.counter.size} weight={focusStatus === 'finished' ? '800' : TY.counter.weight} spacing={TY.counter.letterSpacing} color={colors.ink} anim={focusCounterStyle} testID="focus-counter">
+            {focusStatus === 'finished' ? 'held.' : formatClock(focus.remainingSec)}
           </Label>
           {focusTip ? <Label x={G.tip.x} y={G.tip.y} center size={TY.tip.size} weight={TY.tip.weight} color={colors.inkSoft} anim={focusTipStyle} testID="focus-tip">{focusTip}</Label> : null}
         </Animated.View>

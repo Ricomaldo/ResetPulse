@@ -251,3 +251,33 @@ describe('astuces et reset', () => {
   });
 });
 
+describe('la fin', () => {
+  test('« held. » remplace le compteur, sans astuce ; un toucher remet au repos', async () => {
+    await mount();
+    await swipeTo('limit');
+    await tapHeart();
+    await act(async () => { jest.advanceTimersByTime(1800 * 1000 + 1500); });
+    expect(hooks.limit.session.status).toBe('finished');
+    const all = texts('limit');
+    expect(all).toContain('held.');
+    expect(all).not.toContain('00:00');
+    expect(all).not.toContain('touch the heart to start');
+    expect(all).not.toContain('touch the heart to pause');
+    expect(all).not.toContain('reset');
+    await tapHeart();
+    expect(hooks.limit.session.status).toBe('idle');
+    expect(texts('limit')).toContain('30:00');
+    expect(texts('limit')).not.toContain('held.');
+  });
+
+  test('focus : « held. » aussi', async () => {
+    await mount();
+    await swipeTo('focus');
+    await tapHeart();
+    await act(async () => { jest.advanceTimersByTime(1800 * 1000 + 1500); });
+    expect(hooks.focus.session.status).toBe('finished');
+    expect(texts()).toContain('held.');
+    await tapHeart();
+    expect(hooks.focus.session.status).toBe('idle');
+  });
+});
