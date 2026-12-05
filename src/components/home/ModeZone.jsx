@@ -26,7 +26,7 @@ export const REGIME_LABELS = {
 };
 
 /** Hauteur réservée en bas d'un lieu par la zone (bouton + marge), pour la bande basse. */
-export const MODE_ZONE_HEIGHT = rs(56, 'min') + rs(28, 'min');
+export const MODE_ZONE_HEIGHT = rs(56, 'min') + rs(16, 'min');
 
 /**
  * Opacité d'une couche selon la position du plateau : 1 quand son écran est en
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   },
   // La place des boutons du sas (marge sous le dernier bouton, comme avant).
   zone: {
-    bottom: rs(28, 'min'),
+    bottom: rs(16, 'min'), // 05/12 : descendue, pour que le compteur respire au-dessus de la pill
     height: rs(56, 'min'),
     left: 0,
     position: 'absolute',

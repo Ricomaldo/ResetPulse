@@ -723,7 +723,7 @@ function formatTime(totalSecondsRaw) {
 // temps ni le glyphe ⏱ ne montent (plus de `••:••` fantôme).
 // SKETCH enow (T3-2) : tap sur le temps digital = roue de durée iOS (au repos
 // seulement, géré par l'appelant). Le retour au démarrage vit sur le cadran.
-function TopTime({ seconds, onPress = null }) {
+function TopTime({ seconds, onPress = null, tight = false }) {
   // T3-3 : double tap retiré — le tap est direct.
   const handlePress = useCallback(() => onPress?.(), [onPress]);
   const theme = useTheme();
@@ -758,6 +758,11 @@ function TopTime({ seconds, onPress = null }) {
       justifyContent: 'center',
       paddingTop: theme.spacing.sm,
     },
+    // Portrait, sous les couleurs (05/12) : pas de marge haute, la pill est dessous.
+    slotTight: {
+      minHeight: 0,
+      paddingTop: theme.spacing.xs,
+    },
 
     pill: {
       alignItems: 'center',
@@ -771,7 +776,7 @@ function TopTime({ seconds, onPress = null }) {
   });
 
   return (
-    <View style={styles.slot} testID="timer.digital">
+    <View style={[styles.slot, tight && styles.slotTight]} testID="timer.digital">
       {showTime && (
         // Le compteur (04/12 nuit) : la durée de la séance prête ; au repos, un
         // tap ouvre la roue ; en séance, il ne fait qu'afficher le compte à rebours.
@@ -2281,7 +2286,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
               </View>
               {/* Portrait : le compteur centré sous les couleurs ; il ne s'efface pas. */}
               {!isLandscape ? (
-                <TopTime seconds={topTimeSeconds} onPress={isTool && !snapshot.running ? handleTopTimePress : null} />
+                <TopTime tight seconds={topTimeSeconds} onPress={isTool && !snapshot.running ? handleTopTimePress : null} />
               ) : null}
             </View>
             {/* Paysage : le compteur au-dessus des couleurs, en haut de la bande droite. */}
