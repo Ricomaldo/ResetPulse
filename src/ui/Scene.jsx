@@ -3,16 +3,16 @@
 // Formes : react-native-svg dans le repère 402 × 874 des maquettes (slice).
 // Textes : calques RN dans le même repère (position/opacité animées sans risque).
 
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   useAnimatedProps, useAnimatedStyle, useDerivedValue, useSharedValue,
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, geometry as G, REF, typography as TY } from './tokens';
-import { morph } from './morph';
+import { limitEmberR, morph } from './morph';
 import { formatClock, minutesOf } from './format';
-import { counterColor, outlineColor, tipColor, tipText } from './sessionGeometry';
+import { outlineColor, tipColor, tipText } from './sessionGeometry';
 import { DEFAULT_ACTIVITY } from '../config/activity';
 import { ROW, rowLayout } from '../engine/dayLog';
 
@@ -22,23 +22,56 @@ const FOCUS_PREFIX = 'FOCUS  ·  NO LESS THAN ';
 const ACircle = Animated.createAnimatedComponent(Circle);
 const APath = Animated.createAnimatedComponent(Path);
 
+function counterProps(status) {
+  return {
+    x: G.counter.x, y: G.counter.y, size: TY.counter.size,
+    weight: status === 'finished' ? '800' : TY.counter.weight, spacing: TY.counter.letterSpacing,
+  };
+}
+
 // Le haut d'une boîte de texte RN pour qu'une ligne de base tombe à y (police système).
 const BASELINE = 0.955;
 const BOX = 400;
 
-// Au repos : « NN MIN » en encre, pointillé dessous, posé pile sur la ligne du haut
-// (même texte, le préfixe est transparent).
+// Au repos : « NN MIN » en encre, posé pile sur la ligne du haut (même texte, le préfixe est
+// transparent), avec un vrai pointillé dessous : une rangée de petits points sur la largeur
+// de « NN MIN ». Deux textes invisibles mesurent le préfixe et « NN MIN ».
+const DOT = 2.5;
+const DOT_STEP = 6;
+
 function RestMinutes({ prefix, minutes }) {
+  const [wPrefix, setWPrefix] = useState(null);
+  const [wMin, setWMin] = useState(null);
+  const label = `${minutes} MIN`;
+  const T = TY.topLine;
+  const measure = {
+    position: 'absolute', opacity: 0, fontSize: T.size, fontWeight: T.weight, letterSpacing: T.letterSpacing,
+  };
+  const count = wMin ? Math.max(1, Math.floor((wMin - DOT) / DOT_STEP) + 1) : 0;
+  const dots = [];
+  for (let i = 0; i < count; i += 1) {
+    dots.push(<View key={i} style={styles.dot} />);
+  }
   return (
-    <Label
-      x={G.topLine.x} y={G.topLine.y} size={TY.topLine.size} weight={TY.topLine.weight}
-      spacing={TY.topLine.letterSpacing} color={colors.ink} testID="rest-minutes"
-    >
-      <Text style={{ color: 'transparent' }}>{prefix}</Text>
-      <Text style={{ textDecorationLine: 'underline', textDecorationStyle: 'dotted', textDecorationColor: colors.ink }}>
-        {`${minutes} MIN`}
-      </Text>
-    </Label>
+    <>
+      <Label
+        x={G.topLine.x} y={G.topLine.y} size={T.size} weight={T.weight}
+        spacing={T.letterSpacing} color={colors.ink} testID="rest-minutes"
+      >
+        <Text style={{ color: 'transparent' }}>{prefix}</Text>
+        {label}
+      </Label>
+      <Text style={measure} onLayout={(e) => setWPrefix(e.nativeEvent.layout.width)}>{prefix}</Text>
+      <Text style={measure} onLayout={(e) => setWMin(e.nativeEvent.layout.width)}>{label}</Text>
+      {wPrefix != null && wMin != null ? (
+        <View
+          testID="rest-dots"
+          style={[styles.dots, { left: G.topLine.x + wPrefix, top: G.topLine.y + 7, width: wMin }]}
+        >
+          {dots}
+        </View>
+      ) : null}
+    </>
   );
 }
 
@@ -63,6 +96,28 @@ function Label({ x, y, size, weight, spacing = 0, color, center, opacity, childr
   );
 }
 
+// Le compteur traverse le bord du disque : on le dessine deux fois. L'encre partout, puis la même
+// chose en crème dans un calque rogné au disque courant (vue arrondie, overflow hidden). Le calque
+// intérieur est décalé pour que le texte retombe exactement sur celui d'encre : chaque morceau de
+// chiffre est lisible, de chaque côté du bord. Pas de MaskedView, pas de clipPath animé.
+function Knockout({ disc, children }) {
+  const outer = useAnimatedStyle(() => {
+    const r = Math.max(0, disc.value.r);
+    return {
+      left: disc.value.cx - r, top: disc.value.cy - r, width: 2 * r, height: 2 * r, borderRadius: r,
+    };
+  });
+  const inner = useAnimatedStyle(() => {
+    const r = Math.max(0, disc.value.r);
+    return { left: r - disc.value.cx, top: r - disc.value.cy };
+  });
+  return (
+    <Animated.View pointerEvents="none" style={[styles.knockout, outer]}>
+      <Animated.View pointerEvents="none" style={[styles.knockoutInner, inner]}>{children}</Animated.View>
+    </Animated.View>
+  );
+}
+
 // limit / focus : { durationSec, remainingSec, status, startedCount }
 // limitR / focusR : rayons de la couleur (valeurs partagées, animées par l'écran).
 export default function Scene({ t, limit, focus, limitR, focusR, dayLog }) {
@@ -84,10 +139,17 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog }) {
   const m = useDerivedValue(() => morph(t.value));
 
   // limit : à l'arrivée, le disque se retire de son plein (308) vers le rayon de la séance.
-  const emberProps = useAnimatedProps(() => ({
+  // Le retrait est proportionnel à l'avancement : le retour à l'accueil part du rayon courant.
+  const limitDisc = useDerivedValue(() => ({
     cx: m.value.ember.cx,
     cy: m.value.ember.cy,
-    r: m.value.ember.r - (G.world.r - lr.value) * m.value.limitHeartOpacity,
+    r: limitEmberR(m.value.ember.r, t.value, lr.value),
+  }));
+  const focusDisc = useDerivedValue(() => ({ cx: G.world.cx, cy: G.world.cy, r: fr.value * focusStarted }));
+  const emberProps = useAnimatedProps(() => ({
+    cx: limitDisc.value.cx,
+    cy: limitDisc.value.cy,
+    r: limitDisc.value.r,
     opacity: m.value.ember.opacity,
   }));
   const greenProps = useAnimatedProps(() => ({
@@ -118,13 +180,13 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog }) {
       { translateY: m.value.focusWords.y - G.home.wordY },
     ],
   }));
-  const limitCounterStyle = useAnimatedStyle(() => ({ color: counterColor('limit', lr.value) }));
-  const focusCounterStyle = useAnimatedStyle(() => ({ color: counterColor('focus', fr.value) }));
   const limitTipStyle = useAnimatedStyle(() => ({ color: tipColor(lr.value) }));
   const focusTipStyle = useAnimatedStyle(() => ({ color: tipColor(focusStarted ? fr.value : 0) }));
   const limitArrivalStyle = useAnimatedStyle(() => ({ opacity: m.value.limitArrivalOpacity }));
   const focusArrivalStyle = useAnimatedStyle(() => ({ opacity: m.value.focusArrivalOpacity }));
 
+  const limitCounter = limitStatus === 'finished' ? 'held.' : formatClock(limit.remainingSec);
+  const focusCounter = focusStatus === 'finished' ? 'held.' : formatClock(focus.remainingSec);
   const w = G.world;
   const row = rowLayout(dayLog);
   const limitAct = limit.activity || DEFAULT_ACTIVITY;
@@ -200,9 +262,10 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog }) {
           </Label>
           {limitStatus === 'idle' ? <RestMinutes prefix={LIMIT_PREFIX} minutes={minutesOf(limit.durationSec)} /> : null}
           <Label x={G.activity.x} y={G.activity.y} size={TY.activity.size} weight={TY.activity.weight} spacing={TY.activity.letterSpacing} color={colors.ink}>{`${limitAct.emoji} ${limitAct.label}`}</Label>
-          <Label x={G.counter.x} y={G.counter.y} size={TY.counter.size} weight={limitStatus === 'finished' ? '800' : TY.counter.weight} spacing={TY.counter.letterSpacing} color={colors.cream} anim={limitCounterStyle} testID="limit-counter">
-            {limitStatus === 'finished' ? 'held.' : formatClock(limit.remainingSec)}
-          </Label>
+          <Label {...counterProps(limitStatus)} color={colors.ink} testID="limit-counter">{limitCounter}</Label>
+          <Knockout disc={limitDisc}>
+            <Label {...counterProps(limitStatus)} color={colors.cream} testID="limit-counter-cream">{limitCounter}</Label>
+          </Knockout>
           {limitTip ? <Label x={G.tip.x} y={G.tip.y} center size={TY.tip.size} weight={TY.tip.weight} color={colors.cream} anim={limitTipStyle} testID="limit-tip">{limitTip}</Label> : null}
         </Animated.View>
 
@@ -213,12 +276,20 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog }) {
           </Label>
           {focusStatus === 'idle' ? <RestMinutes prefix={FOCUS_PREFIX} minutes={minutesOf(focus.durationSec)} /> : null}
           <Label x={G.activity.x} y={G.activity.y} size={TY.activity.size} weight={TY.activity.weight} spacing={TY.activity.letterSpacing} color={colors.ink}>{`${focusAct.emoji} ${focusAct.label}`}</Label>
-          <Label x={G.counter.x} y={G.counter.y} size={TY.counter.size} weight={focusStatus === 'finished' ? '800' : TY.counter.weight} spacing={TY.counter.letterSpacing} color={colors.ink} anim={focusCounterStyle} testID="focus-counter">
-            {focusStatus === 'finished' ? 'held.' : formatClock(focus.remainingSec)}
-          </Label>
+          <Label {...counterProps(focusStatus)} color={colors.ink} testID="focus-counter">{focusCounter}</Label>
+          <Knockout disc={focusDisc}>
+            <Label {...counterProps(focusStatus)} color={colors.cream} testID="focus-counter-cream">{focusCounter}</Label>
+          </Knockout>
           {focusTip ? <Label x={G.tip.x} y={G.tip.y} center size={TY.tip.size} weight={TY.tip.weight} color={colors.inkSoft} anim={focusTipStyle} testID="focus-tip">{focusTip}</Label> : null}
         </Animated.View>
       </View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  knockout: { position: 'absolute', overflow: 'hidden' },
+  knockoutInner: { position: 'absolute', width: REF.width, height: REF.height },
+  dots: { position: 'absolute', height: DOT, flexDirection: 'row', justifyContent: 'space-between' },
+  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: colors.ink },
+});

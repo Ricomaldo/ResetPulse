@@ -1,4 +1,4 @@
-import { morph, lensPath, decideSnap, SNAP_THRESHOLD, SNAP_VELOCITY } from '../src/ui/morph';
+import { limitEmberR, morph, lensPath, decideSnap, SNAP_THRESHOLD, SNAP_VELOCITY } from '../src/ui/morph';
 
 describe('morph : géométrie du glissement', () => {
   test('t = 0 : l\'accueil de la maquette', () => {
@@ -122,5 +122,25 @@ describe('decideSnap', () => {
   test('un coup de doigt depuis un monde ne saute pas à l\'autre', () => {
     expect(decideSnap(0, SNAP_VELOCITY + 1, -1)).toBe(0);
     expect(decideSnap(0, -SNAP_VELOCITY - 1, 1)).toBe(0);
+  });
+});
+
+describe('limitEmberR : le retour part du rayon courant', () => {
+  test('arrivée : le rayon de la séance ; accueil : le rayon de base', () => {
+    expect(limitEmberR(morph(1).ember.r, 1, 100)).toBeCloseTo(100);
+    expect(limitEmberR(morph(0).ember.r, 0, 100)).toBeCloseTo(236);
+  });
+  test('continu et monotone sur tout le trajet (pas de saut tardif)', () => {
+    let prev = limitEmberR(morph(1).ember.r, 1, 62);
+    for (let t = 0.95; t >= 0; t -= 0.05) {
+      const r = limitEmberR(morph(t).ember.r, t, 62);
+      expect(r).toBeGreaterThan(prev - 1e-9 - 0); // grandit en revenant
+      expect(r - prev).toBeLessThan(40);
+      prev = r;
+    }
+  });
+  test('séance pleine (308) : inchangé ; focus : jamais de retrait', () => {
+    expect(limitEmberR(morph(0.5).ember.r, 0.5, 308)).toBeCloseTo(morph(0.5).ember.r);
+    expect(limitEmberR(morph(-1).ember.r, -1, 62)).toBeCloseTo(morph(-1).ember.r);
   });
 });

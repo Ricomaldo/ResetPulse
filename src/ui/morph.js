@@ -115,6 +115,14 @@ export function morph(t) {
   };
 }
 
+// Rayon du disque limit : le retrait vers le rayon de la séance (lr) croît avec l'avancement |t|,
+// de 0 à l'accueil au retrait complet à l'arrivée. Aller et retour passent donc par le même rayon.
+export function limitEmberR(baseR, t, lr) {
+  'worklet';
+  const p = Math.abs(clamp(t, -1, 1));
+  return baseR - (G.world.r - lr) * p * (t >= 0 ? 1 : 0);
+}
+
 // Où se pose le doigt levé ? world : état validé avant le geste (-1, 0, 1).
 export const SNAP_THRESHOLD = 0.35;
 export const SNAP_VELOCITY = 500; // points / seconde
