@@ -1,0 +1,126 @@
+import { morph, lensPath, decideSnap, SNAP_THRESHOLD, SNAP_VELOCITY } from '../src/ui/morph';
+
+describe('morph : géométrie du glissement', () => {
+  test('t = 0 : l\'accueil de la maquette', () => {
+    const m = morph(0);
+    expect(m.ember).toMatchObject({ cx: 18, cy: 560, r: 236, opacity: 1 });
+    expect(m.green).toMatchObject({ cx: 384, cy: 560, r: 236, opacity: 1 });
+    expect(m.lens.opacity).toBe(1);
+    expect(m.lens.d).not.toBe('M0 0');
+    expect(m.helloOpacity).toBe(1);
+    expect(m.limitWords).toMatchObject({ x: 76, y: 556, opacity: 1 });
+    expect(m.focusWords).toMatchObject({ x: 326, y: 556, opacity: 1 });
+    expect(m.limitArrivalOpacity).toBe(0);
+    expect(m.focusArrivalOpacity).toBe(0);
+    expect(m.limitHeartOpacity).toBe(0);
+    expect(m.focusLineOpacity).toBe(0);
+  });
+
+  test('t = 1 : l\'arrivée dans limit', () => {
+    const m = morph(1);
+    expect(m.ember).toMatchObject({ cx: 201, cy: 492, r: 308, opacity: 1 });
+    expect(m.green.opacity).toBe(0);
+    expect(m.lens.opacity).toBe(0);
+    expect(m.helloOpacity).toBe(0);
+    expect(m.limitWords.opacity).toBe(0);
+    expect(m.focusWords.opacity).toBe(0);
+    expect(m.limitHeartOpacity).toBe(1);
+    expect(m.limitArrivalOpacity).toBe(1);
+    expect(m.focusArrivalOpacity).toBe(0);
+    expect(m.focusLineOpacity).toBe(0);
+  });
+
+  test('t = -1 : l\'arrivée dans focus (ligne, disque pâle, cœur)', () => {
+    const m = morph(-1);
+    expect(m.green).toMatchObject({ cx: 201, cy: 492, r: 308, opacity: 0 });
+    expect(m.ember.opacity).toBe(0);
+    expect(m.lens.opacity).toBe(0);
+    expect(m.focusHeartOpacity).toBe(1);
+    expect(m.focusLineOpacity).toBe(1);
+    expect(m.focusPaleOpacity).toBeCloseTo(0.35);
+    expect(m.focusArrivalOpacity).toBe(1);
+    expect(m.limitArrivalOpacity).toBe(0);
+    expect(m.limitHeartOpacity).toBe(0);
+  });
+
+  test('t = 0.5 : formules de sas-swipe.html', () => {
+    const m = morph(0.5);
+    expect(m.ember.cx).toBeCloseTo(18 + 183 * 0.5);
+    expect(m.ember.cy).toBeCloseTo(560 - 68 * 0.5);
+    expect(m.ember.r).toBeCloseTo(236 + 72 * 0.5);
+    expect(m.green.cx).toBeCloseTo(384 + 183 * 0.5 * 1.6);
+    expect(m.helloOpacity).toBeCloseTo(1 - 0.5 * 1.4);
+    expect(m.limitWords.x).toBeCloseTo(76 + 183 * 0.5 * 0.6);
+    expect(m.limitWords.y).toBeCloseTo(556 - 68 * 0.5);
+  });
+
+  test('focus en miroir de limit', () => {
+    const l = morph(0.5);
+    const f = morph(-0.5);
+    expect(f.green.cx).toBeCloseTo(384 - 183 * 0.5);
+    expect(f.green.cy).toBeCloseTo(l.ember.cy);
+    expect(f.green.r).toBeCloseTo(l.ember.r);
+    expect(f.ember.cx).toBeCloseTo(18 - 183 * 0.5 * 1.6);
+    expect(f.focusWords.x).toBeCloseTo(326 - 183 * 0.5 * 0.6);
+    expect(f.helloOpacity).toBeCloseTo(l.helloOpacity);
+  });
+
+  test('valeurs intermédiaires : strictement entre l\'accueil et l\'arrivée', () => {
+    [0.25, 0.5, 0.75].forEach((t) => {
+      const m = morph(t);
+      expect(m.ember.cx).toBeGreaterThan(18);
+      expect(m.ember.cx).toBeLessThan(201);
+      expect(m.ember.r).toBeGreaterThan(236);
+      expect(m.ember.r).toBeLessThan(308);
+      expect(m.helloOpacity).toBeLessThan(1);
+    });
+    expect(morph(0.25).ember.r).toBeLessThan(morph(0.75).ember.r);
+    const f = morph(-0.8);
+    expect(f.green.opacity).toBeGreaterThan(0);
+    expect(f.green.opacity).toBeLessThan(1);
+    expect(f.focusLineOpacity).toBeGreaterThan(0);
+  });
+
+  test('continu autour de 0 et borné hors de [-1, 1]', () => {
+    expect(morph(0.0001).ember.cx).toBeCloseTo(morph(-0.0001).ember.cx, 1);
+    expect(morph(3)).toEqual(morph(1));
+    expect(morph(-3)).toEqual(morph(-1));
+  });
+
+  test('lensPath : vide si disjoints, un disque si contenu', () => {
+    expect(lensPath(0, 0, 10, 100, 0, 10)).toBe('M0 0');
+    expect(lensPath(0, 0, 50, 0, 0, 10)).toBe('M0 0'); // même centre : rien à tracer
+    expect(lensPath(0, 0, 50, 5, 0, 10)).toContain('A10 10');
+    expect(lensPath(0, 0, 10, 12, 0, 10)).toMatch(/^M.*A10 10.*A10 10.*Z$/);
+  });
+});
+
+describe('decideSnap', () => {
+  test('depuis l\'accueil : seuil de 35 %', () => {
+    expect(decideSnap(SNAP_THRESHOLD + 0.01, 0, 0)).toBe(1);
+    expect(decideSnap(-SNAP_THRESHOLD - 0.01, 0, 0)).toBe(-1);
+    expect(decideSnap(SNAP_THRESHOLD - 0.01, 0, 0)).toBe(0);
+    expect(decideSnap(-0.1, 0, 0)).toBe(0);
+  });
+
+  test('depuis l\'accueil : la vitesse décide', () => {
+    expect(decideSnap(0.05, SNAP_VELOCITY + 1, 0)).toBe(1);
+    expect(decideSnap(-0.05, -SNAP_VELOCITY - 1, 0)).toBe(-1);
+    expect(decideSnap(0.2, SNAP_VELOCITY - 1, 0)).toBe(0);
+  });
+
+  test('depuis un monde : retour à l\'accueil en sens inverse, sinon on reste', () => {
+    expect(decideSnap(0.9, 0, 1)).toBe(1);
+    expect(decideSnap(0.5, 0, 1)).toBe(0);
+    expect(decideSnap(0.9, -SNAP_VELOCITY - 1, 1)).toBe(0);
+    expect(decideSnap(0.9, SNAP_VELOCITY + 1, 1)).toBe(1);
+    expect(decideSnap(-0.9, 0, -1)).toBe(-1);
+    expect(decideSnap(-0.5, 0, -1)).toBe(0);
+    expect(decideSnap(-0.9, SNAP_VELOCITY + 1, -1)).toBe(0);
+  });
+
+  test('un coup de doigt depuis un monde ne saute pas à l\'autre', () => {
+    expect(decideSnap(0, SNAP_VELOCITY + 1, -1)).toBe(0);
+    expect(decideSnap(0, -SNAP_VELOCITY - 1, 1)).toBe(0);
+  });
+});

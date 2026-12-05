@@ -1,25 +1,21 @@
-// App.js — page blanche de la signature : un écran crème, rien d'autre.
+// App.js — SessionsProvider → l'écran du glissement (accueil ↔ limit / focus).
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionsProvider } from './src/engine/SessionsProvider';
+import SignatureScreen from './src/ui/SignatureScreen';
+import { colors } from './src/ui/tokens';
 
 export default function App() {
   return (
-    <GestureHandlerRootView style={styles.root}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.cream }}>
       <SafeAreaProvider>
         <SessionsProvider>
-          <View style={styles.screen} testID="signature-root" />
+          <SignatureScreen />
         </SessionsProvider>
         <StatusBar style="dark" />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#F4EFE7' },
-  screen: { flex: 1, backgroundColor: '#F4EFE7' },
-});
