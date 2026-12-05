@@ -8,6 +8,8 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as engine from './session';
 import * as effects from './effects';
+import * as dayLogLib from './dayLog';
+import { loadActivities } from '../ui/useActivities';
 
 export const STORAGE_KEY = '@signature:sessions';
 export const DEFAULT_DURATION_SEC = 30 * 60;
@@ -36,6 +38,24 @@ export function SessionsProvider({ children }) {
   // Par monde : promesse de l'id de la notification programmée (annulable même
   // si elle n'est pas encore revenue).
   const pendingIdRef = useRef({ limit: null, focus: null });
+  const [dayLog, setDayLog] = useState([]);
+  const dayLogRef = useRef([]);
+  const dayLogLoaded = useRef(false);
+  const logChain = useRef(Promise.resolve());
+
+  // Journal du jour : ajout en file (l'activité se lit async), un seul écrivain à la fois.
+  const logEntry = useCallback((make) => {
+    logChain.current = logChain.current.then(async () => {
+      const acts = await loadActivities();
+      const nowMs = Date.now();
+      const entry = make(acts, nowMs);
+      if (!entry) {return;}
+      const next = dayLogLib.addEntry(dayLogRef.current, entry, nowMs);
+      dayLogRef.current = next;
+      setDayLog(next);
+      if (dayLogLoaded.current) {dayLogLib.saveDayLog(next, nowMs);}
+    }).catch(() => {});
+  }, []);
 
   const commit = useCallback((next) => {
     sessionsRef.current = next;
@@ -74,6 +94,7 @@ export function SessionsProvider({ children }) {
       const after = engine.settle(before, nowMs);
       if (after === before) {return;}
       next = { ...next, [world]: { ...after, notificationId: null } };
+      logEntry((acts) => dayLogLib.entryFromFinished(after, acts[world]));
       const fresh = nowMs - after.finishedAt < FRESH_END_MS;
       if (live && fresh && AppState.currentState === 'active') {
         cancelNotification(world);
@@ -81,7 +102,7 @@ export function SessionsProvider({ children }) {
       }
     });
     if (next !== sessionsRef.current) {commit(next);} else {setNow(nowMs);}
-  }, [cancelNotification, commit]);
+  }, [cancelNotification, commit, logEntry]);
 
   // Restauration au lancement.
   useEffect(() => {
@@ -102,16 +123,25 @@ export function SessionsProvider({ children }) {
         if (!isValid(saved, world)) {return;}
         const settled = engine.settle(saved, nowMs);
         next[world] = settled === saved ? saved : { ...settled, notificationId: null };
+        if (settled !== saved) {logEntry((acts) => dayLogLib.entryFromFinished(settled, acts[world]));}
         if (settled === saved && saved.status === 'running' && saved.notificationId) {
           pendingIdRef.current[world] = Promise.resolve(saved.notificationId);
         }
       });
+      const saved = await dayLogLib.loadDayLog(nowMs);
+      if (cancelled) {return;}
+      // Ce qui a été journalisé pendant le chargement passe après le journal sauvegardé.
+      const merged = dayLogLib.pruneToday([...saved, ...dayLogRef.current], nowMs);
+      dayLogRef.current = merged;
+      dayLogLoaded.current = true;
+      setDayLog(merged);
+      if (merged.length) {dayLogLib.saveDayLog(merged, nowMs);}
       readyRef.current = true;
       commit(next);
       setReady(true);
     })();
     return () => { cancelled = true; };
-  }, [commit]);
+  }, [commit, logEntry]);
 
   // Tic-tac : seulement tant qu'une séance court.
   const anyRunning = sessions.limit.status === 'running' || sessions.focus.status === 'running';
@@ -124,7 +154,16 @@ export function SessionsProvider({ children }) {
   // Retour au premier plan : rattrapage silencieux (la notification a déjà sonné).
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {settleAll(false);}
+      if (state === 'active') {
+        settleAll(false);
+        // Minuit passé : on ne garde que le jour courant.
+        const kept = dayLogLib.pruneToday(dayLogRef.current, Date.now());
+        if (kept.length !== dayLogRef.current.length) {
+          dayLogRef.current = kept;
+          setDayLog(kept);
+          dayLogLib.saveDayLog(kept, Date.now());
+        }
+      }
     });
     return () => sub.remove();
   }, [settleAll]);
@@ -160,17 +199,26 @@ export function SessionsProvider({ children }) {
 
   const reset = useCallback((world) => {
     cancelNotification(world);
+    const before = sessionsRef.current[world];
+    logEntry((acts, nowMs) => dayLogLib.entryFromReset(before, acts[world], nowMs));
     act(world, (s) => engine.reset(s));
-  }, [act, cancelNotification]);
+  }, [act, cancelNotification, logEntry]);
 
   const setDuration = useCallback((world, sec) => {
     act(world, (s) => engine.setDuration(s, sec));
   }, [act]);
 
   const value = {
-    sessions, now, ready, anyRunning, start, pause, resume, reset, setDuration,
+    sessions, now, ready, anyRunning, dayLog, start, pause, resume, reset, setDuration,
   };
   return <SessionsContext.Provider value={value}>{children}</SessionsContext.Provider>;
+}
+
+// Le journal du jour (entrées d'aujourd'hui seulement).
+export function useDayLog() {
+  const ctx = useContext(SessionsContext);
+  if (!ctx) {throw new Error('useDayLog doit être utilisé sous <SessionsProvider>');}
+  return dayLogLib.pruneToday(ctx.dayLog, ctx.now);
 }
 
 // useSession('focus') → tout ce qu'il faut pour un monde.

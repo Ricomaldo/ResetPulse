@@ -14,6 +14,7 @@ import { morph } from './morph';
 import { formatClock, minutesOf } from './format';
 import { counterColor, outlineColor, tipColor, tipText } from './sessionGeometry';
 import { DEFAULT_ACTIVITY } from '../config/activity';
+import { ROW, rowLayout } from '../engine/dayLog';
 
 const LIMIT_PREFIX = 'LIMIT  ·  NO MORE THAN ';
 const FOCUS_PREFIX = 'FOCUS  ·  NO LESS THAN ';
@@ -64,7 +65,7 @@ function Label({ x, y, size, weight, spacing = 0, color, center, opacity, childr
 
 // limit / focus : { durationSec, remainingSec, status, startedCount }
 // limitR / focusR : rayons de la couleur (valeurs partagées, animées par l'écran).
-export default function Scene({ t, limit, focus, limitR, focusR }) {
+export default function Scene({ t, limit, focus, limitR, focusR, dayLog }) {
   const ownLimitR = useSharedValue(G.world.r);
   const ownFocusR = useSharedValue(G.world.heartR);
   const lr = limitR || ownLimitR;
@@ -125,6 +126,7 @@ export default function Scene({ t, limit, focus, limitR, focusR }) {
   const focusArrivalStyle = useAnimatedStyle(() => ({ opacity: m.value.focusArrivalOpacity }));
 
   const w = G.world;
+  const row = rowLayout(dayLog);
   const limitAct = limit.activity || DEFAULT_ACTIVITY;
   const focusAct = focus.activity || DEFAULT_ACTIVITY;
 
@@ -165,6 +167,22 @@ export default function Scene({ t, limit, focus, limitR, focusR }) {
         <Label x={201} y={196} center size={TY.hello.size} weight={TY.hello.weight} spacing={TY.hello.letterSpacing} color={colors.ink} anim={helloStyle}>hello</Label>
         <Label x={201} y={240} center size={TY.question.size} weight={TY.question.weight} color={colors.inkSoft} anim={helloStyle}>what do you want</Label>
         <Label x={201} y={268} center size={TY.question.size} weight={TY.question.weight} color={colors.inkSoft} anim={helloStyle}>for your attention?</Label>
+
+        {/* la ligne du jour : rien du tout tant qu'il n'y a pas de séance */}
+        {row.length ? (
+          <Animated.View style={[StyleSheet.absoluteFill, helloStyle]} pointerEvents="none" testID="day-row">
+            <Svg width={REF.width} height={REF.height} viewBox={`0 0 ${REF.width} ${REF.height}`} opacity={0.9}>
+              {row.map((d, i) => (d.world === 'limit'
+                ? <Circle key={i} testID="day-disc-limit" cx={d.cx} cy={d.cy} r={d.r} fill={colors.limit} />
+                : (
+                  <Circle
+                    key={i} testID="day-ring-focus" cx={d.cx} cy={d.cy} r={d.r} fill="none"
+                    stroke={colors.focusDeep} strokeWidth={ROW.ringWidth}
+                  />
+                )))}
+            </Svg>
+          </Animated.View>
+        ) : null}
 
         <Animated.View style={[StyleSheet.absoluteFill, limitWordsStyle]} pointerEvents="none">
           <Label x={G.home.limitWordX} y={G.home.wordY} center size={TY.word.size} weight={TY.word.weight} spacing={TY.word.letterSpacing} color={colors.cream}>limit</Label>

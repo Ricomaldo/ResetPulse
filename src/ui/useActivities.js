@@ -13,6 +13,20 @@ function valid(a) {
   return ACTIVITIES.find((x) => a && x.emoji === a.emoji && x.label === a.label) || null;
 }
 
+// Les activités sauvegardées, lues hors React (le journal du jour en a besoin à la fin d'une séance).
+export async function loadActivities() {
+  try {
+    const raw = await AsyncStorage.getItem(ACTIVITIES_KEY);
+    const saved = raw ? JSON.parse(raw) : null;
+    return {
+      limit: valid(saved && saved.limit) || DEFAULT_ACTIVITY,
+      focus: valid(saved && saved.focus) || DEFAULT_ACTIVITY,
+    };
+  } catch (e) {
+    return initial();
+  }
+}
+
 export default function useActivities() {
   const [activities, setActivities] = useState(initial);
   const ref = useRef(activities);
