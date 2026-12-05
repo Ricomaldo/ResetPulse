@@ -15,22 +15,15 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { View, Text, TouchableOpacity, Pressable, StyleSheet, Animated } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Animated } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../../theme/ThemeProvider';
 import { rs } from '../../styles/responsive';
-import haptics from '../../utils/haptics';
 import { SettingsIcon } from '../layout/Icons';
 import { ENOW_LINES, pickLine } from '../../config/enow-lines';
 import {
-  ENOW_FREE_LABEL, ENOW_LIMIT_LABEL, ENOW_LINE_SHOW_MS, ENOW_LINE_SILENCE_MS, ENOW_MAINTAIN_LABEL,
+  ENOW_LINE_SHOW_MS, ENOW_LINE_SILENCE_MS,
 } from '../../config/enow-sketch';
-
-const REGIME_LABELS = {
-  limit: ENOW_LIMIT_LABEL || 'limiter',
-  maintain: ENOW_MAINTAIN_LABEL || 'maintenir',
-  free: ENOW_FREE_LABEL || 'libre',
-};
 
 // La phrase sous « bonjour » (Eric 04/12 : « les phrases tournantes avec des
 // longs silences entre ») : une phrase tirée au hasard (pondéré) apparaît en
@@ -85,46 +78,9 @@ RotatingLine.propTypes = {
   color: PropTypes.string.isRequired,
 };
 
-function RegimeButton({ regime, onLaunch, primary, compact = false, label = null }) {
-  const theme = useTheme();
-  const text = label || REGIME_LABELS[regime];
-  return (
-    <TouchableOpacity
-      testID={`home.regime.${regime}`}
-      accessibilityRole="button"
-      accessibilityLabel={text}
-      onPress={() => onLaunch(regime)}
-      activeOpacity={0.7}
-      style={[
-        styles.button,
-        compact && styles.buttonCompact,
-        primary
-          ? { backgroundColor: theme.colors.text }
-          : { backgroundColor: theme.colors.surface, ...theme.shadow('sm') },
-      ]}
-    >
-      <Text style={[styles.buttonText, { color: primary ? theme.colors.background : theme.colors.text }]}>
-        {text}
-      </Text>
-    </TouchableOpacity>
-  );
-}
-
-RegimeButton.propTypes = {
-  compact: PropTypes.bool,
-  label: PropTypes.string,
-  onLaunch: PropTypes.func.isRequired,
-  primary: PropTypes.bool,
-  regime: PropTypes.oneOf(['limit', 'maintain', 'free']).isRequired,
-};
-
-export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeight, centre, landscape = false, active = true, onOpenSettings = null }) {
+export default function HomeCentre({ bar, gesture, zoneWidth, zoneHeight, centre, landscape = false, active = true, onOpenSettings = null }) {
   const theme = useTheme();
 
-  const launch = (regime) => {
-    haptics.selection().catch(() => {});
-    onLaunch(regime);
-  };
   // Trois bandes : en haut « bonjour », au milieu la ZONE du cadran (même cadre,
   // même centre que le cadran des régimes — réservée, jamais déplacée, rien ne
   // la recouvre), en bas les régimes. Les deux bandes ont la même hauteur : la
@@ -152,11 +108,9 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
             la zone). */}
         <View style={styles.ctasInner}>
           {landscape ? greeting : null}
-          {/* Limit à gauche, focus à droite (05/12 : Eric inverse les lieux). */}
-          <View style={[styles.row, landscape && styles.rowCompact]}>
-            <RegimeButton regime="limit" onLaunch={launch} primary compact={landscape} />
-            <RegimeButton regime="maintain" onLaunch={launch} primary compact={landscape} />
-          </View>
+          {/* Les boutons limit · focus vivent dans la zone fixe de l'écran
+              (ModeZone, 05/12) : même place sur les trois écrans, en portrait ;
+              en paysage, pas de boutons — on glisse. */}
         </View>
       </View>
     </View>
@@ -192,7 +146,6 @@ HomeCentre.propTypes = {
   centre: PropTypes.node,
   gesture: PropTypes.object,
   landscape: PropTypes.bool,
-  onLaunch: PropTypes.func.isRequired,
   zoneHeight: PropTypes.number.isRequired,
   zoneWidth: PropTypes.number.isRequired,
 };
@@ -220,29 +173,10 @@ const styles = StyleSheet.create({
   bodyRow: {
     flexDirection: 'row',
   },
-  button: {
-    alignItems: 'center',
-    borderRadius: 999,
-    justifyContent: 'center',
-    minHeight: rs(56, 'min'),
-    minWidth: rs(140, 'min'),
-    paddingHorizontal: rs(20, 'min'),
-    paddingVertical: rs(8, 'min'),
-  },
   ctasInner: {
     alignItems: 'center',
     gap: rs(14, 'min'),
     marginBottom: rs(28, 'min'),
-  },
-  // Paysage : la bande à droite du rond est étroite (~ 215 pt sur iPhone 17).
-  buttonCompact: {
-    minHeight: rs(48, 'min'),
-    minWidth: rs(96, 'min'),
-    paddingHorizontal: rs(12, 'min'),
-  },
-  buttonText: {
-    fontSize: rs(18, 'min'),
-    fontWeight: '700',
   },
   // Aérés, pas écrasés au bord : une vraie marge sous le dernier bouton.
   // En bas, juste au-dessus de la bande de personalize (04/12 soir).
@@ -270,13 +204,6 @@ const styles = StyleSheet.create({
   hello: {
     fontSize: rs(40, 'min'),
     fontWeight: '700',
-  },
-  row: {
-    flexDirection: 'row',
-    gap: rs(16, 'min'),
-  },
-  rowCompact: {
-    gap: rs(10, 'min'),
   },
   screen: {
     flex: 1,

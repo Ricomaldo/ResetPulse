@@ -307,6 +307,39 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
     jest.useRealTimers();
   });
 
+  it('la pill du lieu lance la séance, se grise pendant et en pause, revient vive au repos (05/12)', async () => {
+    jest.useFakeTimers();
+    const r = await mount({ regime: 'limit', onHome: jest.fn() });
+    const pill = () => r.root.findAll((n) => n.props.testID === 'zone.pill.limit' && typeof n.props.onPress === 'function')[0];
+    const rest = makeTimer();
+    await act(async () => {
+      capturedOnTimerRef(rest);
+      jest.runOnlyPendingTimers();
+    });
+    expect(pill().props.accessibilityLabel).toBe('limit');
+    expect(pill().props.disabled).toBe(false);
+    await act(async () => {
+      pill().props.onPress();
+    });
+    expect(rest.startTimer).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      capturedOnTimerRef(makeTimer({ running: true, elapsed: 5, remaining: 235 }));
+      jest.runOnlyPendingTimers();
+    });
+    expect(pill().props.disabled).toBe(true);
+    await act(async () => {
+      capturedOnTimerRef(makeTimer({ isPaused: true, elapsed: 5, remaining: 235 }));
+      jest.runOnlyPendingTimers();
+    });
+    expect(pill().props.disabled).toBe(true);
+    await act(async () => {
+      capturedOnTimerRef(makeTimer());
+      jest.runOnlyPendingTimers();
+    });
+    expect(pill().props.disabled).toBe(false);
+    jest.useRealTimers();
+  });
+
   it('plateau : focus et limit montés dès le sas, chacun avec son outil', async () => {
     const r = await mount({ regime: null, onHome: jest.fn(), onOpenRegime: jest.fn() });
     ['maintain', 'limit'].forEach((key) => {

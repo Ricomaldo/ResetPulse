@@ -57,6 +57,7 @@ import { useModalStack } from '../contexts/ModalStackContext';
 import { getPaletteInfo, getAllPalettes, TIMER_PALETTES } from '../config/timer-palettes';
 import { getAllActivities } from '../config/activities';
 import { ENOW_ROW_ALL_ACTIVITIES, ENOW_HEART, ENOW_SWIPE_LOCK_IN_SESSION } from '../config/enow-sketch';
+import ModeZone, { MODE_ZONE_HEIGHT } from '../components/home/ModeZone';
 import { getSoundById } from '../config/sounds';
 import { pickDistraction } from '../components/dial/movements/pickDistraction';
 import { pickVariant } from '../components/dial/movements/movements';
@@ -86,7 +87,7 @@ const noop = () => {};
 
 // Le sas (04/12 nuit) : hello, une phrase, le cercle de respiration (vert de
 // marque, sans emoji), les deux lieux. Rien d'autre.
-function HomePanel({ active, onLaunch, zoneWidth, zoneHeight, breath, landscape }) {
+function HomePanel({ active, zoneWidth, zoneHeight, breath, landscape }) {
   const theme = useTheme();
   const { animationsOn } = useEnowPrefs();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -94,7 +95,6 @@ function HomePanel({ active, onLaunch, zoneWidth, zoneHeight, breath, landscape 
     <>
       <HomeCentre
         onOpenSettings={() => setSettingsOpen(true)}
-        onLaunch={onLaunch}
         zoneWidth={zoneWidth}
         zoneHeight={zoneHeight}
         landscape={landscape}
@@ -114,7 +114,6 @@ HomePanel.propTypes = {
   active: PropTypes.bool,
   breath: PropTypes.object,
   landscape: PropTypes.bool,
-  onLaunch: PropTypes.func.isRequired,
   zoneHeight: PropTypes.number.isRequired,
   zoneWidth: PropTypes.number.isRequired,
 };
@@ -1025,6 +1024,10 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
   // (deux séances ensemble, 05/12).
   const [anyRunning, setAnyRunning] = useState(false);
   const anyRunningRef = useRef(false);
+  // La pill de chaque lieu (05/12) : grisée dès que sa séance est lancée (en
+  // cours, en pause ou finie), vive au repos.
+  const [launched, setLaunched] = useState({ limit: false, maintain: false });
+  const launchedRef = useRef({ limit: false, maintain: false });
   useEffect(() => {
     if (anyRunning && enowPrefs.keepAwake) {
       activateKeepAwakeAsync('enow-session').catch(() => {});
@@ -1128,9 +1131,20 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
     // Seulement quand ça bascule, différé hors du rendu en cours (même raison
     // que handleTimerRef).
     const running = Object.values(panelTimersRef.current).some((t) => t?.running);
-    if (running !== anyRunningRef.current) {
+    const isLaunched = !!(timer && (timer.running || timer.isPaused || timer.isCompleted));
+    const runFlip = running !== anyRunningRef.current;
+    const pillFlip = r in launchedRef.current && isLaunched !== launchedRef.current[r];
+    if (runFlip || pillFlip) {
       anyRunningRef.current = running;
-      setTimeout(() => setAnyRunning(running), 0);
+      if (pillFlip) {
+        launchedRef.current = { ...launchedRef.current, [r]: isLaunched };
+      }
+      const next = launchedRef.current;
+      // Un seul différé pour les deux bascules.
+      setTimeout(() => {
+        setAnyRunning(running);
+        setLaunched(next);
+      }, 0);
     }
   }, [handleTimerRef]);
   // Changement de panneau (geste, bouton, reset) : le minuteur du nouveau
@@ -1217,6 +1231,21 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
     }
   }, [markMomentEvent, onHome, ENOW_RESET_GOES_HOME]);
 
+
+  // La pill du lieu (05/12) : lance la séance, comme le premier tap sur le
+  // moyeu (la roue si aucune durée n'est posée). Elle ne met jamais en pause.
+  const handlePillStart = useCallback((r) => {
+    const timer = timerRef.current;
+    if (r !== regime || !timer || timer.running || timer.isPaused || timer.isCompleted) {
+      return;
+    }
+    if (currentDuration === 0) {
+      openDurationPicker();
+      return;
+    }
+    launchBeats();
+    timer.startTimer();
+  }, [regime, currentDuration, openDurationPicker, launchBeats]);
 
   // Un tap hors zones actives = bascule zen / complet + message (tap manuel seulement).
   const toggleZen = useCallback(() => {
@@ -2100,7 +2129,6 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
                       <SketchProvider regime="home">
                         <HomePanel
                           active={isHome}
-                          onLaunch={launchFromHome}
                           zoneWidth={dialCircle}
                           zoneHeight={dialZoneHeight}
                           breath={breath}
@@ -2239,7 +2267,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
               </View>
             </View>
             <View
-              style={[styles.stripBox, isLandscape ? { right: 0, top: 0, bottom: 0, width: sideBandW } : { left: 0, right: 0, bottom: 0, height: bandH }]}
+              style={[styles.stripBox, isLandscape ? { right: 0, top: 0, bottom: 0, width: sideBandW } : { left: 0, right: 0, bottom: 0, height: bandH, paddingBottom: MODE_ZONE_HEIGHT }]}
               pointerEvents="box-none"
             >
               <View testID="strip.colors" pointerEvents="box-none">
@@ -2258,6 +2286,17 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
               </View>
             ) : null}
           </>
+        )}
+        {/* La zone des boutons (05/12) : fixe en bas, en portrait seulement. */}
+        {!isLandscape && (
+          <ModeZone
+            screen={screenKey}
+            plateauX={plateauX}
+            sizeSV={sizeSV}
+            onOpen={launchFromHome}
+            onStart={handlePillStart}
+            launched={launched}
+          />
         )}
         {/* QA visuelle passe 5, bug 1 : la ligne coach (prêt ou astuce
             dormante) vivait dans le flux de `chromeBelow`, centré par
