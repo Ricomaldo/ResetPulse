@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import * as Haptics from 'expo-haptics';
 import { createAudioPlayer } from 'expo-audio';
-import { activateKeepAwake, deactivateKeepAwake } from 'expo-keep-awake';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import {
   SessionsProvider, useSession, STORAGE_KEY,
 } from '../src/engine/SessionsProvider';
@@ -228,9 +228,9 @@ test('persistance : l id de notification est gardé avec la séance', async () =
 
 test('écran allumé : actif pendant une séance, relâché ensuite', async () => {
   await mount();
-  expect(activateKeepAwake).not.toHaveBeenCalled();
+  expect(activateKeepAwakeAsync).not.toHaveBeenCalled();
   await call(() => hooks.focus.start());
-  expect(activateKeepAwake).toHaveBeenCalled();
+  expect(activateKeepAwakeAsync).toHaveBeenCalled();
   deactivateKeepAwake.mockClear();
   await call(() => hooks.focus.pause());
   expect(deactivateKeepAwake).toHaveBeenCalled();
@@ -240,11 +240,21 @@ test('écran allumé : reste actif tant que l autre monde court', async () => {
   await mount();
   await call(() => hooks.focus.start());
   await call(() => hooks.limit.start());
-  activateKeepAwake.mockClear();
+  activateKeepAwakeAsync.mockClear();
   deactivateKeepAwake.mockClear();
   await call(() => hooks.focus.pause());
   expect(hooks.limit.anyRunning).toBe(true);
   expect(deactivateKeepAwake).not.toHaveBeenCalled();
+});
+
+test('écran allumé : API asynchrone, même tag, rejet absorbé', async () => {
+  await mount();
+  activateKeepAwakeAsync.mockClear();
+  activateKeepAwakeAsync.mockImplementationOnce(() => Promise.reject(new Error('boom')));
+  await call(() => hooks.focus.start());
+  expect(activateKeepAwakeAsync).toHaveBeenCalledWith('signature-session');
+  await call(() => hooks.focus.pause());
+  expect(deactivateKeepAwake).toHaveBeenCalledWith('signature-session');
 });
 
 test('ensureNotificationPermission : ne redemande pas si déjà accordée', async () => {

@@ -5,7 +5,7 @@
 import { AppState } from 'react-native';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import * as Notifications from 'expo-notifications';
-import { activateKeepAwake, deactivateKeepAwake } from 'expo-keep-awake';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import haptics from '../utils/haptics';
 import logger from '../utils/logger';
 import { endsAt, remainingSec } from './session';
@@ -119,9 +119,11 @@ export async function ensureNotificationPermission() {
 }
 
 export function setKeepAwake(on) {
+  const fail = (e) => logger.warn('Écran allumé impossible', e?.message);
   try {
-    if (on) {activateKeepAwake(KEEP_AWAKE_TAG);} else {deactivateKeepAwake(KEEP_AWAKE_TAG);}
+    const done = on ? activateKeepAwakeAsync(KEEP_AWAKE_TAG) : deactivateKeepAwake(KEEP_AWAKE_TAG);
+    if (done && typeof done.catch === 'function') {done.catch(fail);}
   } catch (e) {
-    logger.warn('Écran allumé impossible', e.message);
+    fail(e);
   }
 }
