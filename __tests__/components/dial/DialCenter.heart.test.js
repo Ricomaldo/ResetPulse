@@ -41,7 +41,8 @@ describe('DialCenter — le cœur du lieu', () => {
   });
 
   it.each(['maintain', 'limit'])('%s : le halo prend la période et l’ampleur du lieu, plein, sans emoji qui respire', async (tool) => {
-    const p = await render({ heart: ENOW_HEART[tool], haloMaxScale: 3 });
+    const p = await render({ heart: ENOW_HEART[tool], haloMaxScale: 3, activity: { id: 'yoga', emoji: '🧘' } });
+    expect(p.activity).toBeNull(); // 05/12 : plus d'emoji dans le moyeu d'un lieu
     expect(p.shouldPulse).toBe(true);
     expect(p.haloPeriod).toBe(ENOW_HEART[tool].periodMs);
     expect(p.haloMaxScale).toBe(ENOW_HEART[tool].scale);

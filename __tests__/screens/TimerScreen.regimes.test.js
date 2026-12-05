@@ -276,7 +276,7 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
     jest.useRealTimers();
   });
 
-  it('les bandes (activités, couleurs) s’effacent pendant que le temps défile ; le compteur reste', async () => {
+  it('en séance : les couleurs restent et se touchent, les activités se réduisent à la vignette en cours ; le compteur reste (05/12)', async () => {
     jest.useFakeTimers();
     const r = await mount({ regime: 'maintain', onHome: jest.fn() });
     // Le toucher de la bande : porté par le premier ancêtre qui déclare pointerEvents.
@@ -299,8 +299,10 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
       capturedOnTimerRef(running);
       jest.runOnlyPendingTimers();
     });
-    expect(touch('strip.activities')).toBe('none');
-    expect(touch('strip.colors')).toBe('none');
+    expect(touch('strip.colors')).toBe('box-none');
+    expect(r.root.findAll((x) => x.props.testID === 'activity.current').length).toBeGreaterThan(0);
+    expect(r.root.findAll((x) => x.props.testID === 'activity.swipe')).toHaveLength(0);
+    expect(r.root.findAll((x) => x.props.testID === 'activity.current' && typeof x.props.onPress === 'function')).toHaveLength(0);
     expect(r.root.findAllByProps({ testID: 'timer.digital' }).length).toBeGreaterThan(0);
     jest.useRealTimers();
   });

@@ -62,7 +62,9 @@ const DialCenter = React.memo(function DialCenter({
         // le Text, prévu pour UN caractère) — l'emoji d'activité reste SEUL
         // plein cadre, PulseButton pose ✨ en badge superposé quand
         // state === 'complete'.
-        activity={activity}
+        // 05/12 (Eric) : plus d'emoji dans le moyeu d'un lieu — la vignette de la
+        // bande des activités dit l'activité en cours.
+        activity={heart ? null : activity}
         color={color}
         clockwise={clockwise}
         size={size}

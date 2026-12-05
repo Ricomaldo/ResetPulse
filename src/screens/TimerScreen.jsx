@@ -211,8 +211,10 @@ RegimePanel.propTypes = {
 // restent ceux du régime.
 // `part` (04/12 nuit) : CompactRow coupée en deux — 'activities' ou 'colors' (ou
 // 'all'). `vertical` : en paysage, chaque moitié est une colonne qui défile en
-// pages verticales, dans la bande à côté du rond.
-function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDuration = false, granular = false, stacked = false, part = 'all', vertical = false }) {
+// pages verticales, dans la bande à côté du rond. `currentOnly` (05/12) : pendant
+// la séance, la bande des activités se réduit à la vignette de l'activité en
+// cours, qui affiche sans réagir.
+function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDuration = false, granular = false, stacked = false, part = 'all', vertical = false, currentOnly = false }) {
   const { ENOW_NONE_CHIP, ENOW_CHIP_RING } = useSketch();
   const theme = useTheme();
   const t = useTranslation();
@@ -378,7 +380,21 @@ function CompactRow({ onActivityTouch, onColorTouch, markMomentEvent, lockDurati
 
   return (
     <View style={[styles.row, stacked && styles.stacked, vertical && styles.vertical]}>
-      {showActivities && (
+      {showActivities && currentOnly && (
+        <View style={[styles.group, vertical && styles.column]}>
+          <View
+            testID="activity.current"
+            accessible
+            accessibilityLabel={currentActivity ? (currentActivity.label || currentActivity.id) : 'aucune activité'}
+            style={[styles.activityButton, styles.activityButtonActive]}
+          >
+            {currentActivity
+              ? <Text style={styles.activityEmoji}>{currentActivity.emoji}</Text>
+              : <View style={[styles.noneHub, { backgroundColor: rowColor }]} />}
+          </View>
+        </View>
+      )}
+      {showActivities && !currentOnly && (
         <View style={[styles.group, vertical && styles.column]}>
           {ENOW_NONE_CHIP && (
             <TouchableOpacity
@@ -1787,13 +1803,9 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
     () => markMomentEvent(MOMENT_EVENTS.DURATION_COMMIT_REST),
     [markMomentEvent],
   );
-  // Les bandes (activités, couleurs) s'effacent pendant que le temps défile.
-  const stripsShown = !snapshot.running;
-  const stripsSV = useSharedValue(1);
-  useEffect(() => {
-    stripsSV.value = withTiming(stripsShown ? 1 : 0, { duration: 450 });
-  }, [stripsShown]);
-  const stripsStyle = useAnimatedStyle(() => ({ opacity: stripsSV.value }));
+  // Pendant que le temps défile (05/12, Eric) : la bande des couleurs reste
+  // là et se touche ; celle des activités se réduit à la vignette en cours.
+  const activitiesCurrentOnly = !!snapshot.running;
   const plateauStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: plateauX.value }, { translateY: plateauY.value }],
   }));
@@ -2213,7 +2225,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
         </View>
         {/* Les lieux (04/12 nuit) : CompactRow coupée en deux, le compteur sous les
             couleurs (portrait) ou au-dessus d'elles (paysage). Hors du flux : le rond
-            reste au centre. Les bandes s'effacent quand le temps défile ; le
+            reste au centre. En séance, les couleurs restent et les activités se réduisent à la vignette en cours (05/12) ; le
             compteur, lui, ne bouge jamais. Rien de tout ça sur le sas. */}
         {!isHome && (
           <>
@@ -2221,23 +2233,19 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
               style={[styles.stripBox, isLandscape ? { left: 0, top: 0, bottom: 0, width: sideBandW } : { left: 0, right: 0, top: 0, height: bandH }]}
               pointerEvents="box-none"
             >
-              <Animated.View style={stripsStyle} pointerEvents={stripsShown ? 'box-none' : 'none'}>
-                <View ref={barRef} onLayout={handleBarLayout} testID="strip.activities">
-                  <CompactRow part="activities" vertical={isLandscape} granular
-                    onActivityTouch={firstRun.markActivityTouched} markMomentEvent={markMomentEvent} />
-                </View>
-              </Animated.View>
+              <View ref={barRef} onLayout={handleBarLayout} testID="strip.activities" pointerEvents="box-none">
+                <CompactRow part="activities" vertical={isLandscape} granular currentOnly={activitiesCurrentOnly}
+                  onActivityTouch={firstRun.markActivityTouched} markMomentEvent={markMomentEvent} />
+              </View>
             </View>
             <View
               style={[styles.stripBox, isLandscape ? { right: 0, top: 0, bottom: 0, width: sideBandW } : { left: 0, right: 0, bottom: 0, height: bandH }]}
               pointerEvents="box-none"
             >
-              <Animated.View style={stripsStyle} pointerEvents={stripsShown ? 'box-none' : 'none'}>
-                <View testID="strip.colors">
-                  <CompactRow part="colors" vertical={isLandscape} granular
-                    onColorTouch={firstRun.markColorTouched} markMomentEvent={markMomentEvent} />
-                </View>
-              </Animated.View>
+              <View testID="strip.colors" pointerEvents="box-none">
+                <CompactRow part="colors" vertical={isLandscape} granular
+                  onColorTouch={firstRun.markColorTouched} markMomentEvent={markMomentEvent} />
+              </View>
               {/* Portrait : le compteur centré sous les couleurs ; il ne s'efface pas. */}
               {!isLandscape ? (
                 <TopTime seconds={topTimeSeconds} onPress={isTool && !snapshot.running ? handleTopTimePress : null} />
