@@ -85,13 +85,25 @@ export default function useBreathingHalo({
   active,
   wavePeriod = DEFAULT_WAVE_PERIOD, // ms, aller-retour complet (mode onde)
   waveMaxScale = DEFAULT_WAVE_MAX_SCALE, // scale atteint à la bordure du cadran (mode onde)
-  waveMinScale = WAVE_MIN_SCALE, // départ de l'onde ; le cœur d'un lieu part du bord du moyeu (1)
+  waveMinScale = WAVE_MIN_SCALE, // départ de l'onde : le centre (caché sous le moyeu)
 }) {
   const { ENOW_HALO_WAVE } = useSketch(); // libre = 3.0 (accueil dédié, 03/12)
   const reduceMotionEnabled = useReducedMotion();
 
   const scale = useSharedValue(ENOW_HALO_WAVE ? WAVE_MIN_SCALE : 1);
   const opacity = useSharedValue(0);
+  // Mode onde (05/12) : une phase 0 → 1 → 0 sur la période, et des bornes vivantes.
+  // L'échelle max suit le temps restant sans relancer l'animation (le rythme ne
+  // casse pas chaque seconde) : l'onde touche toujours le bord du moment.
+  const phase = useSharedValue(0);
+  const minSV = useSharedValue(waveMinScale);
+  const maxSV = useSharedValue(waveMaxScale);
+  useEffect(() => {
+    minSV.value = waveMinScale;
+  }, [waveMinScale]);
+  useEffect(() => {
+    maxSV.value = withTiming(waveMaxScale, { duration: 300 });
+  }, [waveMaxScale]);
 
   const isActive = Boolean(active) && !reduceMotionEnabled;
   const safeTempo = tempo > 0 ? tempo : DEFAULT_TEMPO;
@@ -103,22 +115,25 @@ export default function useBreathingHalo({
     if (!isActive) {
       opacity.value = withTiming(0, { duration: 200 });
       scale.value = withTiming(ENOW_HALO_WAVE ? WAVE_MIN_SCALE : 1, { duration: 200 });
+      cancelAnimation(phase);
+      phase.value = withTiming(0, { duration: 200 });
       return undefined;
     }
 
     if (ENOW_HALO_WAVE) {
-      scale.value = waveMinScale;
-      scale.value = withRepeat(
+      cancelAnimation(phase);
+      phase.value = 0;
+      phase.value = withRepeat(
         withSequence(
-          withTiming(waveMaxScale, { duration: wavePeriod / 2, easing: Easing.inOut(Easing.ease) }),
-          withTiming(waveMinScale, { duration: wavePeriod / 2, easing: Easing.inOut(Easing.ease) })
+          withTiming(1, { duration: wavePeriod / 2, easing: Easing.inOut(Easing.ease) }),
+          withTiming(0, { duration: wavePeriod / 2, easing: Easing.inOut(Easing.ease) })
         ),
         -1,
         false
       );
       opacity.value = withTiming(WAVE_OPACITY, { duration: 200 });
       return () => {
-        cancelAnimation(scale);
+        cancelAnimation(phase);
         cancelAnimation(opacity);
       };
     }
@@ -164,10 +179,12 @@ export default function useBreathingHalo({
       cancelAnimation(opacity);
     };
     // Deps restreintes : scale/opacity sont des refs stables (useSharedValue).
-  }, [safeTempo, isActive, wavePeriod, waveMaxScale, waveMinScale]);
+  }, [safeTempo, isActive, wavePeriod]);
 
   return useAnimatedStyle(() => ({
     opacity: opacity.value,
-    transform: [{ scale: scale.value }],
+    transform: [{
+      scale: ENOW_HALO_WAVE ? minSV.value + (maxSV.value - minSV.value) * phase.value : scale.value,
+    }],
   }));
 }

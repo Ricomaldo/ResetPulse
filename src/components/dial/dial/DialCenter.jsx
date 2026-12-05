@@ -37,6 +37,7 @@ const DialCenter = React.memo(function DialCenter({
   frontProgress = null,
   haloMaxScale = 3,
   heart = null,
+  heartMaxScale = null,
 }) {
   const { display: { shouldPulse, emojiMotion, haloPeriodSec, haloRipple } } = useTimerConfig();
   // Le cœur du lieu (T3-4, 04/12 nuit) : un seul rythme dans le moyeu — le halo bat à la
@@ -45,7 +46,8 @@ const DialCenter = React.memo(function DialCenter({
   const { animationsOn } = useEnowPrefs();
   const pulse = (heart ? true : shouldPulse) && animationsOn;
   const period = heart ? heart.periodMs : haloPeriodSec * 1000;
-  const maxScale = heart ? heart.scale : haloMaxScale;
+  // 05/12 (Eric) : l'onde du cœur va du centre au bord du disque coloré du temps.
+  const maxScale = heart ? (heartMaxScale ?? heart.scale) : haloMaxScale;
 
   // Déterminer l'état du bouton
   const getState = () => {
@@ -73,7 +75,6 @@ const DialCenter = React.memo(function DialCenter({
         haloPeriod={period}
         haloRipple={heart ? false : haloRipple}
         haloMaxScale={maxScale}
-        haloMinScale={heart ? 1 : undefined}
         distraction={distraction}
         frontProgress={frontProgress}
       />
@@ -94,6 +95,7 @@ DialCenter.propTypes = {
   frontProgress: PropTypes.number,
   heart: PropTypes.shape({ periodMs: PropTypes.number, scale: PropTypes.number }),
   haloMaxScale: PropTypes.number,
+  heartMaxScale: PropTypes.number,
   isCompleted: PropTypes.bool,
   isRunning: PropTypes.bool.isRequired,
   size: PropTypes.number,

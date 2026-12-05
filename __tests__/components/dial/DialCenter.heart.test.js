@@ -45,10 +45,15 @@ describe('DialCenter — le cœur du lieu', () => {
     expect(p.activity).toBeNull(); // 05/12 : plus d'emoji dans le moyeu d'un lieu
     expect(p.shouldPulse).toBe(true);
     expect(p.haloPeriod).toBe(ENOW_HEART[tool].periodMs);
-    expect(p.haloMaxScale).toBe(ENOW_HEART[tool].scale);
+    expect(p.haloMaxScale).toBe(ENOW_HEART[tool].scale); // sans bord connu, l'ampleur par défaut du lieu
     expect(p.haloRipple).toBe(false);
     expect(p.emojiMotion).toBe(false);
-    expect(p.haloMinScale).toBe(1); // l'onde part du bord du moyeu : le rythme vu est le rythme voulu
+    expect(p.haloMinScale).toBeUndefined(); // 05/12 : l'onde part du centre (cachée sous le moyeu)
+  });
+
+  it('l’onde va jusqu’au bord du disque coloré du temps, qu’on lui donne', async () => {
+    const p = await render({ heart: ENOW_HEART.limit, heartMaxScale: 2.4 });
+    expect(p.haloMaxScale).toBe(2.4);
   });
 
   it('animations coupées : plus de battement', async () => {

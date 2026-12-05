@@ -42,6 +42,7 @@ import DialBase from './dial/DialBase';
 import DialProgress from './dial/DialProgress';
 import RippleLayer from './dial/RippleLayer';
 import DialGraduations from './dial/DialGraduations';
+import { heartWaveMaxScale } from './dial/heartWave';
 import DialCenter from './dial/DialCenter';
 import { useSketch } from '../../config/enow-regime';
 import { ENOW_HEART } from '../../config/enow-sketch';
@@ -687,6 +688,8 @@ function TimerDial({
               distraction={distraction}
               frontProgress={ENOW_SESSION_DIAL ? displayProgress : null}
               heart={heart}
+              // L'onde du cœur (05/12) : du centre au bord du disque coloré du temps.
+              heartMaxScale={heart ? heartWaveMaxScale((circleSize * 0.34) / 2, radiusBackground - strokeWidth / 2, displayProgress) : null}
             />
           )}
 
