@@ -9,6 +9,7 @@ import { SessionsProvider, useSession } from '../src/engine/SessionsProvider';
 import SignatureScreen from '../src/ui/SignatureScreen';
 import { ACTIVITIES_KEY } from '../src/ui/useActivities';
 import { fromFrame, hitTarget } from '../src/ui/sessionGeometry';
+import { MINUTE_ITEM, minuteOfOffset, offsetOfMinute } from '../src/ui/wheel';
 import { ACTIVITIES } from '../src/config/activities';
 
 jest.mock('react-native-reanimated', () => {
@@ -77,7 +78,7 @@ const tapHeart = () => tapAtFrame(201, 492);
 
 async function scrollWheelTo(minutes) {
   await act(async () => {
-    find('minutes-wheel').props.onScroll({ nativeEvent: { contentOffset: { y: (minutes - 1) * 100 } } });
+    find('minutes-wheel').props.onScroll({ nativeEvent: { contentOffset: { y: offsetOfMinute(minutes) } } });
   });
 }
 async function advance(ms) {
@@ -223,5 +224,22 @@ describe('les volets', () => {
     expect(hooks.limit.session.status).toBe('idle');
     await tapMinutes();
     expect(find('sheet-minutes').props.testID).toBe('sheet-minutes');
+  });
+});
+
+describe('roue des minutes', () => {
+  test('pas serré : 30 -> 1 tient en deux flings', () => {
+    expect(MINUTE_ITEM).toBeGreaterThanOrEqual(56);
+    expect(MINUTE_ITEM).toBeLessThanOrEqual(64);
+    expect(offsetOfMinute(30) - offsetOfMinute(1)).toBeLessThan(2000);
+  });
+  test('décalage <-> minute', () => {
+    expect(offsetOfMinute(1)).toBe(0);
+    expect(minuteOfOffset(0)).toBe(1);
+    expect(minuteOfOffset(offsetOfMinute(25))).toBe(25);
+    expect(minuteOfOffset(offsetOfMinute(25) + MINUTE_ITEM * 0.4)).toBe(25);
+    expect(minuteOfOffset(offsetOfMinute(25) + MINUTE_ITEM * 0.6)).toBe(26);
+    expect(minuteOfOffset(-50)).toBe(1);
+    expect(minuteOfOffset(99999)).toBe(60);
   });
 });

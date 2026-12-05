@@ -12,12 +12,12 @@ import Svg, { Circle, Rect } from 'react-native-svg';
 import { ACTIVITIES } from '../config/activities';
 import { APP_ICONS, BALLS } from './appIcons';
 import { colors, REF } from './tokens';
+import { MINUTE_ITEM, MINUTE_MAX, minuteOfOffset, offsetOfMinute } from './wheel';
 
 export const SHEET_TOP = 352;
 const SHEET_H = 560;
 const MS = 250;
-export const MINUTE_ITEM = 100;
-export const MINUTE_MAX = 60;
+export { MINUTE_ITEM, MINUTE_MAX };
 const WHEEL_TOP = 68; // dans le volet (y = 420 sur la maquette)
 const WHEEL_H = 440;
 const WHEEL_PAD = (WHEEL_H - MINUTE_ITEM) / 2;
@@ -90,8 +90,14 @@ function ramp(d, a, b, c, e) {
 
 function MinuteItem({ n, scrollY }) {
   const style = useAnimatedStyle(() => {
-    const d = Math.abs((n - 1) - scrollY.value / MINUTE_ITEM);
-    return { opacity: ramp(d, 1, 0.5, 0.2, 0.08), transform: [{ scale: ramp(d, 1, 0.5, 0.34, 0.3) }] };
+    const delta = (n - 1) - scrollY.value / MINUTE_ITEM;
+    const d = Math.abs(delta);
+    // le pas est serré : la minute choisie déborde de sa case, les voisines s'écartent un peu
+    const push = Math.sign(delta) * Math.min(d, 1) * 16;
+    return {
+      opacity: ramp(d, 1, 0.5, 0.2, 0.08),
+      transform: [{ translateY: push }, { scale: ramp(d, 1, 0.4, 0.3, 0.26) }],
+    };
   });
   return (
     <View style={styles.minuteItem}>
@@ -101,15 +107,15 @@ function MinuteItem({ n, scrollY }) {
 }
 
 function Minutes({ minutes, onMinutes }) {
-  const scrollY = useSharedValue((minutes - 1) * MINUTE_ITEM);
+  const scrollY = useSharedValue(offsetOfMinute(minutes));
   const last = useRef(minutes);
   const onScroll = useCallback((e) => {
     const y = e.nativeEvent.contentOffset.y;
     scrollY.value = y;
-    const idx = Math.min(MINUTE_MAX - 1, Math.max(0, Math.round(y / MINUTE_ITEM)));
-    if (idx + 1 !== last.current) {
-      last.current = idx + 1;
-      onMinutes(idx + 1);
+    const min = minuteOfOffset(y);
+    if (min !== last.current) {
+      last.current = min;
+      onMinutes(min);
     }
   }, [onMinutes, scrollY]);
   const items = [];
@@ -120,10 +126,9 @@ function Minutes({ minutes, onMinutes }) {
         testID="minutes-wheel"
         style={styles.wheel}
         contentContainerStyle={{ paddingVertical: WHEEL_PAD }}
-        contentOffset={{ x: 0, y: (minutes - 1) * MINUTE_ITEM }}
+        contentOffset={{ x: 0, y: offsetOfMinute(minutes) }}
         showsVerticalScrollIndicator={false}
         snapToInterval={MINUTE_ITEM}
-        decelerationRate="fast"
         scrollEventThrottle={16}
         onScroll={onScroll}
         onMomentumScrollEnd={onScroll}
