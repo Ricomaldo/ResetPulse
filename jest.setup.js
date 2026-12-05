@@ -4,6 +4,8 @@ jest.mock('expo-haptics', () => ({
   notificationAsync: jest.fn(() => Promise.resolve()),
   impactAsync: jest.fn(() => Promise.resolve()),
   selectionAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -24,6 +26,7 @@ jest.mock('expo-notifications', () => ({
 
 jest.mock('expo-audio', () => ({
   useAudioPlayer: jest.fn(() => ({ play: jest.fn(), stop: jest.fn() })),
+  createAudioPlayer: jest.fn(() => ({ play: jest.fn(), remove: jest.fn(), addListener: jest.fn() })),
   setAudioModeAsync: jest.fn(() => Promise.resolve()),
 }));
 
