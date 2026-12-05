@@ -5,11 +5,14 @@
 
 import React from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedProps, useAnimatedStyle, useDerivedValue } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedProps, useAnimatedStyle, useDerivedValue, useSharedValue,
+} from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, geometry as G, REF, typography as TY } from './tokens';
 import { morph } from './morph';
 import { formatClock, minutesOf } from './format';
+import { counterColor, outlineColor, tipColor, tipText } from './sessionGeometry';
 import { DEFAULT_ACTIVITY } from '../config/activity';
 
 const ACircle = Animated.createAnimatedComponent(Circle);
@@ -40,7 +43,19 @@ function Label({ x, y, size, weight, spacing = 0, color, center, opacity, childr
   );
 }
 
-export default function Scene({ t, limit, focus }) {
+// limit / focus : { durationSec, remainingSec, status, startedCount }
+// limitR / focusR : rayons de la couleur (valeurs partagées, animées par l'écran).
+export default function Scene({ t, limit, focus, limitR, focusR }) {
+  const ownLimitR = useSharedValue(G.world.r);
+  const ownFocusR = useSharedValue(G.world.heartR);
+  const lr = limitR || ownLimitR;
+  const fr = focusR || ownFocusR;
+  const limitStatus = limit.status || 'idle';
+  const focusStatus = focus.status || 'idle';
+  const limitTip = tipText(limitStatus, limit.startedCount || 0);
+  const focusTip = tipText(focusStatus, focus.startedCount || 0);
+  const focusStarted = focusStatus !== 'idle' ? 1 : 0;
+
   const { width, height } = useWindowDimensions();
   const s = Math.max(width / REF.width, height / REF.height);
   const ox = (width - REF.width * s) / 2;
@@ -48,8 +63,12 @@ export default function Scene({ t, limit, focus }) {
 
   const m = useDerivedValue(() => morph(t.value));
 
+  // limit : à l'arrivée, le disque se retire de son plein (308) vers le rayon de la séance.
   const emberProps = useAnimatedProps(() => ({
-    cx: m.value.ember.cx, cy: m.value.ember.cy, r: m.value.ember.r, opacity: m.value.ember.opacity,
+    cx: m.value.ember.cx,
+    cy: m.value.ember.cy,
+    r: m.value.ember.r - (G.world.r - lr.value) * m.value.limitHeartOpacity,
+    opacity: m.value.ember.opacity,
   }));
   const greenProps = useAnimatedProps(() => ({
     cx: m.value.green.cx, cy: m.value.green.cy, r: m.value.green.r, opacity: m.value.green.opacity,
@@ -58,8 +77,11 @@ export default function Scene({ t, limit, focus }) {
   const settingsProps = useAnimatedProps(() => ({ opacity: 0.5 * m.value.settingsOpacity }));
   const limitHeartProps = useAnimatedProps(() => ({ opacity: m.value.limitHeartOpacity }));
   const focusHeartProps = useAnimatedProps(() => ({ opacity: m.value.focusHeartOpacity }));
-  const focusLineProps = useAnimatedProps(() => ({ opacity: m.value.focusLineOpacity }));
-  const focusPaleProps = useAnimatedProps(() => ({ opacity: m.value.focusPaleOpacity }));
+  const focusPaleProps = useAnimatedProps(() => ({ opacity: m.value.focusPaleOpacity * (1 - focusStarted) }));
+  const focusFillProps = useAnimatedProps(() => ({ r: fr.value, opacity: m.value.focusHeartOpacity * focusStarted }));
+  const focusLineProps = useAnimatedProps(() => ({
+    opacity: m.value.focusLineOpacity, stroke: outlineColor(fr.value),
+  }));
 
   const helloStyle = useAnimatedStyle(() => ({ opacity: m.value.helloOpacity }));
   const limitWordsStyle = useAnimatedStyle(() => ({
@@ -76,6 +98,10 @@ export default function Scene({ t, limit, focus }) {
       { translateY: m.value.focusWords.y - G.home.wordY },
     ],
   }));
+  const limitCounterStyle = useAnimatedStyle(() => ({ color: counterColor('limit', lr.value) }));
+  const focusCounterStyle = useAnimatedStyle(() => ({ color: counterColor('focus', fr.value) }));
+  const limitTipStyle = useAnimatedStyle(() => ({ color: tipColor(lr.value) }));
+  const focusTipStyle = useAnimatedStyle(() => ({ color: tipColor(focusStarted ? fr.value : 0) }));
   const limitArrivalStyle = useAnimatedStyle(() => ({ opacity: m.value.limitArrivalOpacity }));
   const focusArrivalStyle = useAnimatedStyle(() => ({ opacity: m.value.focusArrivalOpacity }));
 
@@ -94,9 +120,10 @@ export default function Scene({ t, limit, focus }) {
         <ACircle fill={colors.limit} animatedProps={emberProps} />
         <ACircle fill={colors.focus} animatedProps={greenProps} />
         <APath fill={colors.homeCenter} animatedProps={lensProps} />
-        {/* focus : la ligne à atteindre et le disque pâle */}
-        <ACircle cx={w.cx} cy={w.cy} r={w.focusLineR} fill="none" stroke={colors.focusDeep} strokeWidth={2} animatedProps={focusLineProps} />
+        {/* focus : le disque pâle au repos, la couleur qui grandit, puis la ligne à atteindre par-dessus */}
         <ACircle cx={w.cx} cy={w.cy} r={w.focusPaleR} fill={colors.focus} animatedProps={focusPaleProps} />
+        <ACircle cx={w.cx} cy={w.cy} fill={colors.focus} animatedProps={focusFillProps} />
+        <ACircle cx={w.cx} cy={w.cy} r={w.focusLineR} fill="none" strokeWidth={2} animatedProps={focusLineProps} />
         {/* les cœurs */}
         <ACircle cx={w.cx} cy={w.cy} r={w.heartR} fill={colors.limitDeep} animatedProps={limitHeartProps} />
         <ACircle cx={w.cx} cy={w.cy} r={w.heartR} fill={colors.focusDeep} animatedProps={focusHeartProps} />
@@ -134,8 +161,10 @@ export default function Scene({ t, limit, focus }) {
             {`LIMIT  ·  NO MORE THAN ${minutesOf(limit.durationSec)} MIN`}
           </Label>
           <Label x={G.activity.x} y={G.activity.y} size={TY.activity.size} weight={TY.activity.weight} spacing={TY.activity.letterSpacing} color={colors.ink}>{act}</Label>
-          <Label x={G.counter.x} y={G.counter.y} size={TY.counter.size} weight={TY.counter.weight} spacing={TY.counter.letterSpacing} color={colors.cream}>{formatClock(limit.remainingSec)}</Label>
-          <Label x={G.tip.x} y={G.tip.y} center size={TY.tip.size} weight={TY.tip.weight} color={colors.cream}>touch the heart to start</Label>
+          <Label x={G.counter.x} y={G.counter.y} size={TY.counter.size} weight={TY.counter.weight} spacing={TY.counter.letterSpacing} color={colors.cream} anim={limitCounterStyle} testID="limit-counter">
+            {formatClock(limit.remainingSec)}
+          </Label>
+          {limitTip ? <Label x={G.tip.x} y={G.tip.y} center size={TY.tip.size} weight={TY.tip.weight} color={colors.cream} anim={limitTipStyle} testID="limit-tip">{limitTip}</Label> : null}
         </Animated.View>
 
         {/* arrivée dans focus */}
@@ -144,8 +173,10 @@ export default function Scene({ t, limit, focus }) {
             {`FOCUS  ·  NO LESS THAN ${minutesOf(focus.durationSec)} MIN`}
           </Label>
           <Label x={G.activity.x} y={G.activity.y} size={TY.activity.size} weight={TY.activity.weight} spacing={TY.activity.letterSpacing} color={colors.ink}>{act}</Label>
-          <Label x={G.counter.x} y={G.counter.y} size={TY.counter.size} weight={TY.counter.weight} spacing={TY.counter.letterSpacing} color={colors.ink}>{formatClock(focus.remainingSec)}</Label>
-          <Label x={G.tip.x} y={G.tip.y} center size={TY.tip.size} weight={TY.tip.weight} color={colors.inkSoft}>touch the heart to start</Label>
+          <Label x={G.counter.x} y={G.counter.y} size={TY.counter.size} weight={TY.counter.weight} spacing={TY.counter.letterSpacing} color={colors.ink} anim={focusCounterStyle} testID="focus-counter">
+            {formatClock(focus.remainingSec)}
+          </Label>
+          {focusTip ? <Label x={G.tip.x} y={G.tip.y} center size={TY.tip.size} weight={TY.tip.weight} color={colors.inkSoft} anim={focusTipStyle} testID="focus-tip">{focusTip}</Label> : null}
         </Animated.View>
       </View>
     </View>

@@ -1,22 +1,30 @@
 // src/ui/SignatureScreen.jsx — la scène et le glissement (lot 3).
 // Le doigt à droite mène à limit, à gauche à focus ; en sens inverse, retour à l'accueil.
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useSession } from '../engine/SessionsProvider';
+import { ensureNotificationPermission, useSession } from '../engine/SessionsProvider';
 import haptics from '../utils/haptics';
 import Scene from './Scene';
 import { clamp, decideSnap } from './morph';
 import { colors } from './tokens';
+import { focusRadius, hitTarget, limitRadius, toFrame } from './sessionGeometry';
+import useSessionRadius from './useSessionRadius';
+import useStartedCount from './useStartedCount';
 
 const SNAP_MS = 300;
 
 export default function SignatureScreen({ onWorldChange }) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const limit = useSession('limit');
   const focus = useSession('focus');
+
+  const tips = useStartedCount();
+  const busy = useRef(false);
+  const limitR = useSessionRadius(limit.session, limit.progress, limitRadius);
+  const focusR = useSessionRadius(focus.session, focus.progress, focusRadius);
 
   const t = useSharedValue(0);
   const world = useSharedValue(0); // état validé : -1 focus, 0 accueil, 1 limit
@@ -28,7 +36,50 @@ export default function SignatureScreen({ onWorldChange }) {
     if (onWorldChange) {onWorldChange(w === 1 ? 'limit' : w === -1 ? 'focus' : null);}
   }, [onWorldChange]);
 
+  // Le cœur est la seule commande : repos → lance, en marche → pause, pause → reprend,
+  // fin → repos. En pause, « reset » (sous le cœur) ramène au repos.
+  // Le geste garde sa première fermeture : on lit toujours l'état frais par la ref.
+  const latest = useRef(null);
+  latest.current = { limit, focus, tips, width, height };
+  const onTap = useCallback(async (x, y, w) => {
+    const { limit: lim, focus: foc, tips, width, height } = latest.current;
+    const hook = w === 1 ? lim : w === -1 ? foc : null;
+    if (!hook || !hook.ready || !tips.loaded || busy.current) {return;}
+    const f = toFrame(x, y, width, height);
+    const status = hook.session.status;
+    const target = hitTarget(f.x, f.y, status);
+    if (!target) {return;}
+    haptics.impact('light');
+    if (target === 'reset') {
+      hook.reset();
+    } else if (status === 'idle') {
+      busy.current = true;
+      try {
+        if (tips.getCount() === 0) {await ensureNotificationPermission();}
+        tips.increment();
+        hook.start();
+      } finally {
+        busy.current = false;
+      }
+    } else if (status === 'running') {
+      hook.pause();
+    } else if (status === 'paused') {
+      hook.resume();
+    } else if (status === 'finished') {
+      hook.reset();
+    }
+  }, []);
+
+  const tap = Gesture.Tap()
+    .withTestId('heart-tap')
+    .maxDistance(12)
+    .onEnd((e, success) => {
+      if (success === false || world.value === 0) {return;}
+      runOnJS(onTap)(e.x, e.y, world.value);
+    });
+
   const pan = Gesture.Pan()
+    .withTestId('world-pan')
     .activeOffsetX([-10, 10])
     .failOffsetY([-40, 40])
     .onStart(() => {
@@ -49,12 +100,20 @@ export default function SignatureScreen({ onWorldChange }) {
     });
 
   return (
-    <GestureDetector gesture={pan}>
+    <GestureDetector gesture={Gesture.Simultaneous(pan, tap)}>
       <View style={styles.root} testID="signature-root">
         <Scene
           t={t}
-          limit={{ durationSec: limit.session.durationSec, remainingSec: limit.remainingSec }}
-          focus={{ durationSec: focus.session.durationSec, remainingSec: focus.remainingSec }}
+          limitR={limitR}
+          focusR={focusR}
+          limit={{
+            durationSec: limit.session.durationSec, remainingSec: limit.remainingSec,
+            status: limit.session.status, startedCount: tips.count,
+          }}
+          focus={{
+            durationSec: focus.session.durationSec, remainingSec: focus.remainingSec,
+            status: focus.session.status, startedCount: tips.count,
+          }}
         />
       </View>
     </GestureDetector>

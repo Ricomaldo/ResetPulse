@@ -30,6 +30,7 @@ const SessionsContext = createContext(null);
 export function SessionsProvider({ children }) {
   const [sessions, setSessions] = useState(initialSessions);
   const [now, setNow] = useState(() => Date.now());
+  const [ready, setReady] = useState(false);
   const sessionsRef = useRef(sessions);
   const readyRef = useRef(false);
   // Par monde : promesse de l'id de la notification programmée (annulable même
@@ -107,6 +108,7 @@ export function SessionsProvider({ children }) {
       });
       readyRef.current = true;
       commit(next);
+      setReady(true);
     })();
     return () => { cancelled = true; };
   }, [commit]);
@@ -166,7 +168,7 @@ export function SessionsProvider({ children }) {
   }, [act]);
 
   const value = {
-    sessions, now, anyRunning, start, pause, resume, reset, setDuration,
+    sessions, now, ready, anyRunning, start, pause, resume, reset, setDuration,
   };
   return <SessionsContext.Provider value={value}>{children}</SessionsContext.Provider>;
 }
@@ -186,6 +188,7 @@ export function useSession(world) {
     reset: () => ctx.reset(world),
     setDuration: (sec) => ctx.setDuration(world, sec),
     anyRunning: ctx.anyRunning,
+    ready: ctx.ready,
   };
 }
 
