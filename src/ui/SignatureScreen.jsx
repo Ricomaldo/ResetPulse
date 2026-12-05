@@ -1,13 +1,16 @@
 // src/ui/SignatureScreen.jsx — la scène et le glissement (lot 3).
 // Le doigt à droite mène à limit, à gauche à focus ; en sens inverse, retour à l'accueil.
 
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS, useSharedValue, withTiming } from 'react-native-reanimated';
 import { ensureNotificationPermission, useSession } from '../engine/SessionsProvider';
 import haptics from '../utils/haptics';
 import Scene from './Scene';
+import Sheet from './Sheet';
+import useActivities from './useActivities';
+import { minutesOf } from './format';
 import { clamp, decideSnap } from './morph';
 import { colors } from './tokens';
 import { focusRadius, hitTarget, limitRadius, toFrame } from './sessionGeometry';
@@ -22,6 +25,8 @@ export default function SignatureScreen({ onWorldChange }) {
   const focus = useSession('focus');
 
   const tips = useStartedCount();
+  const { activities, setActivity } = useActivities();
+  const [sheet, setSheet] = useState(null); // { kind: 'minutes' | 'activity', world }
   const busy = useRef(false);
   const limitR = useSessionRadius(limit.session, limit.progress, limitRadius);
   const focusR = useSessionRadius(focus.session, focus.progress, focusRadius);
@@ -50,7 +55,9 @@ export default function SignatureScreen({ onWorldChange }) {
     const target = hitTarget(f.x, f.y, status);
     if (!target) {return;}
     haptics.impact('light');
-    if (target === 'reset') {
+    if (target === 'minutes' || target === 'activity') {
+      setSheet({ kind: target, world: w === 1 ? 'limit' : 'focus' });
+    } else if (target === 'reset') {
       hook.reset();
     } else if (status === 'idle') {
       busy.current = true;
@@ -73,6 +80,7 @@ export default function SignatureScreen({ onWorldChange }) {
   const tap = Gesture.Tap()
     .withTestId('heart-tap')
     .maxDistance(12)
+    .enabled(!sheet)
     .onEnd((e, success) => {
       if (success === false || world.value === 0) {return;}
       runOnJS(onTap)(e.x, e.y, world.value);
@@ -80,6 +88,7 @@ export default function SignatureScreen({ onWorldChange }) {
 
   const pan = Gesture.Pan()
     .withTestId('world-pan')
+    .enabled(!sheet)
     .activeOffsetX([-10, 10])
     .failOffsetY([-40, 40])
     .onStart(() => {
@@ -108,13 +117,25 @@ export default function SignatureScreen({ onWorldChange }) {
           focusR={focusR}
           limit={{
             durationSec: limit.session.durationSec, remainingSec: limit.remainingSec,
-            status: limit.session.status, startedCount: tips.count,
+            status: limit.session.status, startedCount: tips.count, activity: activities.limit,
           }}
           focus={{
             durationSec: focus.session.durationSec, remainingSec: focus.remainingSec,
-            status: focus.session.status, startedCount: tips.count,
+            status: focus.session.status, startedCount: tips.count, activity: activities.focus,
           }}
         />
+        {sheet ? (
+          <Sheet
+            key={sheet.kind + sheet.world}
+            kind={sheet.kind}
+            world={sheet.world}
+            minutes={minutesOf((sheet.world === 'limit' ? limit : focus).session.durationSec)}
+            activity={activities[sheet.world]}
+            onMinutes={(min) => (sheet.world === 'limit' ? limit : focus).setDuration(min * 60)}
+            onActivity={(a) => setActivity(sheet.world, a)}
+            onClose={() => setSheet(null)}
+          />
+        ) : null}
       </View>
     </GestureDetector>
   );

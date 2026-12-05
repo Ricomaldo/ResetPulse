@@ -4,7 +4,7 @@
 // Textes : calques RN dans le même repère (position/opacité animées sans risque).
 
 import React from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   useAnimatedProps, useAnimatedStyle, useDerivedValue, useSharedValue,
 } from 'react-native-reanimated';
@@ -15,12 +15,31 @@ import { formatClock, minutesOf } from './format';
 import { counterColor, outlineColor, tipColor, tipText } from './sessionGeometry';
 import { DEFAULT_ACTIVITY } from '../config/activity';
 
+const LIMIT_PREFIX = 'LIMIT  ·  NO MORE THAN ';
+const FOCUS_PREFIX = 'FOCUS  ·  NO LESS THAN ';
+
 const ACircle = Animated.createAnimatedComponent(Circle);
 const APath = Animated.createAnimatedComponent(Path);
 
 // Le haut d'une boîte de texte RN pour qu'une ligne de base tombe à y (police système).
 const BASELINE = 0.955;
 const BOX = 400;
+
+// Au repos : « NN MIN » en encre, pointillé dessous, posé pile sur la ligne du haut
+// (même texte, le préfixe est transparent).
+function RestMinutes({ prefix, minutes }) {
+  return (
+    <Label
+      x={G.topLine.x} y={G.topLine.y} size={TY.topLine.size} weight={TY.topLine.weight}
+      spacing={TY.topLine.letterSpacing} color={colors.ink} testID="rest-minutes"
+    >
+      <Text style={{ color: 'transparent' }}>{prefix}</Text>
+      <Text style={{ textDecorationLine: 'underline', textDecorationStyle: 'dotted', textDecorationColor: colors.ink }}>
+        {`${minutes} MIN`}
+      </Text>
+    </Label>
+  );
+}
 
 function Label({ x, y, size, weight, spacing = 0, color, center, opacity, children, anim, testID }) {
   const style = {
@@ -106,7 +125,8 @@ export default function Scene({ t, limit, focus, limitR, focusR }) {
   const focusArrivalStyle = useAnimatedStyle(() => ({ opacity: m.value.focusArrivalOpacity }));
 
   const w = G.world;
-  const act = `${DEFAULT_ACTIVITY.emoji} ${DEFAULT_ACTIVITY.label}`;
+  const limitAct = limit.activity || DEFAULT_ACTIVITY;
+  const focusAct = focus.activity || DEFAULT_ACTIVITY;
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" testID="scene">
@@ -158,9 +178,10 @@ export default function Scene({ t, limit, focus, limitR, focusR }) {
         {/* arrivée dans limit */}
         <Animated.View style={[StyleSheet.absoluteFill, limitArrivalStyle]} pointerEvents="none" testID="limit-arrival">
           <Label x={G.topLine.x} y={G.topLine.y} size={TY.topLine.size} weight={TY.topLine.weight} spacing={TY.topLine.letterSpacing} color={colors.inkSoft}>
-            {`LIMIT  ·  NO MORE THAN ${minutesOf(limit.durationSec)} MIN`}
+            {`${LIMIT_PREFIX}${minutesOf(limit.durationSec)} MIN`}
           </Label>
-          <Label x={G.activity.x} y={G.activity.y} size={TY.activity.size} weight={TY.activity.weight} spacing={TY.activity.letterSpacing} color={colors.ink}>{act}</Label>
+          {limitStatus === 'idle' ? <RestMinutes prefix={LIMIT_PREFIX} minutes={minutesOf(limit.durationSec)} /> : null}
+          <Label x={G.activity.x} y={G.activity.y} size={TY.activity.size} weight={TY.activity.weight} spacing={TY.activity.letterSpacing} color={colors.ink}>{`${limitAct.emoji} ${limitAct.label}`}</Label>
           <Label x={G.counter.x} y={G.counter.y} size={TY.counter.size} weight={limitStatus === 'finished' ? '800' : TY.counter.weight} spacing={TY.counter.letterSpacing} color={colors.cream} anim={limitCounterStyle} testID="limit-counter">
             {limitStatus === 'finished' ? 'held.' : formatClock(limit.remainingSec)}
           </Label>
@@ -170,9 +191,10 @@ export default function Scene({ t, limit, focus, limitR, focusR }) {
         {/* arrivée dans focus */}
         <Animated.View style={[StyleSheet.absoluteFill, focusArrivalStyle]} pointerEvents="none" testID="focus-arrival">
           <Label x={G.topLine.x} y={G.topLine.y} size={TY.topLine.size} weight={TY.topLine.weight} spacing={TY.topLine.letterSpacing} color={colors.inkSoft}>
-            {`FOCUS  ·  NO LESS THAN ${minutesOf(focus.durationSec)} MIN`}
+            {`${FOCUS_PREFIX}${minutesOf(focus.durationSec)} MIN`}
           </Label>
-          <Label x={G.activity.x} y={G.activity.y} size={TY.activity.size} weight={TY.activity.weight} spacing={TY.activity.letterSpacing} color={colors.ink}>{act}</Label>
+          {focusStatus === 'idle' ? <RestMinutes prefix={FOCUS_PREFIX} minutes={minutesOf(focus.durationSec)} /> : null}
+          <Label x={G.activity.x} y={G.activity.y} size={TY.activity.size} weight={TY.activity.weight} spacing={TY.activity.letterSpacing} color={colors.ink}>{`${focusAct.emoji} ${focusAct.label}`}</Label>
           <Label x={G.counter.x} y={G.counter.y} size={TY.counter.size} weight={focusStatus === 'finished' ? '800' : TY.counter.weight} spacing={TY.counter.letterSpacing} color={colors.ink} anim={focusCounterStyle} testID="focus-counter">
             {focusStatus === 'finished' ? 'held.' : formatClock(focus.remainingSec)}
           </Label>

@@ -68,8 +68,19 @@ export function fromFrame(fx, fy, width, height) {
   return { x: fx * s + (width - REF.width * s) / 2, y: fy * s + (height - REF.height * s) / 2 };
 }
 
-// Où tombe le toucher ? 'heart' | 'reset' | null.
+// Au repos seulement : « NN MIN » dans la ligne du haut et la ligne d'activité.
+// Le préfixe de la ligne du haut (« LIMIT  ·  NO MORE THAN ») finit vers x = 238 sur la maquette.
+export const MINUTES_HIT = { x0: 226, x1: 340, y0: 100, y1: 136 };
+export const ACTIVITY_HIT = { x0: 20, x1: 300, y0: 136, y1: 182 };
+
+// Où tombe le toucher ? 'heart' | 'reset' | 'minutes' | 'activity' | null.
 export function hitTarget(fx, fy, status) {
+  if (status === 'idle') {
+    const m = MINUTES_HIT;
+    const a = ACTIVITY_HIT;
+    if (fx >= m.x0 && fx <= m.x1 && fy >= m.y0 && fy <= m.y1) {return 'minutes';}
+    if (fx >= a.x0 && fx <= a.x1 && fy >= a.y0 && fy <= a.y1) {return 'activity';}
+  }
   const dx = fx - G.world.cx;
   const dy = fy - G.world.cy;
   if (dx * dx + dy * dy <= HEART_HIT_R * HEART_HIT_R) {return 'heart';}
