@@ -5,8 +5,11 @@ import React, { useCallback, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS, useSharedValue, withTiming } from 'react-native-reanimated';
-import { ensureNotificationPermission, useSession } from '../engine/SessionsProvider';
+import * as AlternateIcons from 'expo-alternate-app-icons';
+import { ensureNotificationPermission, useDayLog, useSession } from '../engine/SessionsProvider';
 import haptics from '../utils/haptics';
+import logger from '../utils/logger';
+import { chooseAppIcon, currentAppIconName } from './appIcons';
 import Scene from './Scene';
 import Sheet from './Sheet';
 import useActivities from './useActivities';
@@ -23,10 +26,11 @@ export default function SignatureScreen({ onWorldChange }) {
   const { width, height } = useWindowDimensions();
   const limit = useSession('limit');
   const focus = useSession('focus');
+  const dayLog = useDayLog();
 
   const tips = useStartedCount();
   const { activities, setActivity } = useActivities();
-  const [sheet, setSheet] = useState(null); // { kind: 'minutes' | 'activity', world }
+  const [sheet, setSheet] = useState(null); // { kind: 'minutes' | 'activity', world } | { kind: 'icon' }
   const busy = useRef(false);
   const limitR = useSessionRadius(limit.session, limit.progress, limitRadius);
   const focusR = useSessionRadius(focus.session, focus.progress, focusRadius);
@@ -48,6 +52,14 @@ export default function SignatureScreen({ onWorldChange }) {
   latest.current = { limit, focus, tips, width, height };
   const onTap = useCallback(async (x, y, w) => {
     const { limit: lim, focus: foc, tips, width, height } = latest.current;
+    if (w === 0) {
+      const g = toFrame(x, y, width, height);
+      if (hitTarget(g.x, g.y, 'home') === 'settings') {
+        haptics.impact('light');
+        setSheet({ kind: 'icon', world: null });
+      }
+      return;
+    }
     const hook = w === 1 ? lim : w === -1 ? foc : null;
     if (!hook || !hook.ready || !tips.loaded || busy.current) {return;}
     const f = toFrame(x, y, width, height);
@@ -82,7 +94,7 @@ export default function SignatureScreen({ onWorldChange }) {
     .maxDistance(12)
     .enabled(!sheet)
     .onEnd((e, success) => {
-      if (success === false || world.value === 0) {return;}
+      if (success === false) {return;}
       runOnJS(onTap)(e.x, e.y, world.value);
     });
 
@@ -119,6 +131,7 @@ export default function SignatureScreen({ onWorldChange }) {
             durationSec: limit.session.durationSec, remainingSec: limit.remainingSec,
             status: limit.session.status, startedCount: tips.count, activity: activities.limit,
           }}
+          dayLog={dayLog}
           focus={{
             durationSec: focus.session.durationSec, remainingSec: focus.remainingSec,
             status: focus.session.status, startedCount: tips.count, activity: activities.focus,
@@ -129,10 +142,12 @@ export default function SignatureScreen({ onWorldChange }) {
             key={sheet.kind + sheet.world}
             kind={sheet.kind}
             world={sheet.world}
-            minutes={minutesOf((sheet.world === 'limit' ? limit : focus).session.durationSec)}
-            activity={activities[sheet.world]}
+            minutes={sheet.world ? minutesOf((sheet.world === 'limit' ? limit : focus).session.durationSec) : 0}
+            activity={sheet.world ? activities[sheet.world] : null}
             onMinutes={(min) => (sheet.world === 'limit' ? limit : focus).setDuration(min * 60)}
             onActivity={(a) => setActivity(sheet.world, a)}
+            currentIcon={currentAppIconName(AlternateIcons)}
+            onIcon={(icon) => chooseAppIcon(icon.name, AlternateIcons, (m, d) => logger.warn(m, d))}
             onClose={() => setSheet(null)}
           />
         ) : null}

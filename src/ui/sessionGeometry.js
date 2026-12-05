@@ -73,8 +73,17 @@ export function fromFrame(fx, fy, width, height) {
 export const MINUTES_HIT = { x0: 226, x1: 340, y0: 100, y1: 136 };
 export const ACTIVITY_HIT = { x0: 20, x1: 300, y0: 136, y1: 182 };
 
-// Où tombe le toucher ? 'heart' | 'reset' | 'minutes' | 'activity' | null.
+// Le rond des réglages (accueil) : zone généreuse autour du cercle de 10 pt.
+export const SETTINGS_HIT_R = 30;
+
+// Où tombe le toucher ? 'heart' | 'reset' | 'minutes' | 'activity' | 'settings' | null.
+// status 'home' : l'accueil (aucune séance affichée) — seul le rond des réglages répond.
 export function hitTarget(fx, fy, status) {
+  if (status === 'home') {
+    const ddx = fx - G.settings.cx;
+    const ddy = fy - G.settings.cy;
+    return ddx * ddx + ddy * ddy <= SETTINGS_HIT_R * SETTINGS_HIT_R ? 'settings' : null;
+  }
   if (status === 'idle') {
     const m = MINUTES_HIT;
     const a = ACTIVITY_HIT;

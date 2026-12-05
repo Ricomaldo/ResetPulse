@@ -67,44 +67,12 @@
         "expo-alternate-app-icons",
         [
           {
-            "name": "BoulesMenthe",
-            "ios": "./assets/app-icons-alt/BoulesMenthe.png"
+            "name": "Vert",
+            "ios": "./assets/app-icons-alt/BoulesVert.png"
           },
           {
-            "name": "BoulesMoutarde",
-            "ios": "./assets/app-icons-alt/BoulesMoutarde.png"
-          },
-          {
-            "name": "BoulesViolet",
-            "ios": "./assets/app-icons-alt/BoulesViolet.png"
-          },
-          {
-            "name": "BoulesRose",
-            "ios": "./assets/app-icons-alt/BoulesRose.png"
-          },
-          {
-            "name": "BoulesNoirBlanc",
-            "ios": "./assets/app-icons-alt/BoulesNoirBlanc.png"
-          },
-          {
-            "name": "OndesSauge",
-            "ios": "./assets/app-icons-alt/OndesSauge.png"
-          },
-          {
-            "name": "OndesForet",
-            "ios": "./assets/app-icons-alt/OndesForet.png"
-          },
-          {
-            "name": "OndesCreme",
-            "ios": "./assets/app-icons-alt/OndesCreme.png"
-          },
-          {
-            "name": "OndesNoirBlanc",
-            "ios": "./assets/app-icons-alt/OndesNoirBlanc.png"
-          },
-          {
-            "name": "Heritage30",
-            "ios": "./assets/app-icons-alt/Heritage30.png"
+            "name": "Orange",
+            "ios": "./assets/app-icons-alt/BoulesOrange.png"
           }
         ]
       ]

@@ -8,7 +8,9 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS, useAnimatedStyle, useSharedValue, withTiming,
 } from 'react-native-reanimated';
+import Svg, { Circle, Rect } from 'react-native-svg';
 import { ACTIVITIES } from '../config/activities';
+import { APP_ICONS, BALLS } from './appIcons';
 import { colors, REF } from './tokens';
 
 export const SHEET_TOP = 352;
@@ -23,7 +25,58 @@ const WHEEL_PAD = (WHEEL_H - MINUTE_ITEM) / 2;
 const WORLD = {
   limit: { bg: colors.limitDeep, minutes: 'NO MORE THAN' },
   focus: { bg: colors.focusDeep, minutes: 'NO LESS THAN' },
+  home: { bg: colors.ink }, // l'accueil est neutre
 };
+
+function IconPreview({ icon, size }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 1 1">
+      <Rect x={0} y={0} width={1} height={1} rx={0.225} fill={icon.bg} />
+      {BALLS.map((b, i) => <Circle key={i} cx={b.cx} cy={b.cy} r={b.r} fill={colors.ink} />)}
+    </Svg>
+  );
+}
+
+// currentName : nom de l'icône active (null = crème, l'icône de base).
+function Icons({ currentName, onIcon }) {
+  return (
+    <>
+      {APP_ICONS.map((icon, i) => {
+        const cx = 80 + i * 121;
+        const cy = 478;
+        const on = icon.name === (currentName || null);
+        const size = on ? 96 : 84;
+        return (
+          <Pressable
+            key={icon.key}
+            testID={`icon-${icon.key}`}
+            accessibilityState={{ selected: on }}
+            onPress={() => onIcon(icon)}
+            style={[styles.gridItem, { left: cx - 60, top: cy - 44 - SHEET_TOP }]}
+          >
+            <View style={styles.discBox}>
+              <View
+                style={{
+                  width: size + 8, height: size + 8, borderRadius: (size + 8) * 0.225,
+                  alignItems: 'center', justifyContent: 'center',
+                  borderWidth: 2, borderColor: on ? colors.cream : 'transparent',
+                }}
+              >
+                <IconPreview icon={icon} size={size} />
+              </View>
+            </View>
+            <Text
+              style={[styles.gridLabel, { fontWeight: on ? '800' : '600', opacity: on ? 1 : 0.75 }]}
+              numberOfLines={1}
+            >
+              {icon.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </>
+  );
+}
 
 // Interpolation par paliers, bornée (worklet).
 function ramp(d, a, b, c, e) {
@@ -120,8 +173,10 @@ function Grid({ activity, onActivity }) {
   );
 }
 
-// kind : 'minutes' | 'activity' ; world : 'limit' | 'focus'
-export default function Sheet({ kind, world, minutes, activity, onMinutes, onActivity, onClose }) {
+// kind : 'minutes' | 'activity' | 'icon' ; world : 'limit' | 'focus' (ignoré pour 'icon', neutre)
+export default function Sheet({
+  kind, world, minutes, activity, onMinutes, onActivity, currentIcon, onIcon, onClose,
+}) {
   const { width, height } = useWindowDimensions();
   const s = Math.max(width / REF.width, height / REF.height);
   const ox = (width - REF.width * s) / 2;
@@ -166,11 +221,16 @@ export default function Sheet({ kind, world, minutes, activity, onMinutes, onAct
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   const dimStyle = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, y.value / SHEET_H) }));
 
-  const w = WORLD[world];
+  const choseIcon = useCallback((icon) => {
+    onIcon(icon);
+    requestClose();
+  }, [onIcon, requestClose]);
+
+  const w = WORLD[kind === 'icon' ? 'home' : world];
   const header = (
     <>
       <View style={styles.grabber} />
-      <Text style={styles.label}>{kind === 'minutes' ? w.minutes : 'WHAT FOR'}</Text>
+      <Text style={styles.label}>{kind === 'minutes' ? w.minutes : kind === 'icon' ? 'APP ICON' : 'WHAT FOR'}</Text>
     </>
   );
 
@@ -189,7 +249,9 @@ export default function Sheet({ kind, world, minutes, activity, onMinutes, onAct
       <GestureDetector gesture={pan}>
         <View style={StyleSheet.absoluteFill} testID="sheet-header">
           {header}
-          <Grid activity={activity} onActivity={choose} />
+          {kind === 'icon'
+            ? <Icons currentName={currentIcon} onIcon={choseIcon} />
+            : <Grid activity={activity} onActivity={choose} />}
         </View>
       </GestureDetector>
     );
