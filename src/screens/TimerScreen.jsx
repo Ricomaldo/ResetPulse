@@ -57,7 +57,7 @@ import { useModalStack } from '../contexts/ModalStackContext';
 import { getPaletteInfo, getAllPalettes, TIMER_PALETTES } from '../config/timer-palettes';
 import { getAllActivities } from '../config/activities';
 import { ENOW_ROW_ALL_ACTIVITIES, ENOW_HEART, ENOW_SWIPE_LOCK_IN_SESSION } from '../config/enow-sketch';
-import ModeZone, { MODE_ZONE_HEIGHT } from '../components/home/ModeZone';
+import ModeZone from '../components/home/ModeZone';
 import { getSoundById } from '../config/sounds';
 import { pickDistraction } from '../components/dial/movements/pickDistraction';
 import { pickVariant } from '../components/dial/movements/movements';
@@ -1063,6 +1063,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
       if (
         prev.running === timer.running &&
         prev.remaining === timer.remaining &&
+        prev.isPaused === timer.isPaused && // 05/12 : pause → repos au même temps restant
         prev.isCompleted === timer.isCompleted &&
         prev.displayMessage === timer.displayMessage
       ) {
@@ -1876,10 +1877,10 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
     completionMessageWrap: {
       justifyContent: 'center',
       marginBottom: theme.spacing.sm,
-      // T3-4 : hauteur d'un preset (le slot les porte au repos), plus la
-      // réserve de deux lignes (message + invitation) : le cadran au centre
-      // de l'écran laisse juste la place de la barre au-dessus du volet.
-      minHeight: rs(46, 'min'),
+      // 05/12 : les presets sont partis ; la hauteur du reset (ou d'une ligne
+      // de message) suffit, pour laisser les couleurs, le compteur et la pill
+      // tenir sous le cadran.
+      minHeight: rs(30, 'min'),
     },
     breatheInvitationText: {
       color: theme.colors.textSecondary,
@@ -2095,6 +2096,10 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
   const sideBandW = Math.max(0, (plateauSize.w - dialCircle) / 2);
   // Portrait (04/12 nuit) : les bandes au-dessus et au-dessous du cadre du rond.
   const bandH = Math.max(0, (plateauSize.h - dialZoneHeight) / 2);
+  // Portrait (05/12) : sous le cadran, le slot (message de fin, reset en pause)
+  // garde sa place ; les couleurs et le compteur se posent juste dessous, la
+  // pill de la zone des boutons en bas.
+  const belowSlotH = rs(30, 'min') + theme.spacing.sm;
 
 
   return (
@@ -2267,7 +2272,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
               </View>
             </View>
             <View
-              style={[styles.stripBox, isLandscape ? { right: 0, top: 0, bottom: 0, width: sideBandW } : { left: 0, right: 0, bottom: 0, height: bandH, paddingBottom: MODE_ZONE_HEIGHT }]}
+              style={[styles.stripBox, isLandscape ? { right: 0, top: 0, bottom: 0, width: sideBandW } : { left: 0, right: 0, bottom: 0, height: bandH, justifyContent: 'flex-start', paddingTop: belowSlotH }]}
               pointerEvents="box-none"
             >
               <View testID="strip.colors" pointerEvents="box-none">

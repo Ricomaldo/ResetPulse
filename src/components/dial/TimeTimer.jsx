@@ -131,7 +131,9 @@ export default function TimeTimer({
     if (onTimerRef) {
       onTimerRef(timerRef.current);
     }
-  }, [onTimerRef, timer.running, timer.remaining, timer.isCompleted, timer.displayMessage]);
+    // isPaused (05/12) : la pause remise au repos au même temps restant (roue en
+    // pause, reset) doit aussi atteindre l'écran — la pill et le reset en dépendent.
+  }, [onTimerRef, timer.running, timer.remaining, timer.isPaused, timer.isCompleted, timer.displayMessage]);
 
   // Pass dial ref to parent (pass .current directly)
   useEffect(() => {
