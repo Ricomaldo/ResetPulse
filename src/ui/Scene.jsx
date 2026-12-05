@@ -1,0 +1,153 @@
+// src/ui/Scene.jsx — l'accueil et l'arrivée des deux mondes, une seule scène pilotée par t.
+// t (valeur partagée) ∈ [-1, 1] : 0 accueil, +1 limit, -1 focus. Voir morph.js.
+// Formes : react-native-svg dans le repère 402 × 874 des maquettes (slice).
+// Textes : calques RN dans le même repère (position/opacité animées sans risque).
+
+import React from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedProps, useAnimatedStyle, useDerivedValue } from 'react-native-reanimated';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { colors, geometry as G, REF, typography as TY } from './tokens';
+import { morph } from './morph';
+import { formatClock, minutesOf } from './format';
+import { DEFAULT_ACTIVITY } from '../config/activity';
+
+const ACircle = Animated.createAnimatedComponent(Circle);
+const APath = Animated.createAnimatedComponent(Path);
+
+// Le haut d'une boîte de texte RN pour qu'une ligne de base tombe à y (police système).
+const BASELINE = 0.955;
+const BOX = 400;
+
+function Label({ x, y, size, weight, spacing = 0, color, center, opacity, children, anim, testID }) {
+  const style = {
+    position: 'absolute',
+    left: center ? x - BOX / 2 : x,
+    top: y - size * BASELINE,
+    width: BOX,
+    fontSize: size,
+    lineHeight: Math.round(size * 1.2),
+    fontWeight: weight,
+    letterSpacing: spacing,
+    color,
+    textAlign: center ? 'center' : 'left',
+    opacity,
+  };
+  return (
+    <Animated.Text style={anim ? [style, anim] : style} numberOfLines={1} testID={testID}>
+      {children}
+    </Animated.Text>
+  );
+}
+
+export default function Scene({ t, limit, focus }) {
+  const { width, height } = useWindowDimensions();
+  const s = Math.max(width / REF.width, height / REF.height);
+  const ox = (width - REF.width * s) / 2;
+  const oy = (height - REF.height * s) / 2;
+
+  const m = useDerivedValue(() => morph(t.value));
+
+  const emberProps = useAnimatedProps(() => ({
+    cx: m.value.ember.cx, cy: m.value.ember.cy, r: m.value.ember.r, opacity: m.value.ember.opacity,
+  }));
+  const greenProps = useAnimatedProps(() => ({
+    cx: m.value.green.cx, cy: m.value.green.cy, r: m.value.green.r, opacity: m.value.green.opacity,
+  }));
+  const lensProps = useAnimatedProps(() => ({ d: m.value.lens.d, opacity: m.value.lens.opacity }));
+  const settingsProps = useAnimatedProps(() => ({ opacity: 0.5 * m.value.settingsOpacity }));
+  const limitHeartProps = useAnimatedProps(() => ({ opacity: m.value.limitHeartOpacity }));
+  const focusHeartProps = useAnimatedProps(() => ({ opacity: m.value.focusHeartOpacity }));
+  const focusLineProps = useAnimatedProps(() => ({ opacity: m.value.focusLineOpacity }));
+  const focusPaleProps = useAnimatedProps(() => ({ opacity: m.value.focusPaleOpacity }));
+
+  const helloStyle = useAnimatedStyle(() => ({ opacity: m.value.helloOpacity }));
+  const limitWordsStyle = useAnimatedStyle(() => ({
+    opacity: m.value.limitWords.opacity,
+    transform: [
+      { translateX: m.value.limitWords.x - G.home.limitWordX },
+      { translateY: m.value.limitWords.y - G.home.wordY },
+    ],
+  }));
+  const focusWordsStyle = useAnimatedStyle(() => ({
+    opacity: m.value.focusWords.opacity,
+    transform: [
+      { translateX: m.value.focusWords.x - G.home.focusWordX },
+      { translateY: m.value.focusWords.y - G.home.wordY },
+    ],
+  }));
+  const limitArrivalStyle = useAnimatedStyle(() => ({ opacity: m.value.limitArrivalOpacity }));
+  const focusArrivalStyle = useAnimatedStyle(() => ({ opacity: m.value.focusArrivalOpacity }));
+
+  const w = G.world;
+  const act = `${DEFAULT_ACTIVITY.emoji} ${DEFAULT_ACTIVITY.label}`;
+
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" testID="scene">
+      <Svg
+        style={StyleSheet.absoluteFill}
+        width="100%"
+        height="100%"
+        viewBox={`0 0 ${REF.width} ${REF.height}`}
+        preserveAspectRatio="xMidYMid slice"
+      >
+        <ACircle fill={colors.limit} animatedProps={emberProps} />
+        <ACircle fill={colors.focus} animatedProps={greenProps} />
+        <APath fill={colors.homeCenter} animatedProps={lensProps} />
+        {/* focus : la ligne à atteindre et le disque pâle */}
+        <ACircle cx={w.cx} cy={w.cy} r={w.focusLineR} fill="none" stroke={colors.focusDeep} strokeWidth={2} animatedProps={focusLineProps} />
+        <ACircle cx={w.cx} cy={w.cy} r={w.focusPaleR} fill={colors.focus} animatedProps={focusPaleProps} />
+        {/* les cœurs */}
+        <ACircle cx={w.cx} cy={w.cy} r={w.heartR} fill={colors.limitDeep} animatedProps={limitHeartProps} />
+        <ACircle cx={w.cx} cy={w.cy} r={w.heartR} fill={colors.focusDeep} animatedProps={focusHeartProps} />
+        {/* le rond des réglages (ne fait rien encore) */}
+        <ACircle
+          cx={G.settings.cx} cy={G.settings.cy} r={G.settings.r}
+          fill="none" stroke={colors.inkSoft} strokeWidth={2} animatedProps={settingsProps}
+        />
+      </Svg>
+
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute', left: ox, top: oy, width: REF.width, height: REF.height,
+          transform: [{ scale: s }], transformOrigin: '0% 0%',
+        }}
+      >
+        {/* accueil */}
+        <Label x={201} y={196} center size={TY.hello.size} weight={TY.hello.weight} spacing={TY.hello.letterSpacing} color={colors.ink} anim={helloStyle}>hello</Label>
+        <Label x={201} y={240} center size={TY.question.size} weight={TY.question.weight} color={colors.inkSoft} anim={helloStyle}>what do you want</Label>
+        <Label x={201} y={268} center size={TY.question.size} weight={TY.question.weight} color={colors.inkSoft} anim={helloStyle}>for your attention?</Label>
+
+        <Animated.View style={[StyleSheet.absoluteFill, limitWordsStyle]} pointerEvents="none">
+          <Label x={G.home.limitWordX} y={G.home.wordY} center size={TY.word.size} weight={TY.word.weight} spacing={TY.word.letterSpacing} color={colors.cream}>limit</Label>
+          <Label x={G.home.limitWordX} y={G.home.subWordY} center size={TY.subWord.size} weight={TY.subWord.weight} color={colors.cream} opacity={0.9}>no more</Label>
+        </Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, focusWordsStyle]} pointerEvents="none">
+          <Label x={G.home.focusWordX} y={G.home.wordY} center size={TY.word.size} weight={TY.word.weight} spacing={TY.word.letterSpacing} color={colors.cream}>focus</Label>
+          <Label x={G.home.focusWordX} y={G.home.subWordY} center size={TY.subWord.size} weight={TY.subWord.weight} color={colors.cream} opacity={0.9}>no less</Label>
+        </Animated.View>
+
+        {/* arrivée dans limit */}
+        <Animated.View style={[StyleSheet.absoluteFill, limitArrivalStyle]} pointerEvents="none" testID="limit-arrival">
+          <Label x={G.topLine.x} y={G.topLine.y} size={TY.topLine.size} weight={TY.topLine.weight} spacing={TY.topLine.letterSpacing} color={colors.inkSoft}>
+            {`LIMIT  ·  NO MORE THAN ${minutesOf(limit.durationSec)} MIN`}
+          </Label>
+          <Label x={G.activity.x} y={G.activity.y} size={TY.activity.size} weight={TY.activity.weight} spacing={TY.activity.letterSpacing} color={colors.ink}>{act}</Label>
+          <Label x={G.counter.x} y={G.counter.y} size={TY.counter.size} weight={TY.counter.weight} spacing={TY.counter.letterSpacing} color={colors.cream}>{formatClock(limit.remainingSec)}</Label>
+          <Label x={G.tip.x} y={G.tip.y} center size={TY.tip.size} weight={TY.tip.weight} color={colors.cream}>touch the heart to start</Label>
+        </Animated.View>
+
+        {/* arrivée dans focus */}
+        <Animated.View style={[StyleSheet.absoluteFill, focusArrivalStyle]} pointerEvents="none" testID="focus-arrival">
+          <Label x={G.topLine.x} y={G.topLine.y} size={TY.topLine.size} weight={TY.topLine.weight} spacing={TY.topLine.letterSpacing} color={colors.inkSoft}>
+            {`FOCUS  ·  NO LESS THAN ${minutesOf(focus.durationSec)} MIN`}
+          </Label>
+          <Label x={G.activity.x} y={G.activity.y} size={TY.activity.size} weight={TY.activity.weight} spacing={TY.activity.letterSpacing} color={colors.ink}>{act}</Label>
+          <Label x={G.counter.x} y={G.counter.y} size={TY.counter.size} weight={TY.counter.weight} spacing={TY.counter.letterSpacing} color={colors.ink}>{formatClock(focus.remainingSec)}</Label>
+          <Label x={G.tip.x} y={G.tip.y} center size={TY.tip.size} weight={TY.tip.weight} color={colors.inkSoft}>touch the heart to start</Label>
+        </Animated.View>
+      </View>
+    </View>
+  );
+}

@@ -3,7 +3,7 @@
     "name": "enow 4",
     "slug": "resetPulse",
     "version": "3.0.0",
-    "orientation": "default",
+    "orientation": "portrait",
     "icon": "./assets/icon-enow-marque.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
