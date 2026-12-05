@@ -56,7 +56,7 @@ import { usePremiumStatus } from '../hooks/usePremiumStatus';
 import { useModalStack } from '../contexts/ModalStackContext';
 import { getPaletteInfo, getAllPalettes, TIMER_PALETTES } from '../config/timer-palettes';
 import { getAllActivities } from '../config/activities';
-import { ENOW_ROW_ALL_ACTIVITIES, ENOW_HEART } from '../config/enow-sketch';
+import { ENOW_ROW_ALL_ACTIVITIES, ENOW_HEART, ENOW_SWIPE_LOCK_IN_SESSION } from '../config/enow-sketch';
 import { getSoundById } from '../config/sounds';
 import { pickDistraction } from '../components/dial/movements/pickDistraction';
 import { pickVariant } from '../components/dial/movements/movements';
@@ -129,6 +129,9 @@ const RegimePanel = React.memo(function RegimePanel({
   onTimer, onDialTap, onDialRef, onTimerComplete, onDurationCommit,
 }) {
   const handleTimer = useCallback((t) => onTimer(regime, t), [onTimer, regime]);
+  // Deux séances peuvent vivre ensemble (05/12) : une fin compte aussi dans le
+  // lieu qu'on ne regarde pas.
+  const handleComplete = useCallback(() => onTimerComplete(regime), [onTimerComplete, regime]);
   // Mémoïsé : pendant une séance, l'écran se redessine chaque seconde ; les
   // panneaux inactifs, eux, ne bougent pas.
   const contentStyle = useMemo(() => [
@@ -150,7 +153,7 @@ const RegimePanel = React.memo(function RegimePanel({
               onDialTap={active ? onDialTap : noop}
               onTimerRef={handleTimer}
               onDialRef={active ? onDialRef : noop}
-              onTimerComplete={active ? onTimerComplete : noop}
+              onTimerComplete={handleComplete}
               onDurationCommit={active ? onDurationCommit : noop}
               distraction={active ? distraction : null}
             />
@@ -1002,27 +1005,17 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
   // point de mesure `first_moment_started` (ADR-016 §6).
   // Garder l'écran allumé pendant que le temps défile (réglage du sas, 04/12 nuit).
   const { prefs: enowPrefs } = useEnowPrefs();
+  // Une séance qui tourne dans l'un des lieux, même celui qu'on ne regarde pas
+  // (deux séances ensemble, 05/12).
+  const [anyRunning, setAnyRunning] = useState(false);
+  const anyRunningRef = useRef(false);
   useEffect(() => {
-    if (snapshot.running && enowPrefs.keepAwake) {
+    if (anyRunning && enowPrefs.keepAwake) {
       activateKeepAwakeAsync('enow-session').catch(() => {});
     } else {
       deactivateKeepAwake('enow-session').catch(() => {});
     }
-  }, [snapshot.running, enowPrefs.keepAwake]);
-
-  // Une séance à la fois (T3-4) : lancer un régime remet au repos une séance
-  // laissée en pause dans un autre panneau.
-  useEffect(() => {
-    if (!snapshot.running) {
-      return;
-    }
-    Object.keys(panelTimersRef.current).forEach((r) => {
-      const other = panelTimersRef.current[r];
-      if (r !== regime && other && (other.isPaused || other.isCompleted)) {
-        other.resetTimer();
-      }
-    });
-  }, [snapshot.running]);
+  }, [anyRunning, enowPrefs.keepAwake]);
 
   useEffect(() => {
     if (snapshot.running && !hasCompletedFirstRunRef.current && !firstRun.hasSeenFirstRun) {
@@ -1115,6 +1108,13 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
     panelTimersRef.current[r] = timer;
     if (r === activeScreenRef.current) {
       handleTimerRef(timer);
+    }
+    // Seulement quand ça bascule, différé hors du rendu en cours (même raison
+    // que handleTimerRef).
+    const running = Object.values(panelTimersRef.current).some((t) => t?.running);
+    if (running !== anyRunningRef.current) {
+      anyRunningRef.current = running;
+      setTimeout(() => setAnyRunning(running), 0);
     }
   }, [handleTimerRef]);
   // Changement de panneau (geste, bouton, reset) : le minuteur du nouveau
@@ -1299,8 +1299,9 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
   // Verrou : pendant que le temps s'écoule, et sur une séance finie (on la
   // remet au repos d'un tap avant de partir — sinon ses effets de fin se
   // rejoueraient au retour). En pause, on glisse.
+  // 05/12 (Eric) : plus de verrou — on glisse aussi quand le temps tourne.
   useEffect(() => {
-    lockedSV.value = !!(snapshot.running || snapshot.isCompleted);
+    lockedSV.value = !!(ENOW_SWIPE_LOCK_IN_SESSION && (snapshot.running || snapshot.isCompleted));
   }, [snapshot.running, snapshot.isCompleted]);
   const navigateTo = useCallback((key) => {
     if (key === 'home') {
@@ -1396,7 +1397,7 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
   // 0) — jamais au stop/rembobinage manuel (tap pendant la séance), cf.
   // useTimer.js:150 (onCompleteRef appelé uniquement dans la branche
   // hasTriggeredCompletion, pas dans stopTimer).
-  const handleTimerComplete = useCallback(() => {
+  const handleTimerComplete = useCallback((doneRegime) => {
     // completedSessions vaut encore la valeur D'AVANT l'incrément ici (lu
     // depuis la closure) : 0 signifie que ce Moment est le tout premier
     // accompli de la vie de l'app — c'est le passage 0→1 (ADR-016 §6).
@@ -1407,8 +1408,9 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
     markMomentEvent(MOMENT_EVENTS.COMPLETION);
     // Même lecture que handleKeepMomentTap : la durée PLEINE de la séance
     // qui vient de finir (timerRef.current.duration, pas snapshot.remaining
-    // qui vaut 0 à la fin).
-    const duration = timerRef.current?.duration ?? currentDuration;
+    // qui vaut 0 à la fin) — celle du lieu qui vient de finir (05/12).
+    const doneTimer = (doneRegime && panelTimersRef.current[doneRegime]) || timerRef.current;
+    const duration = doneTimer?.duration ?? currentDuration;
     if (duration >= LONG_SESSION_THRESHOLD_SECONDS && !hadLongSession) {
       setHadLongSession(true);
     }
@@ -1964,6 +1966,24 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
   const pendingStartRef = useRef(null);
   const handleTopTimePress = useCallback(() => {
     const timer = timerRef.current;
+    // 05/12 (Eric) : en pause, la roue part du temps restant ; OK = la séance
+    // repart du nouveau temps. Pendant que le temps tourne, le compteur ne fait
+    // qu'afficher.
+    if (timer?.running) {
+      return;
+    }
+    if (timer?.isPaused) {
+      openDurationPicker({
+        initialSeconds: timer.remaining,
+        onConfirm: (seconds) => {
+          timerRef.current?.resetTimer();
+          markMomentEvent(MOMENT_EVENTS.RESET);
+          pendingStartRef.current = seconds;
+          setCurrentDuration(seconds);
+        },
+      });
+      return;
+    }
     // Accueil dédié : la roue sert au repos de l'outil ; la durée se verrouille
     // une fois la séance lancée (sauf ENOW_WHEEL_IN_SESSION).
     if (!ENOW_WHEEL_IN_SESSION) {
@@ -2220,13 +2240,13 @@ function TimerScreenContent({ regime, onHome, onOpenRegime, autoStart, launchId 
               </Animated.View>
               {/* Portrait : le compteur centré sous les couleurs ; il ne s'efface pas. */}
               {!isLandscape ? (
-                <TopTime seconds={topTimeSeconds} onPress={isTool && !inSession ? handleTopTimePress : null} />
+                <TopTime seconds={topTimeSeconds} onPress={isTool && !snapshot.running ? handleTopTimePress : null} />
               ) : null}
             </View>
             {/* Paysage : le compteur au-dessus des couleurs, en haut de la bande droite. */}
             {isLandscape ? (
               <View style={[styles.stripBox, styles.counterTopRight, { width: sideBandW }]} pointerEvents="box-none">
-                <TopTime seconds={topTimeSeconds} onPress={isTool && !inSession ? handleTopTimePress : null} />
+                <TopTime seconds={topTimeSeconds} onPress={isTool && !snapshot.running ? handleTopTimePress : null} />
               </View>
             ) : null}
           </>

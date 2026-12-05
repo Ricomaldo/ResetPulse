@@ -209,8 +209,9 @@ export const ENOW_ZEN = true;
 /** Durée d'affichage du message « mode zen » / « mode complet », en ms. */
 export const ENOW_ZEN_TOAST_MS = 2500;
 
-/** Swipe verrouillé pendant une séance (running / pause) ; on ne quitte que par reset en pause. */
-export const ENOW_SWIPE_LOCK_IN_SESSION = true;
+/** Swipe verrouillé pendant une séance ; false depuis le 05/12 (Eric) : on glisse
+ *  d'un lieu à l'autre quand le temps tourne — deux séances peuvent vivre ensemble. */
+export const ENOW_SWIPE_LOCK_IN_SESSION = false;
 
 /** Roue de durée au compteur autorisée en séance (T3-2) ; false = l'accueil seulement. */
 export const ENOW_WHEEL_IN_SESSION = false;
@@ -218,8 +219,9 @@ export const ENOW_WHEEL_IN_SESSION = false;
 /** En outil, la barre d'activité ne touche jamais la durée (rituels : activité, couleur, son seulement). */
 export const ENOW_TOOL_DURATION_LOCKED = true;
 
-/** Reset (visible en pause seulement) ramène à l'accueil, durée et activité conservées. */
-export const ENOW_RESET_GOES_HOME = true;
+/** Reset (visible en pause seulement) ramène à l'accueil ; false depuis le 05/12
+ *  (Eric) : le reset remet au repos, sans changer d'écran. */
+export const ENOW_RESET_GOES_HOME = false;
 
 /** Immersion auto (chrome effacé après 10 s) conservée ; elle n'affiche pas le message zen. */
 export const ENOW_IMMERSION_KEEP = true;

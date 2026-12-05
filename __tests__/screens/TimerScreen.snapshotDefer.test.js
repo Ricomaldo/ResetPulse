@@ -217,9 +217,11 @@ describe('TimerScreen — handleTimerRef casse la chaîne imbriquée (fix drag r
       capturedOnTimerRef(makeTimer({ running: true, remaining: 236 }));
     });
 
-    // Un seul différé en vol pour toute la rafale (cancel-and-replace) —
-    // jamais quatre setTimeout empilés en plus de la baseline.
-    expect(jest.getTimerCount()).toBe(timerCountBeforeBurst + 1);
+    // Un seul différé de snapshot en vol pour toute la rafale (cancel-and-replace) —
+    // jamais quatre setTimeout empilés en plus de la baseline. Le second est la
+    // bascule « une séance tourne » (écran allumé, deux séances, 05/12), armée une
+    // seule fois au premier tick running.
+    expect(jest.getTimerCount()).toBe(timerCountBeforeBurst + 2);
 
     await act(async () => {
       jest.runOnlyPendingTimers(); // plateau : l’accueil monté a ses minuteries en boucle (respiration, phrases)

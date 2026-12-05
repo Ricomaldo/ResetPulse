@@ -1,7 +1,7 @@
 /**
  * @fileoverview TimerScreen — régimes (03/12, T3-4) : le régime vient de
- * l'extérieur, libre = 3.0 (tool null, pas de reset), reset en pause rentre à
- * l'accueil, presets au repos partout ; l'accueil (régime null) est le centre
+ * l'extérieur, libre = 3.0 (tool null, pas de reset), reset en pause reste sur
+ * l'écran (05/12), presets au repos partout ; l'accueil (régime null) est le centre
  * de l'écran, barre au repos, tap sur un régime = lancement.
  */
 import React from 'react';
@@ -241,7 +241,7 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
     expect(capturedSketch.ENOW_SCREEN_TAPS).toBe(true);
   });
 
-  it('reset en pause rentre à l’accueil', async () => {
+  it('reset en pause : retour au repos, sans changer d’écran (05/12)', async () => {
     jest.useFakeTimers();
     const onHome = jest.fn();
     const r = await mount({ regime: 'limit', onHome });
@@ -255,7 +255,24 @@ describe('TimerScreen — régimes de l’accueil dédié', () => {
       reset.props.onPress();
     });
     expect(timer.resetTimer).toHaveBeenCalled();
-    expect(onHome).toHaveBeenCalledTimes(1);
+    expect(onHome).not.toHaveBeenCalled();
+    jest.useRealTimers();
+  });
+
+  it('le compteur : rien pendant que le temps tourne, la roue en pause (05/12)', async () => {
+    jest.useFakeTimers();
+    const r = await mount({ regime: 'limit', onHome: jest.fn() });
+    const counterPress = () => r.root.findAll((n) => n.type && n.type.name === 'TopTime')[0].props.onPress;
+    await act(async () => {
+      capturedOnTimerRef(makeTimer({ running: true, elapsed: 30, remaining: 210 }));
+      jest.runOnlyPendingTimers();
+    });
+    expect(counterPress()).toBeNull();
+    await act(async () => {
+      capturedOnTimerRef(makeTimer({ isPaused: true, elapsed: 30, remaining: 210 }));
+      jest.runOnlyPendingTimers();
+    });
+    expect(typeof counterPress()).toBe('function');
     jest.useRealTimers();
   });
 
