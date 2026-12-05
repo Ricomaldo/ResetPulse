@@ -2,19 +2,19 @@
  * @fileoverview Le plateau (T3-4, Eric 04/12) : l'accueil et les trois régimes sont
  * quatre panneaux en croix, sur un plateau qui suit le doigt.
  *
- *            focus (maintain) · le sas · limit (limit)
+ *            limit (limit) · le sas · focus (maintain)
  *
- * Le doigt tire le lieu voisin : vers la droite → focus (il vit à gauche),
- * vers la gauche → limit. Le retour est le geste inverse (04/12 nuit : classic
- * et le volet sortent d'enow).
+ * Le doigt tire le lieu voisin : vers la droite → limit (il vit à gauche),
+ * vers la gauche → focus. Le retour est le geste inverse (04/12 nuit : classic
+ * et le volet sortent d'enow ; 05/12 : Eric inverse les deux lieux).
  * Fonctions pures, utilisables sur le fil UI ('worklet') et testées dans Jest.
  */
 
 /** Position de chaque panneau, en largeurs / hauteurs d'écran. */
 export const PANEL_POS = {
   home: [0, 0],
-  maintain: [-1, 0],
-  limit: [1, 0],
+  limit: [-1, 0],
+  maintain: [1, 0],
 };
 
 /** Part de l'écran à franchir pour changer de panneau, sans élan. */
@@ -26,20 +26,20 @@ export const PLATEAU_RUBBER = 0.15;
 
 /**
  * Voisins atteignables depuis un panneau : { axe, signe du doigt, cible }.
- * Le doigt va vers la droite (dx > 0) depuis l'accueil → soutenir.
+ * Le doigt va vers la droite (dx > 0) depuis l'accueil → limit.
  */
 export function neighbours(screen) {
   'worklet';
   if (screen === 'home') {
     return [
-      { axis: 'x', sign: 1, target: 'maintain' },
-      { axis: 'x', sign: -1, target: 'limit' },
+      { axis: 'x', sign: 1, target: 'limit' },
+      { axis: 'x', sign: -1, target: 'maintain' },
     ];
   }
-  if (screen === 'maintain') {
+  if (screen === 'limit') {
     return [{ axis: 'x', sign: -1, target: 'home' }];
   }
-  if (screen === 'limit') {
+  if (screen === 'maintain') {
     return [{ axis: 'x', sign: 1, target: 'home' }];
   }
   return [];

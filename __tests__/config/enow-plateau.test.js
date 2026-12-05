@@ -4,29 +4,29 @@ const W = 400;
 const H = 870;
 
 describe('le plateau (T3-4, 04/12 nuit) — focus · le sas · limit', () => {
-  it('focus à gauche, limit à droite ; plus de classic', () => {
-    expect(PANEL_POS.maintain[0]).toBeLessThan(0);
-    expect(PANEL_POS.limit[0]).toBeGreaterThan(0);
+  it('limit à gauche, focus à droite (05/12) ; plus de classic', () => {
+    expect(PANEL_POS.limit[0]).toBeLessThan(0);
+    expect(PANEL_POS.maintain[0]).toBeGreaterThan(0);
     expect(PANEL_POS.free).toBeUndefined();
   });
 
-  it('depuis le sas : doigt à droite → focus, à gauche → limit, rien vers le haut ni le bas', () => {
-    expect(pickTarget('home', 'x', 200, 0, W)).toBe('maintain');
-    expect(pickTarget('home', 'x', -200, 0, W)).toBe('limit');
+  it('depuis le sas : doigt à droite → limit, à gauche → focus, rien vers le haut ni le bas', () => {
+    expect(pickTarget('home', 'x', 200, 0, W)).toBe('limit');
+    expect(pickTarget('home', 'x', -200, 0, W)).toBe('maintain');
     expect(pickTarget('home', 'y', -300, 0, H)).toBe('home');
     expect(pickTarget('home', 'y', 300, 0, H)).toBe('home');
   });
 
   it('le retour est le geste inverse de l’arrivée', () => {
-    expect(pickTarget('maintain', 'x', -200, 0, W)).toBe('home');
-    expect(pickTarget('limit', 'x', 200, 0, W)).toBe('home');
-    expect(pickTarget('maintain', 'x', 200, 0, W)).toBe('maintain'); // pas de panneau plus à gauche
-    expect(pickTarget('maintain', 'y', 300, 0, H)).toBe('maintain'); // axe verrouillé
+    expect(pickTarget('limit', 'x', -200, 0, W)).toBe('home');
+    expect(pickTarget('maintain', 'x', 200, 0, W)).toBe('home');
+    expect(pickTarget('limit', 'x', 200, 0, W)).toBe('limit'); // pas de panneau plus à gauche
+    expect(pickTarget('limit', 'y', 300, 0, H)).toBe('limit'); // axe verrouillé
   });
 
   it('un geste court revient au départ ; un geste court mais vif change de panneau', () => {
     expect(pickTarget('home', 'x', 40, 0, W)).toBe('home');
-    expect(pickTarget('home', 'x', 40, 900, W)).toBe('maintain');
+    expect(pickTarget('home', 'x', 40, 900, W)).toBe('limit');
   });
 
   it('un élan qui repart en sens inverse annule le changement', () => {
@@ -36,7 +36,7 @@ describe('le plateau (T3-4, 04/12 nuit) — focus · le sas · limit', () => {
   it('pendant le geste : libre vers un lieu, élastique vers les côtés vides', () => {
     expect(dragOffset('home', 'x', 150, W)).toBe(150);
     expect(dragOffset('home', 'x', 900, W)).toBe(W);
-    expect(dragOffset('maintain', 'x', 100, W)).toBeCloseTo(15);
+    expect(dragOffset('limit', 'x', 100, W)).toBeCloseTo(15);
     expect(dragOffset('home', 'y', -100, H)).toBeCloseTo(-15);
     expect(dragOffset('home', 'y', 100, H)).toBeCloseTo(15);
   });

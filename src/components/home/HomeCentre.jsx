@@ -152,10 +152,10 @@ export default function HomeCentre({ bar, gesture, onLaunch, zoneWidth, zoneHeig
             la zone). */}
         <View style={styles.ctasInner}>
           {landscape ? greeting : null}
-          {/* Focus à gauche, limit à droite (04/12 nuit : classic sort d'enow). */}
+          {/* Limit à gauche, focus à droite (05/12 : Eric inverse les lieux). */}
           <View style={[styles.row, landscape && styles.rowCompact]}>
-            <RegimeButton regime="maintain" onLaunch={launch} primary compact={landscape} />
             <RegimeButton regime="limit" onLaunch={launch} primary compact={landscape} />
+            <RegimeButton regime="maintain" onLaunch={launch} primary compact={landscape} />
           </View>
         </View>
       </View>
