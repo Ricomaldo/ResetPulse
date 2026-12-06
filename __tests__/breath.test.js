@@ -471,3 +471,24 @@ describe('respiration ambiante (Eric, 06/12)', () => {
     expect(atRest(s)).toBe(true);
   });
 });
+
+describe('les mots reculent avec leur monde (Eric, 06/12)', () => {
+  const { wordScale, wordGroupTransform, worldRadius } = require('../src/ui/breath');
+  test('s = 1 à q = 0, 190/236 à q = 1', () => {
+    expect(wordScale(worldRadius(0) - 236)).toBe(1);
+    expect(wordScale(worldRadius(1) - 236)).toBeCloseTo(190 / 236, 10);
+  });
+  test('centre du mot = centre du disque + (mot - disque) * s', () => {
+    const s = 190 / 236;
+    const dx = -150;
+    const g = wordGroupTransform(dx, 190 - 236, 18, 560, 402, 874);
+    // point p = mot d'accueil (76, 556) ; RN : C + T + s (p - C)
+    const px = 201 + g.tx + g.s * (76 - 201);
+    const py = 437 + g.ty + g.s * (556 - 437);
+    expect(px).toBeCloseTo(18 + dx + (76 - 18) * s, 8);
+    expect(py).toBeCloseTo(560 + (556 - 560) * s, 8);
+  });
+  test('au repos : identité', () => {
+    expect(wordGroupTransform(0, 0, 18, 560, 402, 874)).toEqual({ s: 1, tx: 0, ty: 0 });
+  });
+});

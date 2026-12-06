@@ -11,7 +11,7 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, geometry as G, REF, typography as TY } from './tokens';
 import { HALO, focusHaloRadius, haloGate, haloPhase, haloRadius, haloStep, haloWave } from './halo';
-import { atRest, capOf, initialBreath, view as breathView, WAVE_INK } from './breath';
+import { atRest, capOf, initialBreath, view as breathView, wordGroupTransform, WAVE_INK } from './breath';
 import { clamp, drawnDiscs, lensPath, limitEmberR, morph } from './morph';
 import { formatClock, minutesOf } from './format';
 import { outlineColor, tipColor, tipText } from './sessionGeometry';
@@ -288,20 +288,32 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath,
   const tipRest = useDerivedValue(() => withTiming(restFlag.value, { duration: 300 }));
   const breathTipStyle = useAnimatedStyle(() => ({ opacity: m.value.limitWords.opacity * tipRest.value }));
   const helloStyle = useAnimatedStyle(() => ({ opacity: m.value.helloOpacity }));
-  const limitWordsStyle = useAnimatedStyle(() => ({
-    opacity: m.value.limitWords.opacity,
-    transform: [
-      { translateX: m.value.limitWords.x - G.home.limitWordX + bg.value * bv.value.limitDx },
-      { translateY: m.value.limitWords.y - G.home.wordY },
-    ],
-  }));
-  const focusWordsStyle = useAnimatedStyle(() => ({
-    opacity: m.value.focusWords.opacity,
-    transform: [
-      { translateX: m.value.focusWords.x - G.home.focusWordX + bg.value * bv.value.focusDx },
-      { translateY: m.value.focusWords.y - G.home.wordY },
-    ],
-  }));
+  // Eric, 06/12 : les mots reculent avec leur monde, sinon on voit le volet (translation puis échelle
+  // autour du centre du calque ; au repos et pendant le glissement bg·dr = 0 donc s = 1, inchangé).
+  const limitWordsStyle = useAnimatedStyle(() => {
+    const g = wordGroupTransform(bg.value * bv.value.limitDx, bg.value * bv.value.limitDr, G.home.limitCx, G.home.cy, REF.width, REF.height);
+    return {
+      opacity: m.value.limitWords.opacity,
+      transform: [
+        { translateX: m.value.limitWords.x - G.home.limitWordX + g.tx },
+        { translateY: m.value.limitWords.y - G.home.wordY + g.ty },
+        { scale: g.s },
+      ],
+    };
+  });
+  // Eric, 06/12 : les mots reculent avec leur monde, sinon on voit le volet (translation puis échelle
+  // autour du centre du calque ; au repos et pendant le glissement bg·dr = 0 donc s = 1, inchangé).
+  const focusWordsStyle = useAnimatedStyle(() => {
+    const g = wordGroupTransform(bg.value * bv.value.focusDx, bg.value * bv.value.focusDr, G.home.focusCx, G.home.cy, REF.width, REF.height);
+    return {
+      opacity: m.value.focusWords.opacity,
+      transform: [
+        { translateX: m.value.focusWords.x - G.home.focusWordX + g.tx },
+        { translateY: m.value.focusWords.y - G.home.wordY + g.ty },
+        { scale: g.s },
+      ],
+    };
+  });
   const limitTipStyle = useAnimatedStyle(() => ({ color: tipColor(lr.value) }));
   const focusTipStyle = useAnimatedStyle(() => ({ color: tipColor(focusStarted ? fr.value : 0) }));
   const limitArrivalStyle = useAnimatedStyle(() => ({ opacity: m.value.limitArrivalOpacity }));

@@ -57,6 +57,29 @@ export function worldRadius(q) {
   return BREATH.R - (BREATH.R - WORLD_SHRINK_R) * k;
 }
 
+// Eric, 06/12 : les mots reculent avec leur monde, sinon on voit le volet.
+// Échelle d'un groupe de mots : rayon dessiné du disque / 236 (le décalage ambiant ±10 pt est inclus :
+// les mots respirent avec leur disque). dr = rayon en plus du disque (view().limitDr / focusDr).
+export function wordScale(dr) {
+  'worklet';
+  return (BREATH.R + dr) / BREATH.R;
+}
+
+// Transformation du groupe de mots (calque REF.width x REF.height, origine RN = centre du calque).
+// Le point d'ancrage du mot, relatif au centre du disque, est mis à l'échelle aussi :
+// nouveau centre du mot = centre du disque + (centre du mot à l'accueil - centre du disque à l'accueil) * s.
+// Équivaut à { translate: (Dn - Dh) + (1 - s)(Dh - C) } puis scale s autour de C (centre du calque).
+// dx : décalage du disque ; homeCx / homeCy : centre du disque à l'accueil ; layer : { w, h } du calque.
+export function wordGroupTransform(dx, dr, homeCx, homeCy, layerW, layerH) {
+  'worklet';
+  const s = wordScale(dr);
+  return {
+    s,
+    tx: dx + (1 - s) * (homeCx - layerW / 2),
+    ty: (1 - s) * (homeCy - layerH / 2),
+  };
+}
+
 const WORLD_TRAVEL = 201 + 40 + 53; // course du bord intérieur : de +53 à -(201+40)
 
 // Un monde en séance ne quitte jamais tout à fait l'écran : son bord intérieur reste à
