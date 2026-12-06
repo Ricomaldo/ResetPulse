@@ -43,7 +43,7 @@ test('focus : ligne du haut et compteur suivent la séance', async () => {
   const r = await render(-1, LIMIT, { durationSec: 25 * 60, remainingSec: 24 * 60 + 5 });
   const all = texts(r);
   expect(all).toContain('FOCUS  ·  NO LESS THAN 25 MIN');
-  expect(all).toContain('24:05');
+  expect(all).toContain('00:55'); // focus : écoulé
   await act(async () => r.unmount());
 });
 

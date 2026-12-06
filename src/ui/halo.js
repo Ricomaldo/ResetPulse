@@ -1,11 +1,11 @@
 // src/ui/halo.js — le halo qui respire dans une séance : la bille de l'accueil, ici toute seule.
-// Même vocabulaire que la bille (crème #FFFDF8, opacité 0,40). Il oscille entre le cœur et le bord
-// courant de la couleur, sans jamais le dépasser. Fonctions pures, appelables sur le fil de l'interface.
+// Même vocabulaire que la bille (crème #FFFDF8, opacité 0,40). Des vagues à sens unique : limit va du bord
+// courant de la couleur vers le cœur, focus du bord vers la ligne cible. Fonctions pures, appelables sur le fil de l'interface.
 
 import { geometry as G } from './tokens';
 
 export const HALO = {
-  FOCUS_PERIOD_MS: 10000, // un aller-retour complet par période, même rythme que limit
+  FOCUS_PERIOD_MS: 10000, // une vague à sens unique par période, même rythme que limit
   LIMIT_PERIOD_MS: 10000,
   FADE_MS: 400, // éteint / rallumé en ~400 ms, sans saut
   OPACITY: 0.4,
@@ -14,28 +14,39 @@ export const HALO = {
   LINE_R: G.world.focusLineR,
 };
 
-// Phase 0 → 1 → 0, adoucie : 0 au temps 0, 1 à la mi-période.
+// Progression d'une vague : 0 → 1 sur la période, adoucie (sinus), puis elle repart à 0.
 export function haloPhase(timeMs, periodMs) {
   'worklet';
   const x = (timeMs % periodMs) / periodMs;
-  return 0.5 - 0.5 * Math.cos(2 * Math.PI * x);
+  return 0.5 - 0.5 * Math.cos(Math.PI * x);
 }
 
-// Rayon du halo : le cœur à la phase 0, le bord courant (edge) à la phase 1.
-export function haloRadius(phase, edge) {
+// Opacité d'une vague (0 → 1) : monte sur les premiers 15 %, redescend sur les derniers 25 %,
+// donc invisible à l'instant où elle repart.
+export function haloWave(u) {
+  'worklet';
+  const p = Math.min(1, Math.max(0, u));
+  const up = Math.min(1, p / 0.15);
+  const down = Math.min(1, (1 - p) / 0.25);
+  return up * down;
+}
+
+// Halo limit : naît au bord courant de la couleur (edge) et file vers le cœur.
+export function haloRadius(u, edge) {
   'worklet';
   const h = HALO.HEART_R;
-  const p = Math.min(1, Math.max(0, phase));
-  return h + (Math.max(h, edge) - h) * p;
+  const e = Math.max(h, edge);
+  const p = Math.min(1, Math.max(0, u));
+  return e - (e - h) * p;
 }
 
-// Halo focus : vit dans le temps encore à vivre — du bord courant de la couleur (edge) à la ligne
-// cible, et retour. Dessiné sous la couleur : la part en dessous du bord est cachée par elle.
-export function focusHaloRadius(phase, edge) {
+// Halo focus : naît au bord courant de la couleur (edge) et file vers la ligne cible.
+// Dessiné sous la couleur, jamais au-delà de la ligne.
+export function focusHaloRadius(u, edge) {
   'worklet';
   const line = HALO.LINE_R;
   const e = Math.min(line, Math.max(HALO.HEART_R, edge));
-  const p = Math.min(1, Math.max(0, phase));
+  const p = Math.min(1, Math.max(0, u));
   return e + (line - e) * p;
 }
 

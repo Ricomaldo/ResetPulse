@@ -10,7 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, geometry as G, REF, typography as TY } from './tokens';
-import { HALO, focusHaloRadius, haloGate, haloPhase, haloRadius, haloStep } from './halo';
+import { HALO, focusHaloRadius, haloGate, haloPhase, haloRadius, haloStep, haloWave } from './halo';
 import { capOf, initialBreath, view as breathView } from './breath';
 import { clamp, drawnDiscs, lensPath, limitEmberR, morph } from './morph';
 import { formatClock, minutesOf } from './format';
@@ -250,12 +250,12 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
   const limitHaloProps = useAnimatedProps(() => ({
     cx: drawn.value.ember.cx, cy: drawn.value.ember.cy,
     r: Math.min(haloRadius(haloPhase(limitHalo.value.t, HALO.LIMIT_PERIOD_MS), lr.value), drawn.value.ember.r),
-    fillOpacity: HALO.OPACITY * limitHalo.value.g * m.value.limitHeartOpacity * haloGate(t.value),
+    fillOpacity: HALO.OPACITY * haloWave(haloPhase(limitHalo.value.t, HALO.LIMIT_PERIOD_MS)) * limitHalo.value.g * m.value.limitHeartOpacity * haloGate(t.value),
   }));
   const focusHaloProps = useAnimatedProps(() => ({
     cx: drawn.value.green.cx, cy: drawn.value.green.cy,
     r: Math.min(focusHaloRadius(haloPhase(focusHalo.value.t, HALO.FOCUS_PERIOD_MS), fr.value), drawn.value.green.r),
-    fillOpacity: HALO.OPACITY * focusHalo.value.g * m.value.focusHeartOpacity * haloGate(t.value),
+    fillOpacity: HALO.OPACITY * haloWave(haloPhase(focusHalo.value.t, HALO.FOCUS_PERIOD_MS)) * focusHalo.value.g * m.value.focusHeartOpacity * haloGate(t.value),
   }));
   const focusPaleProps = useAnimatedProps(() => ({
     cx: drawn.value.green.cx, cy: drawn.value.green.cy, opacity: m.value.focusPaleOpacity * (1 - focusStarted),
@@ -289,7 +289,7 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
   const focusArrivalStyle = useAnimatedStyle(() => ({ opacity: m.value.focusArrivalOpacity }));
 
   const limitCounter = limitStatus === 'finished' ? 'held.' : formatClock(limit.remainingSec);
-  const focusCounter = focusStatus === 'finished' ? 'held.' : formatClock(focus.remainingSec);
+  const focusCounter = focusStatus === 'finished' ? 'held.' : formatClock(focus.durationSec - focus.remainingSec);
   // l'indicateur de séance sous le mot : seulement en marche ou en pause (fini = repos à l'accueil)
   const limitLive = limitStatus === 'running' || limitStatus === 'paused';
   const focusLive = focusStatus === 'running' || focusStatus === 'paused';
@@ -355,13 +355,13 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
 
         <Animated.View style={[StyleSheet.absoluteFill, limitWordsStyle]} pointerEvents="none">
           <Label x={G.home.limitWordX} y={G.home.wordY} center size={TY.word.size} weight={TY.word.weight} spacing={TY.word.letterSpacing} color={colors.cream}>limit</Label>
-          <Label x={G.home.limitWordX} y={G.home.subWordY} center size={TY.subWord.size} weight={TY.subWord.weight} color={colors.cream} opacity={0.9}>{limitLive ? 'no more than' : 'no more'}</Label>
+          <Label x={G.home.limitWordX} y={G.home.subWordY} center size={TY.subWord.size} weight={TY.subWord.weight} color={colors.cream} opacity={0.9}>{limitLive ? `no more than ${minutesOf(limit.durationSec)}` : 'no more'}</Label>
           {limitLive ? <HomeCounter x={G.home.limitWordX} status={limitStatus} testID="limit-home-counter">{formatClock(limit.remainingSec)}</HomeCounter> : null}
         </Animated.View>
         <Animated.View style={[StyleSheet.absoluteFill, focusWordsStyle]} pointerEvents="none">
           <Label x={G.home.focusWordX} y={G.home.wordY} center size={TY.word.size} weight={TY.word.weight} spacing={TY.word.letterSpacing} color={colors.cream}>focus</Label>
-          <Label x={G.home.focusWordX} y={G.home.subWordY} center size={TY.subWord.size} weight={TY.subWord.weight} color={colors.cream} opacity={0.9}>{focusLive ? 'no less than' : 'no less'}</Label>
-          {focusLive ? <HomeCounter x={G.home.focusWordX} status={focusStatus} testID="focus-home-counter">{formatClock(focus.remainingSec)}</HomeCounter> : null}
+          <Label x={G.home.focusWordX} y={G.home.subWordY} center size={TY.subWord.size} weight={TY.subWord.weight} color={colors.cream} opacity={0.9}>{focusLive ? `no less than ${minutesOf(focus.durationSec)}` : 'no less'}</Label>
+          {focusLive ? <HomeCounter x={G.home.focusWordX} status={focusStatus} testID="focus-home-counter">{formatClock(focus.durationSec - focus.remainingSec)}</HomeCounter> : null}
         </Animated.View>
 
         {/* arrivée dans limit */}

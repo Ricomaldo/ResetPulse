@@ -1,44 +1,66 @@
-import { HALO, focusHaloRadius, haloGate, haloPhase, haloRadius, haloStep } from '../src/ui/halo';
+import { HALO, focusHaloRadius, haloGate, haloPhase, haloRadius, haloStep, haloWave } from '../src/ui/halo';
 
 describe('halo : le souffle d\'une séance', () => {
-  test('rythmes : focus et limit 10 s', () => {
+  test('rythmes : focus et limit 10 s, progression 0 → 1 sans retour', () => {
     expect(HALO.FOCUS_PERIOD_MS).toBe(10000);
     expect(HALO.LIMIT_PERIOD_MS).toBe(10000);
     expect(haloPhase(0, 1000)).toBeCloseTo(0, 10);
-    expect(haloPhase(500, 1000)).toBeCloseTo(1, 10);
-    expect(haloPhase(1000, 1000)).toBeCloseTo(0, 10);
-    expect(haloPhase(5000, 10000)).toBeCloseTo(1, 10);
-    expect(haloPhase(2500, 10000)).toBeCloseTo(0.5, 10);
+    expect(haloPhase(500, 1000)).toBeCloseTo(0.5, 10);
+    expect(haloPhase(999, 1000)).toBeGreaterThan(0.99);
+    expect(haloPhase(1000, 1000)).toBeCloseTo(0, 10); // repart
+    let prev = -1;
+    for (let t = 0; t < 10000; t += 7) {
+      const u = haloPhase(t, 10000);
+      expect(u).toBeGreaterThanOrEqual(prev);
+      prev = u;
+    }
   });
 
-  test('rayon : le cœur à la phase 0, le bord à la phase 1, jamais au-delà', () => {
-    expect(haloRadius(0, 200)).toBe(62);
-    expect(haloRadius(1, 200)).toBe(200);
+  test('vague limit : du bord vers le cœur (62), sens unique, bornée', () => {
+    expect(haloRadius(0, 200)).toBe(200);
+    expect(haloRadius(1, 200)).toBe(62);
+    let prev = Infinity;
     for (let t = 0; t < 10000; t += 7) {
       const r = haloRadius(haloPhase(t, 10000), 150);
+      expect(r).toBeLessThanOrEqual(prev + 1e-9);
       expect(r).toBeLessThanOrEqual(150 + 1e-9);
       expect(r).toBeGreaterThanOrEqual(62 - 1e-9);
+      prev = r;
     }
-    expect(haloRadius(1.5, 200)).toBe(200);
-    expect(haloRadius(1, 40)).toBe(62); // bord sous le cœur : le halo reste au cœur
+    expect(haloRadius(1, 40)).toBe(62);
   });
 
-  test('halo focus : du bord à la ligne (300), jamais en dessous du bord ni au-delà', () => {
+  test('vague focus : du bord vers la ligne (300), sens unique, bornée', () => {
     expect(focusHaloRadius(0, 150)).toBe(150);
     expect(focusHaloRadius(1, 150)).toBe(300);
+    let prev = -Infinity;
     for (let t = 0; t < 10000; t += 7) {
       const r = focusHaloRadius(haloPhase(t, HALO.FOCUS_PERIOD_MS), 150);
+      expect(r).toBeGreaterThanOrEqual(prev - 1e-9);
       expect(r).toBeGreaterThanOrEqual(150 - 1e-9);
       expect(r).toBeLessThanOrEqual(300 + 1e-9);
+      prev = r;
     }
     expect(focusHaloRadius(1, 62)).toBe(300);
-    expect(focusHaloRadius(0.5, 400)).toBe(300); // bord au-delà de la ligne : rien ne dépasse
+    expect(focusHaloRadius(0.5, 400)).toBe(300);
   });
 
-  test('le bord qui rétrécit entraîne le halo sans relancer le rythme', () => {
-    const p = haloPhase(500, 1000);
-    expect(haloRadius(p, 308)).toBeCloseTo(308);
-    expect(haloRadius(p, 100)).toBeCloseTo(100);
+  test('opacité de la vague : nulle au départ et à l\'arrivée, pleine au milieu', () => {
+    expect(haloWave(0)).toBe(0);
+    expect(haloWave(1)).toBe(0);
+    expect(haloWave(0.5)).toBe(1);
+    expect(haloWave(0.15)).toBeCloseTo(1, 10);
+    expect(haloWave(0.075)).toBeCloseTo(0.5, 10);
+    expect(haloWave(0.875)).toBeCloseTo(0.5, 10);
+    for (let u = 0; u <= 1; u += 0.01) {
+      expect(haloWave(u)).toBeLessThanOrEqual(1);
+      expect(haloWave(u)).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  test('le bord qui bouge entraîne la vague sans relancer le rythme', () => {
+    expect(haloRadius(0, 308)).toBeCloseTo(308);
+    expect(haloRadius(0, 100)).toBeCloseTo(100);
   });
 
   test('pas : en marche le gain monte en 400 ms, à l\'arrêt il retombe sans saut et l\'horloge se fige', () => {

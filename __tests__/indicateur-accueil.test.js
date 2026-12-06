@@ -134,10 +134,10 @@ describe('indicateur de séance à l\'accueil', () => {
   test('en marche / en pause : « no more than », compteur', () => {
     const r = render(mk('running', 1500), mk('paused', 90));
     const tx = texts(r);
-    expect(tx).toContain('no more than');
-    expect(tx).toContain('no less than');
-    expect(tx).toContain('25:00');
-    expect(tx).toContain('01:30');
+    expect(tx).toContain('no more than 30');
+    expect(tx).toContain('no less than 30');
+    expect(tx).toContain('25:00'); // limit : reste
+    expect(tx).toContain('28:30'); // focus : écoulé (1800 - 90 s)
     const opacity = (id) => StyleSheet.flatten(
       r.root.findAllByProps({ testID: id }).find((n) => n.props.style).props.style,
     ).opacity;
