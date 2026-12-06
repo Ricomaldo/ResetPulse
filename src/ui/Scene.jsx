@@ -11,7 +11,7 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, geometry as G, REF, typography as TY } from './tokens';
 import { HALO, focusHaloRadius, haloGate, haloPhase, haloRadius, haloStep, haloWave } from './halo';
-import { capOf, initialBreath, view as breathView, WAVE_INK } from './breath';
+import { atRest, capOf, initialBreath, view as breathView, WAVE_INK } from './breath';
 import { clamp, drawnDiscs, lensPath, limitEmberR, morph } from './morph';
 import { formatClock, minutesOf } from './format';
 import { outlineColor, tipColor, tipText } from './sessionGeometry';
@@ -278,6 +278,11 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
     opacity: m.value.focusLineOpacity, stroke: outlineColor(fr.value),
   }));
 
+  // Eric, 06/12 : le centre de l'accueil s'appelle aussi le cœur ; c'est l'appui long qui fait respirer
+  // Le conseil du bas n'existe qu'au repos complet : il s'efface (300 ms) dès que la bille naît ou
+  // qu'un tap joue, revient quand tout est retombé ; il suit le glissement comme les mots de l'accueil.
+  const tipRest = useDerivedValue(() => withTiming(atRest(br.value) ? 1 : 0, { duration: 300 }));
+  const breathTipStyle = useAnimatedStyle(() => ({ opacity: m.value.limitWords.opacity * tipRest.value }));
   const helloStyle = useAnimatedStyle(() => ({ opacity: m.value.helloOpacity }));
   const limitWordsStyle = useAnimatedStyle(() => ({
     opacity: m.value.limitWords.opacity,
@@ -356,6 +361,8 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
         <Label x={201} y={268} center size={TY.question.size} weight={TY.question.weight} color={colors.inkSoft} anim={helloStyle}>for your attention?</Label>
 
         {/* la ligne du jour : toujours là (accueil et mondes), hors du glissement ; rien tant qu'il n'y a pas de séance */}
+        <Label x={201} y={826} center size={TY.tip.size} weight={TY.tip.weight} color={colors.inkSoft} anim={breathTipStyle} testID="breath-tip">hold the heart to breathe</Label>
+
         {SHOW_DAY_ROW && row.length ? (
           <View style={StyleSheet.absoluteFill} pointerEvents="none" testID="day-row">
             <Svg width={REF.width} height={REF.height} viewBox={`0 0 ${REF.width} ${REF.height}`} opacity={0.9}>

@@ -295,3 +295,13 @@ describe('le rond des réglages', () => {
     expect(has('sheet-icon')).toBe(false);
   });
 });
+
+describe('conseil du bas de l\'accueil', () => {
+  it('affiche « hold the heart to breathe » sur l\'accueil', async () => {
+    await mount();
+    await flush();
+    const tip = all('breath-tip')[0];
+    expect(tip).toBeTruthy();
+    expect(tip.props.children).toBe('hold the heart to breathe');
+  });
+});
