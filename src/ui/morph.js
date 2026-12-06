@@ -68,8 +68,10 @@ export function morph(t) {
   // l'autre disque et la lentille s'effacent à la fin (ils quittent l'écran)
   const otherOpacity = 1 - ramp(p, 0.5, 0.85);
 
-  const texts = clamp(1 - p * 1.4, 0, 1); // « hello », la question, l'autre monde
-  const chosenWordsOpacity = 1 - ramp(p, 0.5, 0.9);
+  const texts = clamp(1 - p * 1.4, 0, 1); // « hello », la question
+  // les mots de l'accueil (les deux mondes) : pleins à 0, disparus dès |t| = 0,5
+  const wordsOpacity = 1 - ramp(p, 0, 0.5);
+  const chosenWordsOpacity = wordsOpacity;
   const chosenWordX = side * dx * S.wordFactor;
   const chosenWordY = H.wordY + S.dy * p;
 
@@ -98,12 +100,12 @@ export function morph(t) {
     limitWords: {
       x: H.limitWordX + (limitIsChosen ? chosenWordX : otherShift),
       y: limitIsChosen ? chosenWordY : H.wordY,
-      opacity: limitIsChosen ? chosenWordsOpacity : texts,
+      opacity: wordsOpacity,
     },
     focusWords: {
       x: H.focusWordX + (limitIsChosen ? otherShift : chosenWordX),
       y: limitIsChosen ? H.wordY : chosenWordY,
-      opacity: limitIsChosen ? texts : chosenWordsOpacity,
+      opacity: wordsOpacity,
     },
     // état d'arrivée
     limitHeartOpacity: limitIsChosen ? heart : 0,
@@ -121,6 +123,26 @@ export function limitEmberR(baseR, t, lr) {
   'worklet';
   const p = Math.abs(clamp(t, -1, 1));
   return baseR - (G.world.r - lr) * p * (t >= 0 ? 1 : 0);
+}
+
+// Les disques tels que dessinés (souffle compris) : une seule source pour le disque limit, le
+// disque focus et la lentille, qui ne peuvent donc plus diverger. lr : rayon courant de la séance
+// limit ; bgv : part du souffle (0 → 1) ; b : { limitDx, limitDr, focusDx, focusDr }.
+export function drawnDiscs(t, lr, bgv, b) {
+  'worklet';
+  const m = morph(t);
+  return {
+    ember: {
+      cx: m.ember.cx + bgv * b.limitDx,
+      cy: m.ember.cy,
+      r: limitEmberR(m.ember.r, t, lr) + bgv * b.limitDr,
+    },
+    green: {
+      cx: m.green.cx + bgv * b.focusDx,
+      cy: m.green.cy,
+      r: m.green.r + bgv * b.focusDr,
+    },
+  };
 }
 
 // Où se pose le doigt levé ? world : état validé avant le geste (-1, 0, 1).

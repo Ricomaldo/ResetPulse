@@ -50,3 +50,10 @@ export function haloStep(state, running, dtMs, periodMs) {
     : Math.max(0, state.g - dt / HALO.FADE_MS);
   return { t, g };
 }
+
+// Le halo n'existe qu'une fois le monde atteint : nul jusqu'à |t| = 0,9, plein à |t| = 1 (lissé).
+export function haloGate(t) {
+  'worklet';
+  const x = Math.min(1, Math.max(0, (Math.abs(t) - 0.9) / 0.1));
+  return x * x * (3 - 2 * x);
+}

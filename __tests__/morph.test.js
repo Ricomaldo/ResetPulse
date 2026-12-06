@@ -1,4 +1,4 @@
-import { limitEmberR, morph, lensPath, decideSnap, SNAP_THRESHOLD, SNAP_VELOCITY } from '../src/ui/morph';
+import { drawnDiscs, limitEmberR, morph, lensPath, decideSnap, SNAP_THRESHOLD, SNAP_VELOCITY } from '../src/ui/morph';
 
 describe('morph : géométrie du glissement', () => {
   test('t = 0 : l\'accueil de la maquette', () => {
@@ -142,5 +142,47 @@ describe('limitEmberR : le retour part du rayon courant', () => {
   test('séance pleine (308) : inchangé ; focus : jamais de retrait', () => {
     expect(limitEmberR(morph(0.5).ember.r, 0.5, 308)).toBeCloseTo(morph(0.5).ember.r);
     expect(limitEmberR(morph(-1).ember.r, -1, 62)).toBeCloseTo(morph(-1).ember.r);
+  });
+});
+
+describe('géométrie dessinée', () => {
+  const nob = { limitDx: 0, limitDr: 0, focusDx: 0, focusDr: 0 };
+  const inside = (x, y, c) => Math.hypot(x - c.cx, y - c.cy) <= c.r + 1e-6;
+
+  test('séance limit en cours (lr petit, t = 0,3) : la lentille est dans les deux disques dessinés ou vide', () => {
+    const d = drawnDiscs(0.3, 70, 0, nob);
+    const path = lensPath(d.ember.cx, d.ember.cy, d.ember.r, d.green.cx, d.green.cy, d.green.r);
+    expect(d.ember.r).toBeLessThan(morph(0.3).ember.r);
+    if (path !== 'M0 0') {
+      const nums = path.match(/-?\d+(\.\d+)?/g).map(Number);
+      // les deux sommets de la lentille sont sur les deux cercles
+      [[nums[0], nums[1]]].forEach(([x, y]) => {
+        expect(inside(x, y, d.ember)).toBe(true);
+        expect(inside(x, y, d.green)).toBe(true);
+      });
+    }
+  });
+
+  test('disques dessinés disjoints : lentille vide', () => {
+    const d = drawnDiscs(0.3, 20, 0, nob);
+    const far = lensPath(d.ember.cx, d.ember.cy, 5, d.green.cx, d.green.cy, d.green.r);
+    expect(far).toBe('M0 0');
+  });
+
+  test('sans séance (lr = 308) : identique au morph, souffle ajouté', () => {
+    const d = drawnDiscs(0.2, 308, 1, { ...nob, limitDx: 3, limitDr: 2 });
+    const m = morph(0.2);
+    expect(d.ember.cx).toBeCloseTo(m.ember.cx + 3);
+    expect(d.ember.r).toBeCloseTo(m.ember.r + 2);
+    expect(d.green.cx).toBeCloseTo(m.green.cx);
+  });
+
+  test('mots de l\'accueil : pleins à 0, disparus à |t| = 0,5', () => {
+    expect(morph(0).limitWords.opacity).toBe(1);
+    [0.5, 0.7, -0.5, -0.9].forEach((t) => {
+      expect(morph(t).limitWords.opacity).toBe(0);
+      expect(morph(t).focusWords.opacity).toBe(0);
+    });
+    expect(morph(0.25).limitWords.opacity).toBeGreaterThan(0);
   });
 });

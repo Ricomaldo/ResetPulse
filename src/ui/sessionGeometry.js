@@ -32,7 +32,7 @@ export function counterColor(world, r) {
 // Focus : la ligne passe en crème quand la couleur la rejoint.
 export function outlineColor(r) {
   'worklet';
-  return r > OUTLINE_SWITCH_R ? colors.cream : colors.focusDeep;
+  return r > OUTLINE_SWITCH_R ? colors.cream : colors.focusLine;
 }
 
 // Texte sous le cœur : crème sur la couleur, encre douce sur la crème.

@@ -10,9 +10,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, geometry as G, REF, typography as TY } from './tokens';
-import { HALO, focusHaloRadius, haloPhase, haloRadius, haloStep } from './halo';
+import { HALO, focusHaloRadius, haloGate, haloPhase, haloRadius, haloStep } from './halo';
 import { capOf, initialBreath, view as breathView } from './breath';
-import { clamp, lensPath, limitEmberR, morph } from './morph';
+import { clamp, drawnDiscs, lensPath, limitEmberR, morph } from './morph';
 import { formatClock, minutesOf } from './format';
 import { outlineColor, tipColor, tipText } from './sessionGeometry';
 import { DEFAULT_ACTIVITY } from '../config/activity';
@@ -195,45 +195,43 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
     r: limitEmberR(m.value.ember.r, t.value, lr.value),
   }));
   const focusDisc = useDerivedValue(() => ({ cx: G.world.cx, cy: G.world.cy, r: fr.value * focusStarted }));
+  // la géométrie dessinée, une seule fois : disque limit, disque focus, lentille, cœurs et halos
+  const drawn = useDerivedValue(() => drawnDiscs(t.value, lr.value, bg.value, bv.value));
   const emberProps = useAnimatedProps(() => ({
-    cx: limitDisc.value.cx + bg.value * bv.value.limitDx,
-    cy: limitDisc.value.cy,
-    r: limitDisc.value.r + bg.value * bv.value.limitDr,
+    cx: drawn.value.ember.cx, cy: drawn.value.ember.cy, r: drawn.value.ember.r,
     opacity: m.value.ember.opacity,
   }));
   const greenProps = useAnimatedProps(() => ({
-    cx: m.value.green.cx + bg.value * bv.value.focusDx,
-    cy: m.value.green.cy,
-    r: m.value.green.r + bg.value * bv.value.focusDr,
+    cx: drawn.value.green.cx, cy: drawn.value.green.cy, r: drawn.value.green.r,
     opacity: m.value.green.opacity,
   }));
-  // la lentille suit les disques décalés par le souffle
+  // la lentille : exactement l'intersection des deux disques dessinés (vide s'ils ne se touchent plus)
   const lensProps = useAnimatedProps(() => {
-    if (bg.value === 0) {return { d: m.value.lens.d, opacity: m.value.lens.opacity };}
-    const e = m.value.ember;
-    const g = m.value.green;
-    const b = bv.value;
-    return {
-      d: lensPath(
-        e.cx + bg.value * b.limitDx, e.cy, e.r + bg.value * b.limitDr,
-        g.cx + bg.value * b.focusDx, g.cy, g.r + bg.value * b.focusDr,
-      ),
-      opacity: m.value.lens.opacity,
-    };
+    const e = drawn.value.ember;
+    const g = drawn.value.green;
+    return { d: lensPath(e.cx, e.cy, e.r, g.cx, g.cy, g.r), opacity: m.value.lens.opacity };
   });
   const ballProps = useAnimatedProps(() => ({ r: bv.value.ballR, fillOpacity: bv.value.ballOpacity * bg.value }));
   const dotProps = useAnimatedProps(() => ({ opacity: bv.value.dotOpacity * bg.value }));
   const settingsProps = useAnimatedProps(() => ({ opacity: 0.5 * m.value.settingsOpacity }));
-  const limitHeartProps = useAnimatedProps(() => ({ opacity: m.value.limitHeartOpacity }));
-  const focusHeartProps = useAnimatedProps(() => ({ opacity: m.value.focusHeartOpacity }));
-  // le halo limit : de ton cœur au bord courant de la couleur (focus : du bord à la ligne, sous la couleur) ; invisible hors de son monde (comme le cœur)
+  // les cœurs suivent le centre du disque dessiné (ember pour limit, vert pour focus)
+  const limitHeartProps = useAnimatedProps(() => ({
+    cx: drawn.value.ember.cx, cy: drawn.value.ember.cy, opacity: m.value.limitHeartOpacity,
+  }));
+  const focusHeartProps = useAnimatedProps(() => ({
+    cx: drawn.value.green.cx, cy: drawn.value.green.cy, opacity: m.value.focusHeartOpacity,
+  }));
+  // le halo limit : de ton cœur au bord courant de la couleur (focus : du bord à la ligne, sous la couleur) ;
+  // centré sur le disque dessiné, jamais plus grand que lui, visible seulement une fois le monde atteint
   const limitHaloProps = useAnimatedProps(() => ({
-    r: haloRadius(haloPhase(limitHalo.value.t, HALO.LIMIT_PERIOD_MS), lr.value),
-    fillOpacity: HALO.OPACITY * limitHalo.value.g * m.value.limitHeartOpacity,
+    cx: drawn.value.ember.cx, cy: drawn.value.ember.cy,
+    r: Math.min(haloRadius(haloPhase(limitHalo.value.t, HALO.LIMIT_PERIOD_MS), lr.value), drawn.value.ember.r),
+    fillOpacity: HALO.OPACITY * limitHalo.value.g * m.value.limitHeartOpacity * haloGate(t.value),
   }));
   const focusHaloProps = useAnimatedProps(() => ({
-    r: focusHaloRadius(haloPhase(focusHalo.value.t, HALO.FOCUS_PERIOD_MS), fr.value),
-    fillOpacity: HALO.OPACITY * focusHalo.value.g * m.value.focusHeartOpacity,
+    cx: drawn.value.green.cx, cy: drawn.value.green.cy,
+    r: Math.min(focusHaloRadius(haloPhase(focusHalo.value.t, HALO.FOCUS_PERIOD_MS), fr.value), drawn.value.green.r),
+    fillOpacity: HALO.OPACITY * focusHalo.value.g * m.value.focusHeartOpacity * haloGate(t.value),
   }));
   const focusPaleProps = useAnimatedProps(() => ({ opacity: m.value.focusPaleOpacity * (1 - focusStarted) }));
   const focusFillProps = useAnimatedProps(() => ({ r: fr.value, opacity: m.value.focusHeartOpacity * focusStarted }));
@@ -289,14 +287,14 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
         {/* focus : le disque pâle au repos, la couleur qui grandit, puis la ligne à atteindre par-dessus */}
         <ACircle cx={w.cx} cy={w.cy} r={w.focusPaleR} fill={colors.focus} animatedProps={focusPaleProps} />
         {/* le halo focus : du bord de la couleur à la ligne, sous la couleur */}
-        <ACircle cx={w.cx} cy={w.cy} fill={HALO.FILL} animatedProps={focusHaloProps} />
+        <ACircle fill={HALO.FILL} animatedProps={focusHaloProps} />
         <ACircle cx={w.cx} cy={w.cy} fill={colors.focus} animatedProps={focusFillProps} />
         <ACircle cx={w.cx} cy={w.cy} r={w.focusLineR} fill="none" strokeWidth={2} animatedProps={focusLineProps} />
         {/* le halo limit : sous les cœurs, sur la couleur */}
-        <ACircle cx={w.cx} cy={w.cy} fill={HALO.FILL} animatedProps={limitHaloProps} />
+        <ACircle fill={HALO.FILL} animatedProps={limitHaloProps} />
         {/* les cœurs */}
-        <ACircle cx={w.cx} cy={w.cy} r={w.heartR} fill={colors.limitDeep} animatedProps={limitHeartProps} />
-        <ACircle cx={w.cx} cy={w.cy} r={w.heartR} fill={colors.focusDeep} animatedProps={focusHeartProps} />
+        <ACircle r={w.heartR} fill={colors.limitDeep} animatedProps={limitHeartProps} />
+        <ACircle r={w.heartR} fill={colors.focusDeep} animatedProps={focusHeartProps} />
         {/* le rond des réglages (ne fait rien encore) */}
         <ACircle
           cx={G.settings.cx} cy={G.settings.cy} r={G.settings.r}

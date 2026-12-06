@@ -1,4 +1,4 @@
-import { HALO, focusHaloRadius, haloPhase, haloRadius, haloStep } from '../src/ui/halo';
+import { HALO, focusHaloRadius, haloGate, haloPhase, haloRadius, haloStep } from '../src/ui/halo';
 
 describe('halo : le souffle d\'une séance', () => {
   test('rythmes : focus et limit 10 s', () => {
@@ -57,4 +57,13 @@ describe('halo : le souffle d\'une séance', () => {
     s = haloStep(s, true, 16, 1000); // reprise : continue
     expect(s.t).toBe((frozen + 16) % 1000);
   });
+});
+
+test('haloGate : nul jusqu\'à 0,9, plein à 1', () => {
+  expect(haloGate(0)).toBe(0);
+  expect(haloGate(0.9)).toBe(0);
+  expect(haloGate(-0.95)).toBeGreaterThan(0);
+  expect(haloGate(-0.95)).toBeLessThan(1);
+  expect(haloGate(1)).toBe(1);
+  expect(haloGate(-1)).toBe(1);
 });

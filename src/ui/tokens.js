@@ -8,6 +8,7 @@ export const colors = {
   limitDeep: '#B4441D',
   focus: '#86B37A',
   focusDeep: '#4F8556',
+  focusLine: '#BDD1B0', // 50/50 focus + cream : la ligne à atteindre, plus claire que le vert de l'accueil
   homeCenter: '#8F5E2E',
 };
 

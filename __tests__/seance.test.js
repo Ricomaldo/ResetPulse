@@ -115,8 +115,8 @@ describe('géométrie de la séance', () => {
     expect(counterColor('focus', 308)).toBe(colors.cream);
   });
   test('couleur de la ligne focus : crème au-delà de 298', () => {
-    expect(outlineColor(62)).toBe(colors.focusDeep);
-    expect(outlineColor(298)).toBe(colors.focusDeep);
+    expect(outlineColor(62)).toBe(colors.focusLine);
+    expect(outlineColor(298)).toBe(colors.focusLine);
     expect(outlineColor(299)).toBe(colors.cream);
     expect(outlineColor(308)).toBe(colors.cream);
   });
