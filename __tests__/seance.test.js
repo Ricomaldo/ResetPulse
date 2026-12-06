@@ -19,6 +19,7 @@ jest.mock('react-native-reanimated', () => {
   const { useRef } = require('react');
   return {
     ...R,
+    useFrameCallback: () => {}, // la boucle du souffle n'a pas d'images sous Jest
     useSharedValue: (init) => {
       const ref = useRef(null);
       if (!ref.current) {ref.current = { value: init };}

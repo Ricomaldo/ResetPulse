@@ -10,7 +10,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, geometry as G, REF, typography as TY } from './tokens';
-import { limitEmberR, morph } from './morph';
+import { initialBreath, view as breathView } from './breath';
+import { clamp, lensPath, limitEmberR, morph } from './morph';
 import { formatClock, minutesOf } from './format';
 import { outlineColor, tipColor, tipText } from './sessionGeometry';
 import { DEFAULT_ACTIVITY } from '../config/activity';
@@ -18,6 +19,8 @@ import { ROW, rowLayout } from '../engine/dayLog';
 
 const LIMIT_PREFIX = 'LIMIT  ·  NO MORE THAN ';
 const FOCUS_PREFIX = 'FOCUS  ·  NO LESS THAN ';
+
+const BALL = { cx: 201, cy: 560, dotR: 7, fill: '#FFFDF8' };
 
 const ACircle = Animated.createAnimatedComponent(Circle);
 const APath = Animated.createAnimatedComponent(Path);
@@ -120,7 +123,8 @@ function Knockout({ disc, children }) {
 
 // limit / focus : { durationSec, remainingSec, status, startedCount }
 // limitR / focusR : rayons de la couleur (valeurs partagées, animées par l'écran).
-export default function Scene({ t, limit, focus, limitR, focusR, dayLog }) {
+// breath : état du souffle (valeur partagée, voir breath.js) ; sans lui, l'accueil reste au repos.
+export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath }) {
   const ownLimitR = useSharedValue(G.world.r);
   const ownFocusR = useSharedValue(G.world.heartR);
   const lr = limitR || ownLimitR;
@@ -138,6 +142,12 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog }) {
 
   const m = useDerivedValue(() => morph(t.value));
 
+  // Le souffle n'agit qu'autour de l'accueil : sa part s'éteint dès que le glissement s'amorce.
+  const ownBreath = useSharedValue(initialBreath());
+  const br = breath || ownBreath;
+  const bv = useDerivedValue(() => breathView(br.value));
+  const bg = useDerivedValue(() => clamp(1 - Math.abs(t.value) * 6, 0, 1));
+
   // limit : à l'arrivée, le disque se retire de son plein (308) vers le rayon de la séance.
   // Le retrait est proportionnel à l'avancement : le retour à l'accueil part du rayon courant.
   const limitDisc = useDerivedValue(() => ({
@@ -147,15 +157,33 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog }) {
   }));
   const focusDisc = useDerivedValue(() => ({ cx: G.world.cx, cy: G.world.cy, r: fr.value * focusStarted }));
   const emberProps = useAnimatedProps(() => ({
-    cx: limitDisc.value.cx,
+    cx: limitDisc.value.cx + bg.value * bv.value.limitDx,
     cy: limitDisc.value.cy,
-    r: limitDisc.value.r,
+    r: limitDisc.value.r + bg.value * bv.value.limitDr,
     opacity: m.value.ember.opacity,
   }));
   const greenProps = useAnimatedProps(() => ({
-    cx: m.value.green.cx, cy: m.value.green.cy, r: m.value.green.r, opacity: m.value.green.opacity,
+    cx: m.value.green.cx + bg.value * bv.value.focusDx,
+    cy: m.value.green.cy,
+    r: m.value.green.r + bg.value * bv.value.focusDr,
+    opacity: m.value.green.opacity,
   }));
-  const lensProps = useAnimatedProps(() => ({ d: m.value.lens.d, opacity: m.value.lens.opacity }));
+  // la lentille suit les disques décalés par le souffle
+  const lensProps = useAnimatedProps(() => {
+    if (bg.value === 0) {return { d: m.value.lens.d, opacity: m.value.lens.opacity };}
+    const e = m.value.ember;
+    const g = m.value.green;
+    const b = bv.value;
+    return {
+      d: lensPath(
+        e.cx + bg.value * b.limitDx, e.cy, e.r + bg.value * b.limitDr,
+        g.cx + bg.value * b.focusDx, g.cy, g.r + bg.value * b.focusDr,
+      ),
+      opacity: m.value.lens.opacity,
+    };
+  });
+  const ballProps = useAnimatedProps(() => ({ r: bv.value.ballR, fillOpacity: bv.value.ballOpacity * bg.value }));
+  const dotProps = useAnimatedProps(() => ({ opacity: bv.value.dotOpacity * bg.value }));
   const settingsProps = useAnimatedProps(() => ({ opacity: 0.5 * m.value.settingsOpacity }));
   const limitHeartProps = useAnimatedProps(() => ({ opacity: m.value.limitHeartOpacity }));
   const focusHeartProps = useAnimatedProps(() => ({ opacity: m.value.focusHeartOpacity }));
@@ -169,14 +197,14 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog }) {
   const limitWordsStyle = useAnimatedStyle(() => ({
     opacity: m.value.limitWords.opacity,
     transform: [
-      { translateX: m.value.limitWords.x - G.home.limitWordX },
+      { translateX: m.value.limitWords.x - G.home.limitWordX + bg.value * bv.value.limitDx },
       { translateY: m.value.limitWords.y - G.home.wordY },
     ],
   }));
   const focusWordsStyle = useAnimatedStyle(() => ({
     opacity: m.value.focusWords.opacity,
     transform: [
-      { translateX: m.value.focusWords.x - G.home.focusWordX },
+      { translateX: m.value.focusWords.x - G.home.focusWordX + bg.value * bv.value.focusDx },
       { translateY: m.value.focusWords.y - G.home.wordY },
     ],
   }));
@@ -204,6 +232,9 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog }) {
         <ACircle fill={colors.limit} animatedProps={emberProps} />
         <ACircle fill={colors.focus} animatedProps={greenProps} />
         <APath fill={colors.homeCenter} animatedProps={lensProps} />
+        {/* le souffle : la bille au centre de l'intersection, puis le point crème par-dessus */}
+        <ACircle cx={BALL.cx} cy={BALL.cy} fill={BALL.fill} animatedProps={ballProps} />
+        <ACircle cx={BALL.cx} cy={BALL.cy} r={BALL.dotR} fill={colors.cream} animatedProps={dotProps} />
         {/* focus : le disque pâle au repos, la couleur qui grandit, puis la ligne à atteindre par-dessus */}
         <ACircle cx={w.cx} cy={w.cy} r={w.focusPaleR} fill={colors.focus} animatedProps={focusPaleProps} />
         <ACircle cx={w.cx} cy={w.cy} fill={colors.focus} animatedProps={focusFillProps} />

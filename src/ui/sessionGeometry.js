@@ -59,6 +59,7 @@ export const HEART_HIT_R = 80;
 export const RESET_HIT = { cx: G.tip.x, cy: G.tip.y - 5, halfW: 70, halfH: 28 };
 
 export function toFrame(x, y, width, height) {
+  'worklet';
   const s = Math.max(width / REF.width, height / REF.height);
   return { x: (x - (width - REF.width * s) / 2) / s, y: (y - (height - REF.height * s) / 2) / s };
 }

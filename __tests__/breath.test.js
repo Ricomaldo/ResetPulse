@@ -1,0 +1,240 @@
+import {
+  BREATH, initialBreath, innerEdge, settleState, step, touchCancel, touchDown, touchMove, touchUp, view,
+  worldsTouch,
+} from '../src/ui/breath';
+
+const { CX, CY } = BREATH;
+
+// Fait avancer l'état de ms millisecondes par images de 16 ms.
+function run(s, ms, frame = 16) {
+  let cur = s;
+  for (let t = 0; t < ms; t += frame) {cur = step(cur, frame);}
+  return cur;
+}
+const press = (s) => touchDown(s, CX, CY);
+
+describe('breath : le souffle à l\'accueil', () => {
+  test('repos : rien ne bouge, step rend le même état', () => {
+    const s = initialBreath();
+    expect(step(s, 16)).toBe(s);
+    expect(view(s)).toMatchObject({ ballR: 0, dotOpacity: 1, limitDx: -0, focusDx: 0, limitDr: 0, focusDr: 0 });
+  });
+
+  test('un toucher hors de la zone (46 pt) ne fait rien', () => {
+    const s = initialBreath();
+    expect(touchDown(s, CX + 50, CY)).toBe(s);
+    expect(touchDown(s, CX + 45, CY).down).toBe(true);
+  });
+
+  test('la bille grandit dès la pose, pas après 380 ms', () => {
+    const s = run(press(initialBreath()), 200);
+    expect(s.held).toBe(false);
+    expect(s.br).toBeGreaterThan(0.5);
+    expect(view(s).dotOpacity).toBeLessThan(1);
+  });
+
+  test('« tenu » après 380 ms sans bouger', () => {
+    let s = run(press(initialBreath()), 300);
+    expect(s.held).toBe(false);
+    s = run(s, 160);
+    expect(s.held).toBe(true);
+  });
+
+  test('les mondes ne bougent pas avant un diamètre de 106', () => {
+    let s = press(initialBreath());
+    while (s.br * 2 < BREATH.START_D - 1) {
+      s = step(s, 16);
+      expect(s.q).toBe(0);
+      expect(s.down).toBe(true);
+    }
+    s = run(s, 3000);
+    expect(s.q).toBeGreaterThan(0);
+  });
+
+  test('ralenti pendant le passage : la bille grandit plus lentement tant que les mondes la touchent', () => {
+    // même rayon, mondes qui touchent (q = 0.2) ou qui ont quitté la bille (q = 1)
+    const base = { ...press(initialBreath()), br: 100, launched: true };
+    const touching = run({ ...base, q: 0.2 }, 3000);
+    const free = run({ ...base, q: 1 }, 3000);
+    expect(worldsTouch(0.2, 100)).toBe(true);
+    expect(worldsTouch(1, 100)).toBe(false);
+    expect(touching.v).toBeLessThan(free.v * 0.6);
+    expect(touching.v / free.v).toBeGreaterThan(0.3);
+    // densité du passage
+    expect(touching.op).toBeGreaterThan(0.8);
+    expect(free.op).toBeLessThan(0.45);
+  });
+
+  test('le bord intérieur va de +53 à -(201+40)', () => {
+    expect(innerEdge(0)).toBe(53);
+    expect(innerEdge(1)).toBe(-241);
+    const v = view({ ...initialBreath(), q: 1 });
+    expect(v.limitDx).toBe(-294);
+    expect(v.focusDx).toBe(294);
+  });
+
+  test('retour au relâché : la bille et les mondes reviennent au repos', () => {
+    let s = run(press(initialBreath()), 12000);
+    expect(s.q).toBeGreaterThan(0.2);
+    s = touchUp(s);
+    expect(s.down).toBe(false);
+    s = run(s, 600);
+    expect(s.v).toBeLessThan(0);
+    s = run(s, 20000);
+    expect(s.br).toBe(0);
+    expect(s.q).toBe(0);
+    expect(s.launched).toBe(false);
+    expect(s.op).toBe(BREATH.OP);
+    expect(step(s, 16)).toBe(s);
+  });
+
+  test('un nouvel appui pendant le retour reprend la croissance depuis la taille courante', () => {
+    let s = touchUp(run(press(initialBreath()), 8000));
+    s = run(s, 1500);
+    const before = s.br;
+    expect(before).toBeGreaterThan(5);
+    // pendant le retour, toute la bille répond (au-delà de l'intersection)
+    s = press(s);
+    expect(s.down).toBe(true);
+    s = run(s, 1500);
+    expect(s.br).toBeGreaterThan(before);
+  });
+
+  test('au-delà de 53, toute la bille répond et l\'appui est « tenu » aussitôt', () => {
+    const big = { ...initialBreath(), br: 120 };
+    const s = touchDown(big, CX + 100, CY);
+    expect(s.down).toBe(true);
+    expect(s.held).toBe(true);
+    expect(touchDown(big, CX + 130, CY)).toBe(big);
+  });
+
+  test('tap court depuis le repos : ping puis une manifestation de chaque monde', () => {
+    let s = touchUp(run(press(initialBreath()), 120));
+    expect(s.tapT).toBe(0);
+    // ping : jamais au-dessus de 9
+    let maxPing = 0;
+    let sawFocus = false;
+    let sawLimit = false;
+    for (let t = 0; t < 9000; t += 16) {
+      s = step(s, 16);
+      const v = view(s);
+      maxPing = Math.max(maxPing, v.ballR);
+      if (v.focusDr > 0) {sawFocus = true;}
+      expect(v.focusDr > 0 && v.limitDr > 0).toBe(false);
+      if (v.limitDr > 0) {sawLimit = true;}
+      expect(v.focusDr).toBeLessThanOrEqual(10.0001);
+      expect(v.limitDr).toBeLessThanOrEqual(10.0001);
+    }
+    expect(sawFocus && sawLimit).toBe(true);
+    expect(maxPing).toBeGreaterThan(8);
+    expect(maxPing).toBeLessThanOrEqual(9.0001);
+    expect(s.tapT).toBe(-1);
+  });
+
+  test('le ping suit 9·sin(π·t/700)', () => {
+    const s = { ...initialBreath(), tapT: 350, gain: 1 };
+    expect(view(s).ballR).toBeCloseTo(9, 5);
+    expect(view({ ...s, tapT: 700 }).ballR).toBeCloseTo(0, 5);
+  });
+
+  test('focus répond après 0,6 × 700 ms, avant limit', () => {
+    expect(view({ ...initialBreath(), tapT: 300 }).focusDr).toBe(0);
+    expect(view({ ...initialBreath(), tapT: 420 + 1600 }).focusDr).toBeCloseTo(10, 1);
+    expect(view({ ...initialBreath(), tapT: 420 + 3200 + 1600 }).limitDr).toBeCloseTo(10, 1);
+  });
+
+  test('tap seulement depuis le repos : pas pendant le retour ni pendant un tap', () => {
+    // pendant le retour (bille encore petite mais > 0)
+    const returning = { ...initialBreath(), br: 6, v: -0.01 };
+    const s1 = touchUp(touchDown(returning, CX, CY));
+    expect(s1.tapT).toBe(-1);
+    // pendant un tap en cours
+    const tapping = { ...initialBreath(), tapT: 1000 };
+    const s2 = touchUp(touchDown(tapping, CX, CY));
+    expect(s2.tapT).toBe(1000);
+    // mondes pas revenus
+    const away = { ...initialBreath(), q: 0.01 };
+    expect(touchUp(touchDown(away, CX, CY)).tapT).toBe(-1);
+  });
+
+  test('un appui « tenu » levé n\'est pas un tap', () => {
+    const s = touchUp(run(press(initialBreath()), 600));
+    expect(s.tapT).toBe(-1);
+  });
+
+  test('un doigt qui bouge de plus de 10 pt avant 380 ms : glissement, ni tap ni écart', () => {
+    let s = run(press(initialBreath()), 100);
+    s = touchMove(s, 11);
+    expect(s.down).toBe(false);
+    s = touchUp(s);
+    expect(s.tapT).toBe(-1);
+    s = run(s, 20000);
+    expect(s.br).toBe(0);
+    expect(s.q).toBe(0);
+  });
+
+  test('un petit tremblement (≤ 10 pt) ne change rien ; une fois tenu, le mouvement est ignoré', () => {
+    let s = run(press(initialBreath()), 100);
+    expect(touchMove(s, 10)).toBe(s);
+    s = run(s, 400);
+    expect(s.held).toBe(true);
+    expect(touchMove(s, 80)).toBe(s);
+  });
+
+  test('l\'appui long éteint le tap en cours en 0,4 s, sans saut', () => {
+    // un tap vient de partir, puis nouvel appui qui devient « tenu » pendant la réponse
+    let s = { ...initialBreath(), tapT: 2500, gain: 1 };
+    s = touchDown(s, CX, CY);
+    s = run(s, 380);
+    expect(s.held).toBe(true);
+    let prev = view(s).focusDr;
+    let alive = true;
+    for (let t = 0; t < 600 && alive; t += 16) {
+      s = step(s, 16);
+      const cur = view(s).focusDr;
+      expect(Math.abs(cur - prev)).toBeLessThan(1);
+      prev = cur;
+      alive = s.tapT >= 0;
+    }
+    expect(s.tapT).toBe(-1);
+    expect(view(s).focusDr).toBe(0);
+  });
+
+  test('settle (début de glissement) : tout est au repos en ~400 ms, tap compris', () => {
+    let s = run(press(initialBreath()), 14000);
+    s = { ...s, tapT: 3000 };
+    s = settleState(s);
+    expect(s.down).toBe(false);
+    s = run(s, 500);
+    expect(s.q).toBeLessThan(0.01 * 1);
+    expect(s.br).toBeLessThan(0.1 * 236);
+    s = run(s, 1500);
+    expect(s.br).toBe(0);
+    expect(s.q).toBe(0);
+    expect(s.tapT).toBe(-1);
+    expect(s.settle).toBe(false);
+    expect(view(s).limitDx).toBeCloseTo(0);
+  });
+
+  test('settle sur un état déjà au repos ne réveille rien', () => {
+    const s = initialBreath();
+    expect(settleState(s)).toBe(s);
+  });
+
+  test('touchCancel : pas de tap', () => {
+    const s = touchCancel(run(press(initialBreath()), 100));
+    expect(s.down).toBe(false);
+    expect(s.tapT).toBe(-1);
+  });
+
+  test('dt plafonné : une image de 500 ms n\'avance pas comme 500 ms', () => {
+    const a = step(press(initialBreath()), 500);
+    const b = step(press(initialBreath()), 64);
+    expect(a.br).toBeCloseTo(b.br, 10);
+  });
+
+  test('la bille ne dépasse pas 236', () => {
+    const s = run({ ...press(initialBreath()), br: 235, q: 1 }, 20000);
+    expect(s.br).toBeLessThanOrEqual(236);
+  });
+});

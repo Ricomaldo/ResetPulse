@@ -4,12 +4,15 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { runOnJS, useSharedValue, withTiming } from 'react-native-reanimated';
+import { runOnJS, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
 import * as AlternateIcons from 'expo-alternate-app-icons';
 import { ensureNotificationPermission, useDayLog, useSession } from '../engine/SessionsProvider';
 import haptics from '../utils/haptics';
 import logger from '../utils/logger';
 import { chooseAppIcon, currentAppIconName } from './appIcons';
+import {
+  initialBreath, settleState, step as breathStep, touchCancel, touchDown, touchMove, touchUp,
+} from './breath';
 import Scene from './Scene';
 import Sheet from './Sheet';
 import useActivities from './useActivities';
@@ -39,6 +42,16 @@ export default function SignatureScreen({ onWorldChange }) {
   const world = useSharedValue(0); // état validé : -1 focus, 0 accueil, 1 limit
   const startT = useSharedValue(0);
   const travel = width * 0.6; // course du doigt pour aller au bout
+
+  // Le souffle (breath.js) : un seul état, avancé à chaque image sur le fil de l'interface.
+  const breath = useSharedValue(initialBreath());
+  const swiping = useSharedValue(false); // ce glissement mène-t-il un monde ? (faux s'il part d'un appui tenu)
+  const touchX = useSharedValue(0);
+  const touchY = useSharedValue(0);
+  useFrameCallback((frame) => {
+    const next = breathStep(breath.value, frame.timeSincePreviousFrame || 16);
+    if (next !== breath.value) {breath.value = next;} // au repos, rien n'est réécrit
+  });
 
   const reached = useCallback((w) => {
     if (w !== 0) {haptics.impact('light');}
@@ -98,20 +111,53 @@ export default function SignatureScreen({ onWorldChange }) {
       runOnJS(onTap)(e.x, e.y, world.value);
     });
 
+  // Le toucher brut pilote la bille : pose, déplacement, levé. Manual n'active rien et se compose
+  // en Simultaneous avec le glissement et le tap, sans les gêner ni attendre un délai.
+  const touch = Gesture.Manual()
+    .withTestId('breath-touch')
+    .enabled(!sheet)
+    .onTouchesDown((e) => {
+      const p = e.changedTouches[0];
+      if (!p || world.value !== 0 || Math.abs(t.value) > 0.001) {return;}
+      touchX.value = p.x;
+      touchY.value = p.y;
+      const f = toFrame(p.x, p.y, width, height);
+      breath.value = touchDown(breath.value, f.x, f.y);
+    })
+    .onTouchesMove((e) => {
+      const p = e.changedTouches[0];
+      if (!p) {return;}
+      breath.value = touchMove(breath.value, Math.hypot(p.x - touchX.value, p.y - touchY.value));
+    })
+    .onTouchesUp((e, manager) => {
+      breath.value = touchUp(breath.value);
+      manager.fail();
+    })
+    .onTouchesCancelled((e, manager) => {
+      breath.value = touchCancel(breath.value);
+      manager.fail();
+    });
+
   const pan = Gesture.Pan()
     .withTestId('world-pan')
     .enabled(!sheet)
     .activeOffsetX([-10, 10])
     .failOffsetY([-40, 40])
     .onStart(() => {
+      // Un appui tenu garde le doigt : le glissement ne part qu'après le levé.
+      swiping.value = !breath.value.held;
+      if (!swiping.value) {return;}
+      breath.value = settleState(breath.value); // bille, mondes et tap retombent vite
       startT.value = t.value;
     })
     .onUpdate((e) => {
+      if (!swiping.value) {return;}
       const lo = world.value === 1 ? 0 : -1;
       const hi = world.value === -1 ? 0 : 1;
       t.value = clamp(startT.value + e.translationX / travel, lo, hi);
     })
     .onEnd((e) => {
+      if (!swiping.value) {return;}
       const target = decideSnap(t.value, e.velocityX, world.value);
       const changed = target !== world.value;
       world.value = target;
@@ -121,10 +167,11 @@ export default function SignatureScreen({ onWorldChange }) {
     });
 
   return (
-    <GestureDetector gesture={Gesture.Simultaneous(pan, tap)}>
+    <GestureDetector gesture={Gesture.Simultaneous(pan, tap, touch)}>
       <View style={styles.root} testID="signature-root">
         <Scene
           t={t}
+          breath={breath}
           limitR={limitR}
           focusR={focusR}
           limit={{
