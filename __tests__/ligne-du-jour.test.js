@@ -93,13 +93,6 @@ describe('dayLog (pur)', () => {
       world: 'focus', activity: { label: 'work' }, durationSec: 600, endedAt: T0,
     });
   });
-  test('reset depuis la pause : durée réelle, rien sous 60 s', () => {
-    const paused = (spent) => ({ world: 'limit', status: 'paused', durationSec: 1800, pausedRemainingSec: 1800 - spent });
-    expect(dayLog.entryFromReset(paused(60), 'a', T0).durationSec).toBe(60);
-    expect(dayLog.entryFromReset(paused(754), 'a', T0).durationSec).toBe(754);
-    expect(dayLog.entryFromReset(paused(59), 'a', T0)).toBeNull();
-    expect(dayLog.entryFromReset({ ...paused(300), status: 'idle' }, 'a', T0)).toBeNull();
-  });
   test('seul le jour local courant est gardé', () => {
     const yesterday = T0 - 24 * 3600 * 1000;
     const kept = dayLog.addEntry([E('limit', 60, yesterday)], E('focus', 120), T0);
@@ -140,24 +133,29 @@ describe('journal dans le provider', () => {
     expect(saved.date).toBe('2026-12-05');
   });
 
-  test('reset depuis la pause après 90 s : journalisé en durée réelle ; avant 60 s : rien', async () => {
+  test('reset depuis la pause, même longtemps après : rien n\'est journalisé', async () => {
     await mount();
     await act(async () => { hooks.limit.start(); });
-    await advance(90 * 1000);
+    await advance(600 * 1000);
     await act(async () => { hooks.limit.pause(); });
     await act(async () => { hooks.limit.reset(); });
     await flush();
-    let saved = await stored();
-    expect(saved.entries).toHaveLength(1);
-    expect(saved.entries[0]).toMatchObject({ world: 'limit', durationSec: 90 });
+    const raw = await AsyncStorage.getItem(dayLog.DAYLOG_KEY);
+    expect(raw ? JSON.parse(raw).entries : []).toHaveLength(0);
+  });
 
+  test('un reset n\'efface ni n\'ajoute : la séance finie d\'avant reste seule', async () => {
+    await mount();
     await act(async () => { hooks.focus.start(); });
-    await advance(30 * 1000);
-    await act(async () => { hooks.focus.pause(); });
-    await act(async () => { hooks.focus.reset(); });
+    await advance(hooks.focus.session.durationSec * 1000 + 1000);
+    await act(async () => { hooks.limit.start(); });
+    await advance(120 * 1000);
+    await act(async () => { hooks.limit.pause(); });
+    await act(async () => { hooks.limit.reset(); });
     await flush();
-    saved = await stored();
+    const saved = await stored();
     expect(saved.entries).toHaveLength(1);
+    expect(saved.entries[0].world).toBe('focus');
   });
 
   test('le journal sauvegardé revient ; celui d\'hier est jeté', async () => {

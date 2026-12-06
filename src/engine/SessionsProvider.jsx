@@ -199,10 +199,8 @@ export function SessionsProvider({ children }) {
 
   const reset = useCallback((world) => {
     cancelNotification(world);
-    const before = sessionsRef.current[world];
-    logEntry((acts, nowMs) => dayLogLib.entryFromReset(before, acts[world], nowMs));
     act(world, (s) => engine.reset(s));
-  }, [act, cancelNotification, logEntry]);
+  }, [act, cancelNotification]);
 
   const setDuration = useCallback((world, sec) => {
     act(world, (s) => engine.setDuration(s, sec));

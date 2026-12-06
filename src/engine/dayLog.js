@@ -5,8 +5,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const DAYLOG_KEY = '@signature:daylog';
-// Une séance remise à zéro depuis la pause ne compte qu'à partir de là.
-export const MIN_RESET_LOG_SEC = 60;
 const MAX_ENTRIES = 50;
 
 export function dayKey(ms) {
@@ -29,14 +27,6 @@ export function entryFromFinished(session, activity) {
   return {
     world: session.world, activity, durationSec: session.durationSec, endedAt: session.finishedAt,
   };
-}
-
-// Séance remise à zéro depuis la pause : durée réellement passée, ou null si < 60 s.
-export function entryFromReset(session, activity, nowMs) {
-  if (session.status !== 'paused') {return null;}
-  const spent = Math.round(session.durationSec - session.pausedRemainingSec);
-  if (spent < MIN_RESET_LOG_SEC) {return null;}
-  return { world: session.world, activity, durationSec: spent, endedAt: nowMs };
 }
 
 export async function loadDayLog(nowMs) {
