@@ -103,6 +103,10 @@ describe('contenu de la notification de fin', () => {
       title: 'held.', body: '🎸 guitar · 30 min',
     });
   });
+  test('limit : titre enough.', () => {
+    expect(notificationContent({ world: 'limit', durationSec: 1800 }, { emoji: '🎸', label: 'guitar' }))
+      .toMatchObject({ title: 'enough.', body: '🎸 guitar · 30 min' });
+  });
   test('sans activité : celle par défaut', () => {
     expect(notificationContent(s).body).toBe('🎸 guitar · 30 min');
   });

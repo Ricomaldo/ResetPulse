@@ -45,13 +45,14 @@ export const TIPS_MAX_SESSIONS = 3;
 export const TIP_START = 'touch the heart to start';
 export const TIP_PAUSE = 'touch the heart to pause';
 export const TIP_RESET = 'reset';
-export const TIP_FINISHED = 'touch the heart to reset';
+// Eric, 06/12 : à la fin, le cœur ramène à l'accueil (et remet la séance au repos)
+export const TIP_FINISHED = 'touch the heart to come back';
 
 // Quelle astuce ? null : rien. startedCount : séances lancées depuis toujours.
 export function tipText(status, startedCount) {
   if (status === 'running') {return startedCount <= TIPS_MAX_SESSIONS ? TIP_PAUSE : null;}
   if (status === 'paused') {return TIP_RESET;}
-  // Eric, 06/12 : le cœur est la seule commande de la séance ; à la fin, il remet au repos
+  // Eric, 06/12 : le cœur est la seule commande de la séance ; à la fin, il remet au repos et ramène à l'accueil
   if (status === 'finished') {return TIP_FINISHED;}
   return TIP_START;
 }

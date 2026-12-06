@@ -68,12 +68,13 @@ export async function playEnd(world) {
 }
 
 // Contenu de la notification de fin. iOS met le titre en gras et toujours en premier :
-// le titre reste « held. », le corps dit quoi et combien (« 🎸 guitar · 30 min »).
+// le titre dit la fin du monde (limit « enough. », focus « held. »), le corps dit quoi et combien
+// (« 🎸 guitar · 30 min »). Eric, 06/12.
 export function notificationContent(session, activity) {
   const act = activity || DEFAULT_ACTIVITY;
   const minutes = Math.max(1, Math.round(session.durationSec / 60));
   return {
-    title: 'held.',
+    title: session.world === 'limit' ? 'enough.' : 'held.',
     body: `${act.emoji} ${act.label} · ${minutes} min`,
     sound: SOUNDS[session.world]?.file,
   };

@@ -13,6 +13,10 @@ import { loadActivities } from '../ui/useActivities';
 
 export const STORAGE_KEY = '@signature:sessions';
 export const DEFAULT_DURATION_SEC = 30 * 60;
+// Eric, 06/12 : « and now? » à l'accueil après une séance tenue ; au-delà d'une heure (à la réouverture
+// de l'app) la question habituelle revient. On garde l'instant de fin de la dernière séance finie.
+export const ENDED_KEY = '@signature:last-ended';
+export const AND_NOW_MS = 3600000;
 // Une fin n'est "en direct" (son + haptique) que si elle date de moins de ça.
 const FRESH_END_MS = 2500;
 
@@ -33,6 +37,8 @@ export function SessionsProvider({ children }) {
   const [sessions, setSessions] = useState(initialSessions);
   const [now, setNow] = useState(() => Date.now());
   const [ready, setReady] = useState(false);
+  const [andNow, setAndNow] = useState(false);
+  const lastEndedRef = useRef(null); // ms de fin de la dernière séance finie, null si une autre a démarré depuis
   const sessionsRef = useRef(sessions);
   const readyRef = useRef(false);
   // Par monde : promesse de l'id de la notification programmée (annulable même
@@ -66,6 +72,16 @@ export function SessionsProvider({ children }) {
     }
   }, []);
 
+  // Eric, 06/12 : retient (ou efface) la fin de la dernière séance, et dit si « and now? » s'affiche.
+  const setLastEnded = useCallback((ms) => {
+    lastEndedRef.current = ms;
+    setAndNow(ms != null && Date.now() - ms <= AND_NOW_MS);
+    if (!readyRef.current) {return;}
+    (ms == null
+      ? AsyncStorage.removeItem(ENDED_KEY)
+      : AsyncStorage.setItem(ENDED_KEY, String(ms))).catch(() => {});
+  }, []);
+
   const cancelNotification = useCallback((world) => {
     const pending = pendingIdRef.current[world];
     pendingIdRef.current[world] = null;
@@ -96,6 +112,7 @@ export function SessionsProvider({ children }) {
       if (after === before) {return;}
       next = { ...next, [world]: { ...after, notificationId: null } };
       logEntry((acts) => dayLogLib.entryFromFinished(after, acts[world]));
+      setLastEnded(Math.max(lastEndedRef.current || 0, after.finishedAt));
       const fresh = nowMs - after.finishedAt < FRESH_END_MS;
       if (live && fresh && AppState.currentState === 'active') {
         cancelNotification(world);
@@ -103,7 +120,7 @@ export function SessionsProvider({ children }) {
       }
     });
     if (next !== sessionsRef.current) {commit(next);} else {setNow(nowMs);}
-  }, [cancelNotification, commit, logEntry]);
+  }, [cancelNotification, commit, logEntry, setLastEnded]);
 
   // Restauration au lancement.
   useEffect(() => {
@@ -117,7 +134,17 @@ export function SessionsProvider({ children }) {
         restored = null;
       }
       if (cancelled) {return;}
+      let savedEnd = null;
+      try {
+        const rawEnd = await AsyncStorage.getItem(ENDED_KEY);
+        const n = rawEnd ? Number(rawEnd) : null;
+        savedEnd = Number.isFinite(n) ? n : null;
+      } catch (e) {
+        savedEnd = null;
+      }
+      if (cancelled) {return;}
       const nowMs = Date.now();
+      let lastEnd = savedEnd;
       const next = { ...sessionsRef.current };
       ['limit', 'focus'].forEach((world) => {
         const saved = restored && restored[world];
@@ -125,6 +152,9 @@ export function SessionsProvider({ children }) {
         const settled = engine.settle(saved, nowMs);
         next[world] = settled === saved ? saved : { ...settled, notificationId: null };
         if (settled !== saved) {logEntry((acts) => dayLogLib.entryFromFinished(settled, acts[world]));}
+        if (settled.status === 'finished' && settled.finishedAt != null) {
+          lastEnd = Math.max(lastEnd || 0, settled.finishedAt);
+        }
         if (settled === saved && saved.status === 'running' && saved.notificationId) {
           pendingIdRef.current[world] = Promise.resolve(saved.notificationId);
         }
@@ -138,6 +168,9 @@ export function SessionsProvider({ children }) {
       setDayLog(merged);
       if (merged.length) {dayLogLib.saveDayLog(merged, nowMs);}
       readyRef.current = true;
+      lastEndedRef.current = lastEnd;
+      setAndNow(lastEnd != null && nowMs - lastEnd <= AND_NOW_MS);
+      if (lastEnd !== savedEnd && lastEnd != null) {AsyncStorage.setItem(ENDED_KEY, String(lastEnd)).catch(() => {});}
       commit(next);
       setReady(true);
     })();
@@ -157,6 +190,8 @@ export function SessionsProvider({ children }) {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         settleAll(false);
+        // Eric, 06/12 : l'app rouverte plus d'une heure après la fin, la question habituelle revient
+        setAndNow(lastEndedRef.current != null && Date.now() - lastEndedRef.current <= AND_NOW_MS);
         // Minuit passé : on ne garde que le jour courant.
         const kept = dayLogLib.pruneToday(dayLogRef.current, Date.now());
         if (kept.length !== dayLogRef.current.length) {
@@ -185,8 +220,11 @@ export function SessionsProvider({ children }) {
 
   const start = useCallback((world) => {
     const next = act(world, engine.start);
-    if (next.status === 'running') {scheduleNotification(world, next);}
-  }, [act, scheduleNotification]);
+    if (next.status === 'running') {
+      scheduleNotification(world, next);
+      setLastEnded(null); // Eric, 06/12 : une autre séance a démarré, « and now? » s'efface
+    }
+  }, [act, scheduleNotification, setLastEnded]);
 
   const pause = useCallback((world) => {
     cancelNotification(world);
@@ -208,7 +246,7 @@ export function SessionsProvider({ children }) {
   }, [act]);
 
   const value = {
-    sessions, now, ready, anyRunning, dayLog, start, pause, resume, reset, setDuration,
+    sessions, now, ready, anyRunning, dayLog, andNow, start, pause, resume, reset, setDuration,
   };
   return <SessionsContext.Provider value={value}>{children}</SessionsContext.Provider>;
 }
@@ -218,6 +256,13 @@ export function useDayLog() {
   const ctx = useContext(SessionsContext);
   if (!ctx) {throw new Error('useDayLog doit être utilisé sous <SessionsProvider>');}
   return dayLogLib.pruneToday(ctx.dayLog, ctx.now);
+}
+
+// Eric, 06/12 : la question de l'accueil doit-elle dire « and now? » ?
+export function useAndNow() {
+  const ctx = useContext(SessionsContext);
+  if (!ctx) {throw new Error('useAndNow doit être utilisé sous <SessionsProvider>');}
+  return ctx.andNow;
 }
 
 // useSession('focus') → tout ce qu'il faut pour un monde.

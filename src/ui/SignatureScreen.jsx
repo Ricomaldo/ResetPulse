@@ -1,12 +1,12 @@
 // src/ui/SignatureScreen.jsx — la scène et le glissement (lot 3).
 // Le doigt à droite mène à limit, à gauche à focus ; en sens inverse, retour à l'accueil.
 
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
 import * as AlternateIcons from 'expo-alternate-app-icons';
-import { ensureNotificationPermission, useDayLog, useSession } from '../engine/SessionsProvider';
+import { ensureNotificationPermission, useAndNow, useDayLog, useSession } from '../engine/SessionsProvider';
 import haptics from '../utils/haptics';
 import logger from '../utils/logger';
 import { chooseAppIcon, currentAppIconName } from './appIcons';
@@ -25,11 +25,17 @@ import useStartedCount from './useStartedCount';
 
 const SNAP_MS = 300;
 
+// Eric, 06/12 : trace d'un appui tenu annulé (cause à confirmer sur l'appareil)
+function logCancelledHold(br) {
+  logger.warn('souffle : appui tenu annulé', { br });
+}
+
 export default function SignatureScreen({ onWorldChange }) {
   const { width, height } = useWindowDimensions();
   const limit = useSession('limit');
   const focus = useSession('focus');
   const dayLog = useDayLog();
+  const andNow = useAndNow();
 
   const tips = useStartedCount();
   const { activities, setActivity } = useActivities();
@@ -41,7 +47,10 @@ export default function SignatureScreen({ onWorldChange }) {
   const t = useSharedValue(0);
   const world = useSharedValue(0); // état validé : -1 focus, 0 accueil, 1 limit
   const startT = useSharedValue(0);
-  const travel = width * 0.6; // course du doigt pour aller au bout
+  // Eric, 06/12 : les gestes sont mémoïsés (stables entre les rendus) ; ce qui change (taille de
+  // l'écran) passe par une valeur partagée, jamais par la fermeture des gestes.
+  const dims = useSharedValue({ w: width, h: height });
+  useEffect(() => { dims.value = { w: width, h: height }; }, [width, height, dims]);
 
   // Le souffle (breath.js) : un seul état, avancé à chaque image sur le fil de l'interface.
   const breath = useSharedValue(initialBreath());
@@ -53,15 +62,25 @@ export default function SignatureScreen({ onWorldChange }) {
     if (next !== breath.value) {breath.value = next;} // au repos, rien n'est réécrit
   });
 
+  // stable : le callback parent est lu par une ref (sinon les gestes seraient reconstruits)
+  const onWorldChangeRef = useRef(onWorldChange);
+  onWorldChangeRef.current = onWorldChange;
   const reached = useCallback((w) => {
-    if (onWorldChange) {onWorldChange(w === 1 ? 'limit' : w === -1 ? 'focus' : null);}
-  }, [onWorldChange]);
+    const cb = onWorldChangeRef.current;
+    if (cb) {cb(w === 1 ? 'limit' : w === -1 ? 'focus' : null);}
+  }, []);
 
   // Le cœur est la seule commande : repos → lance, en marche → pause, pause → reprend,
   // fin → repos. En pause, « reset » (sous le cœur) ramène au repos.
   // Le geste garde sa première fermeture : on lit toujours l'état frais par la ref.
   const latest = useRef(null);
-  latest.current = { limit, focus, tips, width, height };
+  const goHome = useCallback(() => {
+    world.value = 0;
+    t.value = withTiming(0, { duration: SNAP_MS }, (finished) => {
+      if (finished) {runOnJS(reached)(0);}
+    });
+  }, [reached, t, world]);
+  latest.current = { limit, focus, tips, width, height, goHome };
   const onTap = useCallback(async (x, y, w) => {
     const { limit: lim, focus: foc, tips, width, height } = latest.current;
     if (w === 0) {
@@ -97,90 +116,101 @@ export default function SignatureScreen({ onWorldChange }) {
     } else if (status === 'paused') {
       hook.resume();
     } else if (status === 'finished') {
+      // Eric, 06/12 : à la fin, le cœur remet au repos ET ramène à l'accueil, avec exactement le
+      // snap du glissement (t → 0, monde 0, reached(0) à l'arrivée)
       hook.reset();
+      latest.current.goHome();
     }
   }, []);
 
-  const tap = Gesture.Tap()
-    .withTestId('heart-tap')
-    .maxDistance(12)
-    .enabled(!sheet)
-    .onEnd((e, success) => {
-      if (success === false) {return;}
-      // Eric, 06/12 : à l'accueil, au repos complet, un tap court sur un disque (hors lentille)
-      // mène au monde — même transition que le glissement, sans vibration.
-      if (world.value === 0 && Math.abs(t.value) <= 0.001 && atRest(breath.value)) {
-        const f = toFrame(e.x, e.y, width, height);
-        const disc = homeDiscTarget(f.x, f.y);
-        if (disc) {
-          const target = disc === 'limit' ? 1 : -1;
-          world.value = target;
-          t.value = withTiming(target, { duration: SNAP_MS }, (finished) => {
-            if (finished) {runOnJS(reached)(target);}
-          });
-          return;
+  // Eric, 06/12 : mêmes gestes d'un rendu à l'autre — un re-rendu pendant un appui long (séance qui
+  // tic-tac chaque seconde…) ne doit pas reconfigurer le détecteur ni annuler le toucher en cours.
+  const gesture = useMemo(() => {
+    const tap = Gesture.Tap()
+      .withTestId('heart-tap')
+      .maxDistance(12)
+      .enabled(!sheet)
+      .onEnd((e, success) => {
+        if (success === false) {return;}
+        // Eric, 06/12 : à l'accueil, au repos complet, un tap court sur un disque (hors lentille)
+        // mène au monde — même transition que le glissement, sans vibration.
+        if (world.value === 0 && Math.abs(t.value) <= 0.001 && atRest(breath.value)) {
+          const f = toFrame(e.x, e.y, dims.value.w, dims.value.h);
+          const disc = homeDiscTarget(f.x, f.y);
+          if (disc) {
+            const target = disc === 'limit' ? 1 : -1;
+            world.value = target;
+            t.value = withTiming(target, { duration: SNAP_MS }, (finished) => {
+              if (finished) {runOnJS(reached)(target);}
+            });
+            return;
+          }
         }
-      }
-      runOnJS(onTap)(e.x, e.y, world.value);
-    });
-
-  // Le toucher brut pilote la bille : pose, déplacement, levé. Manual n'active rien et se compose
-  // en Simultaneous avec le glissement et le tap, sans les gêner ni attendre un délai.
-  const touch = Gesture.Manual()
-    .withTestId('breath-touch')
-    .enabled(!sheet)
-    .onTouchesDown((e) => {
-      const p = e.changedTouches[0];
-      if (!p || world.value !== 0 || Math.abs(t.value) > 0.001) {return;}
-      touchX.value = p.x;
-      touchY.value = p.y;
-      const f = toFrame(p.x, p.y, width, height);
-      breath.value = touchDown(breath.value, f.x, f.y);
-    })
-    .onTouchesMove((e) => {
-      const p = e.changedTouches[0];
-      if (!p) {return;}
-      breath.value = touchMove(breath.value, Math.hypot(p.x - touchX.value, p.y - touchY.value));
-    })
-    .onTouchesUp((e, manager) => {
-      breath.value = touchUp(breath.value);
-      manager.fail();
-    })
-    .onTouchesCancelled((e, manager) => {
-      breath.value = touchCancel(breath.value);
-      manager.fail();
-    });
-
-  const pan = Gesture.Pan()
-    .withTestId('world-pan')
-    .enabled(!sheet)
-    .activeOffsetX([-10, 10])
-    .failOffsetY([-40, 40])
-    .onStart(() => {
-      // Un appui tenu garde le doigt : le glissement ne part qu'après le levé.
-      swiping.value = !breath.value.held;
-      if (!swiping.value) {return;}
-      breath.value = settleState(breath.value); // bille, mondes et tap retombent vite
-      startT.value = t.value;
-    })
-    .onUpdate((e) => {
-      if (!swiping.value) {return;}
-      const lo = world.value === 1 ? 0 : -1;
-      const hi = world.value === -1 ? 0 : 1;
-      t.value = clamp(startT.value + e.translationX / travel, lo, hi);
-    })
-    .onEnd((e) => {
-      if (!swiping.value) {return;}
-      const target = decideSnap(t.value, e.velocityX, world.value);
-      const changed = target !== world.value;
-      world.value = target;
-      t.value = withTiming(target, { duration: SNAP_MS }, (finished) => {
-        if (finished && changed) {runOnJS(reached)(target);}
+        runOnJS(onTap)(e.x, e.y, world.value);
       });
-    });
+
+    // Le toucher brut pilote la bille : pose, déplacement, levé. Manual n'active rien et se compose
+    // en Simultaneous avec le glissement et le tap, sans les gêner ni attendre un délai.
+    const touch = Gesture.Manual()
+      .withTestId('breath-touch')
+      .enabled(!sheet)
+      .onTouchesDown((e) => {
+        const p = e.changedTouches[0];
+        if (!p || world.value !== 0 || Math.abs(t.value) > 0.001) {return;}
+        touchX.value = p.x;
+        touchY.value = p.y;
+        const f = toFrame(p.x, p.y, dims.value.w, dims.value.h);
+        breath.value = touchDown(breath.value, f.x, f.y);
+      })
+      .onTouchesMove((e) => {
+        const p = e.changedTouches[0];
+        if (!p) {return;}
+        breath.value = touchMove(breath.value, Math.hypot(p.x - touchX.value, p.y - touchY.value));
+      })
+      .onTouchesUp((e, manager) => {
+        breath.value = touchUp(breath.value);
+        manager.fail();
+      })
+      .onTouchesCancelled((e, manager) => {
+        // Eric, 06/12 : un appui long qui s'arrête tout seul = un toucher annulé par le système ou
+        // par un autre geste. On le trace (visible dans les logs de l'appareil) avant de relâcher.
+        if (breath.value.held) {runOnJS(logCancelledHold)(breath.value.br);}
+        breath.value = touchCancel(breath.value);
+        manager.fail();
+      });
+
+    const pan = Gesture.Pan()
+      .withTestId('world-pan')
+      .enabled(!sheet)
+      .activeOffsetX([-10, 10])
+      .failOffsetY([-40, 40])
+      .onStart(() => {
+        // Un appui tenu garde le doigt : le glissement ne part qu'après le levé.
+        swiping.value = !breath.value.held;
+        if (!swiping.value) {return;}
+        breath.value = settleState(breath.value); // bille, mondes et tap retombent vite
+        startT.value = t.value;
+      })
+      .onUpdate((e) => {
+        if (!swiping.value) {return;}
+        const lo = world.value === 1 ? 0 : -1;
+        const hi = world.value === -1 ? 0 : 1;
+        t.value = clamp(startT.value + e.translationX / (dims.value.w * 0.6), lo, hi);
+      })
+      .onEnd((e) => {
+        if (!swiping.value) {return;}
+        const target = decideSnap(t.value, e.velocityX, world.value);
+        const changed = target !== world.value;
+        world.value = target;
+        t.value = withTiming(target, { duration: SNAP_MS }, (finished) => {
+          if (finished && changed) {runOnJS(reached)(target);}
+        });
+      });
+      return Gesture.Simultaneous(pan, tap, touch);
+  }, [sheet, onTap, reached, breath, t, world, startT, swiping, touchX, touchY, dims]);
 
   return (
-    <GestureDetector gesture={Gesture.Simultaneous(pan, tap, touch)}>
+    <GestureDetector gesture={gesture}>
       <View style={styles.root} testID="signature-root">
         <Scene
           t={t}
@@ -192,6 +222,7 @@ export default function SignatureScreen({ onWorldChange }) {
             status: limit.session.status, startedCount: tips.count, activity: activities.limit,
           }}
           dayLog={dayLog}
+          andNow={andNow}
           focus={{
             durationSec: focus.session.durationSec, remainingSec: focus.remainingSec,
             status: focus.session.status, startedCount: tips.count, activity: activities.focus,

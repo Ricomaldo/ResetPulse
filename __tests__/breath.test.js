@@ -346,3 +346,62 @@ describe('breath : le souffle intérieur (Eric, 06/12)', () => {
     expect(run(s, 1000).wa).toBe(0);
   });
 });
+
+// Eric, 06/12 : l'appui long ne s'arrête pas tant que le doigt reste posé.
+describe('appui long : tenu tant que le doigt est posé', () => {
+  test('60 s de doigt posé : bille au maximum, vague en cycles, rien ne retombe avant le levé', () => {
+    let s = press(initialBreath());
+    const cycle = BREATH.WAVE_OUT_MS + BREATH.WAVE_PAUSE_MS + BREATH.WAVE_BACK_MS;
+    let reachedMax = false;
+    let maxSeenAt = 0;
+    let crests = 0;
+    let wasHigh = false;
+    for (let ms = 0; ms < 60000; ms += 16) {
+      s = step(s, 16);
+      expect(s.down).toBe(true);
+      expect(s.held || ms < 380).toBe(true);
+      if (!reachedMax && s.br >= BREATH.R - 0.5) {reachedMax = true; maxSeenAt = ms;}
+      if (reachedMax) {
+        expect(s.br).toBeGreaterThanOrEqual(BREATH.R - 0.5);
+        expect(s.q).toBeGreaterThan(0.99);
+        if (ms - maxSeenAt > 700) {expect(s.wa).toBe(1);} // la vague est visible (fondu fini en 600 ms)
+        const v = view(s);
+        expect(v.ballR).toBeGreaterThanOrEqual(BREATH.R - 0.5);
+        const high = v.waveR > BREATH.R - 1;
+        if (high && !wasHigh) {crests += 1;}
+        wasHigh = high;
+      }
+    }
+    expect(reachedMax).toBe(true);
+    expect(60000 - maxSeenAt).toBeGreaterThan(3 * cycle);
+    expect(crests).toBeGreaterThanOrEqual(4);
+    expect(step(s, 16).wa).toBe(1);
+    // le levé seulement ramène l'écran à sa forme
+    const up = run(touchUp(s), 15000);
+    expect(up.br).toBe(0);
+    expect(up.q).toBe(0);
+    expect(up.wa).toBe(0);
+  });
+
+  test('un doigt qui bouge un peu, une fois tenu, ne relâche rien (pas de tap, pas de retombée)', () => {
+    let s = run(press(initialBreath()), 800);
+    expect(s.held).toBe(true);
+    s = touchMove(s, 40);
+    expect(s.down).toBe(true);
+    expect(run(s, 30000).br).toBeGreaterThan(200);
+  });
+
+  test('pas de pas de 16 ms régulier : des images irrégulières (8 à 120 ms) tiennent aussi', () => {
+    let s = press(initialBreath());
+    let ms = 0;
+    let i = 0;
+    while (ms < 60000) {
+      const dt = [8, 16, 33, 120, 16][i % 5];
+      s = step(s, dt);
+      ms += dt; i += 1;
+    }
+    expect(s.down).toBe(true);
+    expect(s.br).toBeGreaterThanOrEqual(BREATH.R - 0.5);
+    expect(s.wa).toBe(1);
+  });
+});

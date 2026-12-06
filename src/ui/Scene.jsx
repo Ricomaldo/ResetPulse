@@ -166,7 +166,8 @@ function Knockout({ disc, children }) {
 // Le journal continue d'enregistrer les séances tenues.
 export const SHOW_DAY_ROW = false;
 
-export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath }) {
+// andNow : après une séance tenue, la question de l'accueil devient « and now? » (Eric, 06/12).
+export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath, andNow }) {
   const ownLimitR = useSharedValue(G.world.r);
   const ownFocusR = useSharedValue(G.world.heartR);
   const lr = limitR || ownLimitR;
@@ -303,7 +304,8 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
   const limitArrivalStyle = useAnimatedStyle(() => ({ opacity: m.value.limitArrivalOpacity }));
   const focusArrivalStyle = useAnimatedStyle(() => ({ opacity: m.value.focusArrivalOpacity }));
 
-  const limitCounter = limitStatus === 'finished' ? 'held.' : formatClock(limit.remainingSec);
+  // Eric, 06/12 : la fin de limit dit « enough. », celle de focus « held. »
+  const limitCounter = limitStatus === 'finished' ? 'enough.' : formatClock(limit.remainingSec);
   const focusCounter = focusStatus === 'finished' ? 'held.' : formatClock(focus.durationSec - focus.remainingSec);
   // l'indicateur de séance sous le mot : seulement en marche ou en pause (fini = repos à l'accueil)
   const limitLive = limitStatus === 'running' || limitStatus === 'paused';
@@ -357,8 +359,15 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
       >
         {/* accueil */}
         <Label x={201} y={196} center size={TY.hello.size} weight={TY.hello.weight} spacing={TY.hello.letterSpacing} color={colors.ink} anim={helloStyle}>hello</Label>
-        <Label x={201} y={240} center size={TY.question.size} weight={TY.question.weight} color={colors.inkSoft} anim={helloStyle}>what do you want</Label>
-        <Label x={201} y={268} center size={TY.question.size} weight={TY.question.weight} color={colors.inkSoft} anim={helloStyle}>for your attention?</Label>
+        {/* Eric, 06/12 : après une séance, une seule ligne « and now? » à la place des deux de la question */}
+        {andNow ? (
+          <Label x={201} y={240} center size={TY.question.size} weight={TY.question.weight} color={colors.inkSoft} anim={helloStyle} testID="and-now">and now?</Label>
+        ) : (
+          <>
+            <Label x={201} y={240} center size={TY.question.size} weight={TY.question.weight} color={colors.inkSoft} anim={helloStyle}>what do you want</Label>
+            <Label x={201} y={268} center size={TY.question.size} weight={TY.question.weight} color={colors.inkSoft} anim={helloStyle}>for your attention?</Label>
+          </>
+        )}
 
         {/* la ligne du jour : toujours là (accueil et mondes), hors du glissement ; rien tant qu'il n'y a pas de séance */}
         <Label x={201} y={826} center size={TY.tip.size} weight={TY.tip.weight} color={colors.inkSoft} anim={breathTipStyle} testID="breath-tip">hold the heart to breathe</Label>

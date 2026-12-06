@@ -130,7 +130,7 @@ describe('géométrie de la séance', () => {
     expect(tipText('running', 3)).toBe('touch the heart to pause');
     expect(tipText('running', 4)).toBeNull();
     expect(tipText('paused', 50)).toBe('reset');
-    expect(tipText('finished', 1)).toBe('touch the heart to reset');
+    expect(tipText('finished', 1)).toBe('touch the heart to come back');
   });
   test('zones tactiles : cœur élargi, reset seulement en pause', () => {
     expect(hitTarget(201, 492, 'idle')).toBe('heart');
@@ -254,6 +254,20 @@ describe('astuces et reset', () => {
   });
 });
 
+describe('gestes stables', () => {
+  // Eric, 06/12 : un re-rendu (séance qui tic-tac) ne doit pas donner de nouveaux gestes au détecteur
+  test('les objets gestes restent les mêmes pendant qu\'une séance court', async () => {
+    const { GestureDetector } = require('react-native-gesture-handler');
+    await mount();
+    await swipeTo('limit');
+    await tapHeart();
+    const g0 = renderer.root.findByType(GestureDetector).props.gesture;
+    await act(async () => { jest.advanceTimersByTime(5000); });
+    expect(hooks.limit.remainingSec).toBeLessThan(1800);
+    expect(renderer.root.findByType(GestureDetector).props.gesture).toBe(g0);
+  });
+});
+
 describe('la fin', () => {
   test('à la fin, le cœur remet la séance au repos', async () => {
     await mount();
@@ -265,22 +279,75 @@ describe('la fin', () => {
     expect(hooks.limit.session.status).toBe('idle');
   });
 
-  test('« held. » remplace le compteur, sans astuce ; un toucher remet au repos', async () => {
+  test('« enough. » (limit) remplace le compteur, sans astuce ; un toucher remet au repos', async () => {
     await mount();
     await swipeTo('limit');
     await tapHeart();
     await act(async () => { jest.advanceTimersByTime(1800 * 1000 + 1500); });
     expect(hooks.limit.session.status).toBe('finished');
     const all = texts('limit');
-    expect(all).toContain('held.');
+    expect(all).toContain('enough.');
+    expect(all).not.toContain('held.');
     expect(all).not.toContain('00:00');
     expect(all).not.toContain('touch the heart to start');
     expect(all).not.toContain('touch the heart to pause');
-    expect(all).toContain('touch the heart to reset');
+    expect(all).toContain('touch the heart to come back');
     await tapHeart();
     expect(hooks.limit.session.status).toBe('idle');
     expect(texts('limit')).toContain('30:00');
-    expect(texts('limit')).not.toContain('held.');
+    expect(texts('limit')).not.toContain('enough.');
+  });
+
+  test('à la fin, le cœur ramène à l\'accueil : repos, monde 0, onWorldChange(null)', async () => {
+    const onWorldChange = jest.fn();
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <SessionsProvider><Probe /><SignatureScreen onWorldChange={onWorldChange} /></SessionsProvider>,
+      );
+    });
+    await swipeTo('focus');
+    await tapHeart();
+    await act(async () => { jest.advanceTimersByTime(1800 * 1000 + 1500); });
+    expect(hooks.focus.session.status).toBe('finished');
+    onWorldChange.mockClear();
+    await tapHeart();
+    expect(hooks.focus.session.status).toBe('idle');
+    expect(onWorldChange).toHaveBeenCalledWith(null);
+    // une seconde touche au même endroit ne relance rien : on est à l'accueil
+    await tapHeart();
+    expect(hooks.focus.session.status).toBe('idle');
+  });
+
+  test('« and now? » : après la fin, jusqu\'à une autre séance ; plus d une heure, la question revient', async () => {
+    await mount();
+    expect(texts()).toContain('what do you want');
+    await swipeTo('limit');
+    await tapHeart();
+    await act(async () => { jest.advanceTimersByTime(1800 * 1000 + 1500); });
+    expect(texts()).toContain('and now?');
+    expect(texts()).not.toContain('what do you want');
+    await tapHeart(); // retour à l'accueil
+    expect(texts()).toContain('and now?');
+    // une autre séance (focus) démarre : la question habituelle revient
+    await swipeTo('focus');
+    await tapHeart();
+    expect(texts()).toContain('what do you want');
+    expect(texts()).not.toContain('and now?');
+  });
+
+  test('« and now? » survit au redémarrage, sauf au-delà d\'une heure', async () => {
+    await mount();
+    await swipeTo('limit');
+    await tapHeart();
+    await act(async () => { jest.advanceTimersByTime(1800 * 1000 + 1500); });
+    await act(async () => { renderer.unmount(); });
+    await act(async () => { jest.advanceTimersByTime(10 * 60 * 1000); });
+    await mount();
+    expect(texts()).toContain('and now?');
+    await act(async () => { renderer.unmount(); });
+    await act(async () => { jest.advanceTimersByTime(61 * 60 * 1000); });
+    await mount();
+    expect(texts()).toContain('what do you want');
   });
 
   test('focus : « held. » aussi', async () => {
