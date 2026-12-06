@@ -254,7 +254,8 @@ export function view(s, caps) {
     const i = Math.floor(t / B.PULSE_MS);
     if (t >= 0 && i < 2 * B.ROUNDS) {
       const k = Math.sin(Math.PI * ease((t % B.PULSE_MS) / B.PULSE_MS));
-      if (i % 2 === 0) {focusDr = B.AMP * k * s.gain;} else {limitDr = B.AMP * k * s.gain;}
+      // limit se rétracte, focus s'élargit : no more / no less (Eric, 06/12)
+      if (i % 2 === 0) {focusDr = B.AMP * k * s.gain;} else {limitDr = -B.AMP * k * s.gain;}
     }
   }
   const o = offsets(s.q, caps);

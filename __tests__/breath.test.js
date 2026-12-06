@@ -136,17 +136,22 @@ describe('breath : le souffle à l\'accueil', () => {
     let maxPing = 0;
     let sawFocus = false;
     let sawLimit = false;
+    let minLimit = 0;
     for (let t = 0; t < 9000; t += 16) {
       s = step(s, 16);
       const v = view(s);
       maxPing = Math.max(maxPing, v.ballR);
       if (v.focusDr > 0) {sawFocus = true;}
-      expect(v.focusDr > 0 && v.limitDr > 0).toBe(false);
-      if (v.limitDr > 0) {sawLimit = true;}
+      expect(v.focusDr > 0 && v.limitDr < 0).toBe(false);
+      if (v.limitDr < 0) {sawLimit = true;}
+      minLimit = Math.min(minLimit, v.limitDr);
+      expect(v.focusDr).toBeGreaterThanOrEqual(0);
       expect(v.focusDr).toBeLessThanOrEqual(10.0001);
-      expect(v.limitDr).toBeLessThanOrEqual(10.0001);
+      expect(v.limitDr).toBeLessThanOrEqual(0); // limit ne grandit jamais
+      expect(v.limitDr).toBeGreaterThanOrEqual(-10.0001);
     }
     expect(sawFocus && sawLimit).toBe(true);
+    expect(minLimit).toBeLessThan(-9);
     expect(maxPing).toBeGreaterThan(8);
     expect(maxPing).toBeLessThanOrEqual(9.0001);
     expect(s.tapT).toBe(-1);
@@ -161,7 +166,9 @@ describe('breath : le souffle à l\'accueil', () => {
   test('focus répond après 0,6 × 700 ms, avant limit', () => {
     expect(view({ ...initialBreath(), tapT: 300 }).focusDr).toBe(0);
     expect(view({ ...initialBreath(), tapT: 420 + 1600 }).focusDr).toBeCloseTo(10, 1);
-    expect(view({ ...initialBreath(), tapT: 420 + 3200 + 1600 }).limitDr).toBeCloseTo(10, 1);
+    expect(view({ ...initialBreath(), tapT: 420 + 3200 + 1600 }).limitDr).toBeCloseTo(-10, 1);
+    expect(view({ ...initialBreath(), tapT: 420 + 3200 }).limitDr).toBeCloseTo(0, 5);
+    expect(view({ ...initialBreath(), tapT: 420 + 6400 }).limitDr).toBeCloseTo(0, 5);
   });
 
   test('tap seulement depuis le repos : pas pendant le retour ni pendant un tap', () => {
