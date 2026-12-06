@@ -33,6 +33,26 @@ describe('breath : le souffle à l\'accueil', () => {
     expect(view(s).dotOpacity).toBeLessThan(1);
   });
 
+  test('naissance : la bille atteint 53 (diamètre 106) en moins de 900 ms, sans saut de vitesse', () => {
+    let s = press(initialBreath());
+    let t = 0;
+    let prevV = 0;
+    let maxJump = 0;
+    while (s.br < BREATH.LENS && t < 3000) {
+      s = step(s, 16);
+      t += 16;
+      maxJump = Math.max(maxJump, Math.abs(s.v - prevV));
+      prevV = s.v;
+    }
+    expect(s.br).toBeGreaterThanOrEqual(BREATH.LENS);
+    expect(t).toBeLessThanOrEqual(900);
+    // continuité de la vitesse au passage de 53 : le pas suivant ne change v que d'un souffle
+    const after = step(s, 16);
+    expect(Math.abs(after.v - s.v)).toBeLessThan(0.01);
+    expect(maxJump).toBeLessThan(0.02);
+    expect(BREATH.GROW_MS).toBe(10000);
+  });
+
   test('« tenu » après 380 ms sans bouger', () => {
     let s = run(press(initialBreath()), 300);
     expect(s.held).toBe(false);
@@ -52,11 +72,12 @@ describe('breath : le souffle à l\'accueil', () => {
   });
 
   test('ralenti pendant le passage : la bille grandit plus lentement tant que les mondes la touchent', () => {
-    // même rayon, mondes qui touchent (q = 0.2) ou qui ont quitté la bille (q = 1)
+    // même rayon, mondes qui touchent (q = 0.1) ou qui ont quitté la bille (q = 1)
     const base = { ...press(initialBreath()), br: 100, launched: true };
-    const touching = run({ ...base, q: 0.2 }, 3000);
-    const free = run({ ...base, q: 1 }, 3000);
-    expect(worldsTouch(0.2, 100)).toBe(true);
+    const touching = run({ ...base, q: 0.1 }, 1500);
+    const free = run({ ...base, q: 1 }, 1500);
+    expect(worldsTouch(0.1, 100)).toBe(true);
+    expect(worldsTouch(touching.q, 100)).toBe(true);
     expect(worldsTouch(1, 100)).toBe(false);
     expect(touching.v).toBeLessThan(free.v * 0.6);
     expect(touching.v / free.v).toBeGreaterThan(0.3);

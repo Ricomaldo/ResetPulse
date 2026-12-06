@@ -15,12 +15,14 @@ export const BREATH = {
   HIT: 46, // zone du point, autour du centre
   HOLD_MS: 380,
   MOVE_TOL: 10,
-  GROW_MS: 20000,
-  SHRINK_MS: 8000,
+  GROW_MS: 10000,
+  SHRINK_MS: 6000,
   START_D: 106, // diamètre de la bille qui lance les mondes
-  OUT_MS: 8000,
-  BACK_MS: 8000,
+  OUT_MS: 5000,
+  BACK_MS: 6000,
   TAU: 450,
+  BIRTH_BOOST: 2.5, // dans la lentille (br < LENS) le pouce cache la bille : elle naît plus vite
+  BIRTH_TAU: 200,
   SLOW: 0.45,
   DENSE: 0.85,
   OP: 0.4,
@@ -149,15 +151,19 @@ export function step(s, dtMs) {
   } else {
     const holding = n.down; // la bille commence dès que le doigt se pose
     let target;
+    let tau = B.TAU;
     if (holding) {
       target = (B.R * Math.PI) / (2 * B.GROW_MS)
         * Math.max(0.06, Math.sqrt(Math.max(0, 1 - (n.br / B.R) ** 2)));
       // ralenti pendant le passage : de l'intersection remplie jusqu'à ce que les mondes la lâchent
       if (n.br >= B.LENS && worldsTouch(n.q, n.br)) {target *= B.SLOW;}
+      // naissance : vitesse cible et constante de temps raccourcies (la vitesse reste continue à 53)
+      if (n.br < B.LENS) {target *= B.BIRTH_BOOST; tau = B.BIRTH_TAU;}
     } else {
+      if (n.br < B.LENS) {tau = B.BIRTH_TAU;} // un tap court : la bille retombe sans dépasser le ping
       target = -((B.R * 1.25) / B.SHRINK_MS) * Math.max(0.12, Math.min(1, Math.sqrt(n.br / 70)));
     }
-    n.v += (target - n.v) * Math.min(1, dt / B.TAU);
+    n.v += (target - n.v) * Math.min(1, dt / tau);
     n.br = Math.min(B.R, Math.max(0, n.br + n.v * dt));
     if (n.br === 0 && !holding) {n.v = 0;}
 
