@@ -164,6 +164,21 @@ describe('les volets', () => {
     expect(ACTIVITIES.every((a) => has(`activity-${a.label}`))).toBe(true);
   });
 
+  // Eric, 06/12 : les pointillés reviennent sous l'activité
+  test('au repos, les pointillés se posent sous l\'activité comme sous les minutes', async () => {
+    await mount();
+    await swipeTo('limit');
+    await act(async () => {
+      renderer.root.findAllByProps({ testID: 'activity-measure' })[0].props.onLayout({ nativeEvent: { layout: { width: 120 } } });
+    });
+    expect(has('activity-dots')).toBe(true);
+    const dots = find('activity-dots');
+    expect(dots.props.style[1].width).toBe(120);
+    expect(dots.props.children.length).toBeGreaterThan(1);
+    await tapHeart();
+    expect(find('limit-arrival').findAll((n) => n.props.testID === 'activity-dots')).toHaveLength(0);
+  });
+
   test('rien à l\'accueil, ni en marche, ni en pause', async () => {
     await mount();
     await tapMinutes();

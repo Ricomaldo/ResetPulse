@@ -80,6 +80,35 @@ function RestMinutes({ prefix, minutes }) {
   );
 }
 
+// Eric, 06/12 : les pointillés reviennent sous l'activité. Même rangée de points que sous les
+// minutes (DOT, DOT_STEP, encre), sur la largeur mesurée du texte « emoji + label » : le toucher
+// de l'activité couvre toute la ligne. Décalage vertical proportionnel (7 pour 15 pt → 14 pour 30 pt).
+function RestActivity({ text }) {
+  const [w, setW] = useState(null);
+  const T = TY.activity;
+  const measure = {
+    position: 'absolute', opacity: 0, fontSize: T.size, fontWeight: T.weight, letterSpacing: T.letterSpacing,
+  };
+  const count = w ? Math.max(1, Math.floor((w - DOT) / DOT_STEP) + 1) : 0;
+  const dots = [];
+  for (let i = 0; i < count; i += 1) {
+    dots.push(<View key={i} style={styles.dot} />);
+  }
+  return (
+    <>
+      <Text testID="activity-measure" style={measure} onLayout={(e) => setW(e.nativeEvent.layout.width)}>{text}</Text>
+      {w != null ? (
+        <View
+          testID="activity-dots"
+          style={[styles.dots, { left: G.activity.x, top: G.activity.y + 7 * (T.size / TY.topLine.size), width: w }]}
+        >
+          {dots}
+        </View>
+      ) : null}
+    </>
+  );
+}
+
 function Label({ x, y, size, weight, spacing = 0, color, center, opacity, children, anim, testID, tabular }) {
   const style = {
     position: 'absolute',
@@ -413,6 +442,7 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath,
           </Label>
           {limitStatus === 'idle' ? <RestMinutes prefix={LIMIT_PREFIX} minutes={minutesOf(limit.durationSec)} /> : null}
           <Label x={G.activity.x} y={G.activity.y} size={TY.activity.size} weight={TY.activity.weight} spacing={TY.activity.letterSpacing} color={colors.ink}>{`${limitAct.emoji} ${limitAct.label}`}</Label>
+          {limitStatus === 'idle' ? <RestActivity text={`${limitAct.emoji} ${limitAct.label}`} /> : null}
           <Label {...counterProps(limitStatus)} color={colors.ink} testID="limit-counter">{limitCounter}</Label>
           <Knockout disc={limitDisc}>
             <Label {...counterProps(limitStatus)} color={colors.cream} testID="limit-counter-cream">{limitCounter}</Label>
@@ -427,6 +457,7 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath,
           </Label>
           {focusStatus === 'idle' ? <RestMinutes prefix={FOCUS_PREFIX} minutes={minutesOf(focus.durationSec)} /> : null}
           <Label x={G.activity.x} y={G.activity.y} size={TY.activity.size} weight={TY.activity.weight} spacing={TY.activity.letterSpacing} color={colors.ink}>{`${focusAct.emoji} ${focusAct.label}`}</Label>
+          {focusStatus === 'idle' ? <RestActivity text={`${focusAct.emoji} ${focusAct.label}`} /> : null}
           <Label {...counterProps(focusStatus)} color={colors.ink} testID="focus-counter">{focusCounter}</Label>
           <Knockout disc={focusDisc}>
             <Label {...counterProps(focusStatus)} color={colors.cream} testID="focus-counter-cream">{focusCounter}</Label>
