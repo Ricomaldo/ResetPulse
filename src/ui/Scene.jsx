@@ -10,7 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, geometry as G, REF, typography as TY } from './tokens';
-import { HALO, haloPhase, haloRadius, haloStep } from './halo';
+import { HALO, focusHaloRadius, haloPhase, haloRadius, haloStep } from './halo';
 import { initialBreath, view as breathView } from './breath';
 import { clamp, lensPath, limitEmberR, morph } from './morph';
 import { formatClock, minutesOf } from './format';
@@ -207,13 +207,13 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
   const settingsProps = useAnimatedProps(() => ({ opacity: 0.5 * m.value.settingsOpacity }));
   const limitHeartProps = useAnimatedProps(() => ({ opacity: m.value.limitHeartOpacity }));
   const focusHeartProps = useAnimatedProps(() => ({ opacity: m.value.focusHeartOpacity }));
-  // le halo : de ton cœur au bord courant de la couleur ; invisible hors de son monde (comme le cœur)
+  // le halo limit : de ton cœur au bord courant de la couleur (focus : du bord à la ligne, sous la couleur) ; invisible hors de son monde (comme le cœur)
   const limitHaloProps = useAnimatedProps(() => ({
     r: haloRadius(haloPhase(limitHalo.value.t, HALO.LIMIT_PERIOD_MS), lr.value),
     fillOpacity: HALO.OPACITY * limitHalo.value.g * m.value.limitHeartOpacity,
   }));
   const focusHaloProps = useAnimatedProps(() => ({
-    r: haloRadius(haloPhase(focusHalo.value.t, HALO.FOCUS_PERIOD_MS), fr.value),
+    r: focusHaloRadius(haloPhase(focusHalo.value.t, HALO.FOCUS_PERIOD_MS), fr.value),
     fillOpacity: HALO.OPACITY * focusHalo.value.g * m.value.focusHeartOpacity,
   }));
   const focusPaleProps = useAnimatedProps(() => ({ opacity: m.value.focusPaleOpacity * (1 - focusStarted) }));
@@ -266,11 +266,12 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
         <ACircle cx={BALL.cx} cy={BALL.cy} r={BALL.dotR} fill={colors.cream} animatedProps={dotProps} />
         {/* focus : le disque pâle au repos, la couleur qui grandit, puis la ligne à atteindre par-dessus */}
         <ACircle cx={w.cx} cy={w.cy} r={w.focusPaleR} fill={colors.focus} animatedProps={focusPaleProps} />
+        {/* le halo focus : du bord de la couleur à la ligne, sous la couleur */}
+        <ACircle cx={w.cx} cy={w.cy} fill={HALO.FILL} animatedProps={focusHaloProps} />
         <ACircle cx={w.cx} cy={w.cy} fill={colors.focus} animatedProps={focusFillProps} />
         <ACircle cx={w.cx} cy={w.cy} r={w.focusLineR} fill="none" strokeWidth={2} animatedProps={focusLineProps} />
-        {/* les halos de séance : sous les cœurs, sur la couleur */}
+        {/* le halo limit : sous les cœurs, sur la couleur */}
         <ACircle cx={w.cx} cy={w.cy} fill={HALO.FILL} animatedProps={limitHaloProps} />
-        <ACircle cx={w.cx} cy={w.cy} fill={HALO.FILL} animatedProps={focusHaloProps} />
         {/* les cœurs */}
         <ACircle cx={w.cx} cy={w.cy} r={w.heartR} fill={colors.limitDeep} animatedProps={limitHeartProps} />
         <ACircle cx={w.cx} cy={w.cy} r={w.heartR} fill={colors.focusDeep} animatedProps={focusHeartProps} />

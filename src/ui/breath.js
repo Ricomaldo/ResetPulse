@@ -15,11 +15,11 @@ export const BREATH = {
   HIT: 46, // zone du point, autour du centre
   HOLD_MS: 380,
   MOVE_TOL: 10,
-  GROW_MS: 10000,
-  SHRINK_MS: 6000,
+  GROW_MS: 12000,
+  SHRINK_MS: 7000,
   START_D: 106, // diamètre de la bille qui lance les mondes
-  OUT_MS: 5000,
-  BACK_MS: 6000,
+  OUT_MS: 6000,
+  BACK_MS: 7000,
   TAU: 450,
   BIRTH_BOOST: 2.5, // dans la lentille (br < LENS) le pouce cache la bille : elle naît plus vite
   BIRTH_TAU: 200,

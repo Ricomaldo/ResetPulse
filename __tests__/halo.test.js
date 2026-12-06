@@ -1,8 +1,8 @@
-import { HALO, haloPhase, haloRadius, haloStep } from '../src/ui/halo';
+import { HALO, focusHaloRadius, haloPhase, haloRadius, haloStep } from '../src/ui/halo';
 
 describe('halo : le souffle d\'une séance', () => {
-  test('rythmes : focus 1 s, limit 10 s', () => {
-    expect(HALO.FOCUS_PERIOD_MS).toBe(1000);
+  test('rythmes : focus et limit 10 s', () => {
+    expect(HALO.FOCUS_PERIOD_MS).toBe(10000);
     expect(HALO.LIMIT_PERIOD_MS).toBe(10000);
     expect(haloPhase(0, 1000)).toBeCloseTo(0, 10);
     expect(haloPhase(500, 1000)).toBeCloseTo(1, 10);
@@ -21,6 +21,18 @@ describe('halo : le souffle d\'une séance', () => {
     }
     expect(haloRadius(1.5, 200)).toBe(200);
     expect(haloRadius(1, 40)).toBe(62); // bord sous le cœur : le halo reste au cœur
+  });
+
+  test('halo focus : du bord à la ligne (300), jamais en dessous du bord ni au-delà', () => {
+    expect(focusHaloRadius(0, 150)).toBe(150);
+    expect(focusHaloRadius(1, 150)).toBe(300);
+    for (let t = 0; t < 10000; t += 7) {
+      const r = focusHaloRadius(haloPhase(t, HALO.FOCUS_PERIOD_MS), 150);
+      expect(r).toBeGreaterThanOrEqual(150 - 1e-9);
+      expect(r).toBeLessThanOrEqual(300 + 1e-9);
+    }
+    expect(focusHaloRadius(1, 62)).toBe(300);
+    expect(focusHaloRadius(0.5, 400)).toBe(300); // bord au-delà de la ligne : rien ne dépasse
   });
 
   test('le bord qui rétrécit entraîne le halo sans relancer le rythme', () => {

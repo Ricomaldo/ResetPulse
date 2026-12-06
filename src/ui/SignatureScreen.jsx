@@ -54,7 +54,6 @@ export default function SignatureScreen({ onWorldChange }) {
   });
 
   const reached = useCallback((w) => {
-    if (w !== 0) {haptics.impact('light');}
     if (onWorldChange) {onWorldChange(w === 1 ? 'limit' : w === -1 ? 'focus' : null);}
   }, [onWorldChange]);
 

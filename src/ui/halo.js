@@ -5,12 +5,13 @@
 import { geometry as G } from './tokens';
 
 export const HALO = {
-  FOCUS_PERIOD_MS: 1000, // un aller-retour complet par période
+  FOCUS_PERIOD_MS: 10000, // un aller-retour complet par période, même rythme que limit
   LIMIT_PERIOD_MS: 10000,
   FADE_MS: 400, // éteint / rallumé en ~400 ms, sans saut
   OPACITY: 0.4,
   FILL: '#FFFDF8',
   HEART_R: G.world.heartR,
+  LINE_R: G.world.focusLineR,
 };
 
 // Phase 0 → 1 → 0, adoucie : 0 au temps 0, 1 à la mi-période.
@@ -26,6 +27,16 @@ export function haloRadius(phase, edge) {
   const h = HALO.HEART_R;
   const p = Math.min(1, Math.max(0, phase));
   return h + (Math.max(h, edge) - h) * p;
+}
+
+// Halo focus : vit dans le temps encore à vivre — du bord courant de la couleur (edge) à la ligne
+// cible, et retour. Dessiné sous la couleur : la part en dessous du bord est cachée par elle.
+export function focusHaloRadius(phase, edge) {
+  'worklet';
+  const line = HALO.LINE_R;
+  const e = Math.min(line, Math.max(HALO.HEART_R, edge));
+  const p = Math.min(1, Math.max(0, phase));
+  return e + (line - e) * p;
 }
 
 // Un pas : l'horloge n'avance qu'en marche (elle reprend où elle s'était arrêtée),

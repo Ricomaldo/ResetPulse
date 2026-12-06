@@ -50,7 +50,7 @@ describe('breath : le souffle à l\'accueil', () => {
     const after = step(s, 16);
     expect(Math.abs(after.v - s.v)).toBeLessThan(0.01);
     expect(maxJump).toBeLessThan(0.02);
-    expect(BREATH.GROW_MS).toBe(10000);
+    expect(BREATH.GROW_MS).toBe(12000);
   });
 
   test('« tenu » après 380 ms sans bouger', () => {
@@ -62,10 +62,10 @@ describe('breath : le souffle à l\'accueil', () => {
 
   test('les mondes ne bougent pas avant un diamètre de 106', () => {
     let s = press(initialBreath());
-    while (s.br * 2 < BREATH.START_D - 1) {
-      s = step(s, 16);
-      expect(s.q).toBe(0);
+    while (s.br * 2 < BREATH.START_D) {
+      expect(s.q).toBe(0); // état avant le pas : la bille n'a pas encore 106
       expect(s.down).toBe(true);
+      s = step(s, 16);
     }
     s = run(s, 3000);
     expect(s.q).toBeGreaterThan(0);
