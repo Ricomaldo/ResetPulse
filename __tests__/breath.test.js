@@ -1,6 +1,6 @@
 import {
   BREATH, initialBreath, innerEdge, settleState, step, touchCancel, touchDown, touchMove, touchUp, view,
-  worldsTouch,
+  waveRadius, WAVE_OPACITY, worldsTouch,
 } from '../src/ui/breath';
 
 const { CX, CY } = BREATH;
@@ -163,12 +163,14 @@ describe('breath : le souffle à l\'accueil', () => {
     expect(view({ ...s, tapT: 700 }).ballR).toBeCloseTo(0, 5);
   });
 
-  test('focus répond après 0,6 × 700 ms, avant limit', () => {
-    expect(view({ ...initialBreath(), tapT: 300 }).focusDr).toBe(0);
-    expect(view({ ...initialBreath(), tapT: 420 + 1600 }).focusDr).toBeCloseTo(10, 1);
-    expect(view({ ...initialBreath(), tapT: 420 + 3200 + 1600 }).limitDr).toBeCloseTo(-10, 1);
-    expect(view({ ...initialBreath(), tapT: 420 + 3200 }).limitDr).toBeCloseTo(0, 5);
-    expect(view({ ...initialBreath(), tapT: 420 + 6400 }).limitDr).toBeCloseTo(0, 5);
+  test('limit répond d\'abord (après 0,6 × 700 ms), puis focus — Eric, 06/12', () => {
+    expect(view({ ...initialBreath(), tapT: 300 }).limitDr).toBe(0);
+    expect(view({ ...initialBreath(), tapT: 420 + 1600 }).limitDr).toBeCloseTo(-10, 1);
+    expect(view({ ...initialBreath(), tapT: 420 + 1600 }).focusDr).toBe(0);
+    expect(view({ ...initialBreath(), tapT: 420 + 3200 }).focusDr).toBeCloseTo(0, 5);
+    expect(view({ ...initialBreath(), tapT: 420 + 3200 + 1600 }).focusDr).toBeCloseTo(10, 1);
+    expect(view({ ...initialBreath(), tapT: 420 + 3200 + 1600 }).limitDr).toBe(0);
+    expect(view({ ...initialBreath(), tapT: 420 + 6400 }).focusDr).toBeCloseTo(0, 5);
   });
 
   test('tap seulement depuis le repos : pas pendant le retour ni pendant un tap', () => {
@@ -215,17 +217,17 @@ describe('breath : le souffle à l\'accueil', () => {
     s = touchDown(s, CX, CY);
     s = run(s, 380);
     expect(s.held).toBe(true);
-    let prev = view(s).focusDr;
+    let prev = view(s).limitDr;
     let alive = true;
     for (let t = 0; t < 600 && alive; t += 16) {
       s = step(s, 16);
-      const cur = view(s).focusDr;
+      const cur = view(s).limitDr;
       expect(Math.abs(cur - prev)).toBeLessThan(1);
       prev = cur;
       alive = s.tapT >= 0;
     }
     expect(s.tapT).toBe(-1);
-    expect(view(s).focusDr).toBe(0);
+    expect(view(s).limitDr).toBe(0);
   });
 
   test('settle (début de glissement) : tout est au repos en ~400 ms, tap compris', () => {
@@ -264,5 +266,83 @@ describe('breath : le souffle à l\'accueil', () => {
   test('la bille ne dépasse pas 236', () => {
     const s = run({ ...press(initialBreath()), br: 235, q: 1 }, 20000);
     expect(s.br).toBeLessThanOrEqual(236);
+  });
+});
+
+describe('breath : le souffle intérieur (Eric, 06/12)', () => {
+  const R = BREATH.R;
+  // tient le doigt jusqu'à ce que la bille atteigne son maximum
+  function toMax() {
+    let s = press(initialBreath());
+    for (let i = 0; i < 2000 && s.br < R - 0.5; i += 1) {s = step(s, 16);}
+    return s;
+  }
+
+  test('aucune vague avant la taille maximale', () => {
+    const s = run(press(initialBreath()), 6000);
+    expect(s.br).toBeLessThan(R - 0.5);
+    expect(s.wa).toBe(0);
+    expect(view(s).waveOpacity).toBe(0);
+  });
+
+  test('la vague démarre au maximum et fond en entrée sur 600 ms', () => {
+    const s = toMax();
+    expect(s.br).toBeGreaterThanOrEqual(R - 0.5);
+    const a = run(s, 300);
+    expect(a.wa).toBeGreaterThan(0.3);
+    expect(a.wa).toBeLessThan(1);
+    const b = run(s, 700);
+    expect(b.wa).toBe(1);
+    expect(view(b).waveOpacity).toBeCloseTo(WAVE_OPACITY, 5);
+  });
+
+  test('rayon dans [0, 236] : sort du centre, pause au bord, revient', () => {
+    expect(waveRadius(0)).toBe(0);
+    expect(waveRadius(2500)).toBeCloseTo(R / 2, 5);
+    expect(waveRadius(5000)).toBeCloseTo(R, 5);
+    expect(waveRadius(5300)).toBe(R);
+    expect(waveRadius(5600)).toBeCloseTo(R, 5);
+    expect(waveRadius(8100)).toBeCloseTo(R / 2, 5);
+    expect(waveRadius(10600)).toBeCloseTo(0, 5);
+    expect(waveRadius(10600 + 2500)).toBeCloseTo(R / 2, 5); // boucle
+    for (let t = 0; t < 22000; t += 37) {
+      const r = waveRadius(t);
+      expect(r).toBeGreaterThanOrEqual(0);
+      expect(r).toBeLessThanOrEqual(R);
+    }
+  });
+
+  test('la vue suit le cycle tant que le doigt reste posé', () => {
+    let s = toMax();
+    s = { ...s, wt: 0 };
+    const out = run(s, 2500);
+    expect(view(out).waveR).toBeGreaterThan(0);
+    expect(view(out).waveR).toBeLessThan(R);
+    const edge = run(s, 5200);
+    expect(view(edge).waveR).toBeGreaterThan(R - 1);
+    expect(run(s, 15000).down).toBe(true);
+  });
+
+  test('au relâché la vague s\'estompe en 600 ms puis s\'éteint', () => {
+    const s = run(toMax(), 3000);
+    expect(s.wa).toBe(1);
+    const up = touchUp(s);
+    const mid = run(up, 300);
+    expect(mid.wa).toBeLessThan(1);
+    expect(mid.wa).toBeGreaterThan(0);
+    const gone = run(up, 700);
+    expect(gone.wa).toBe(0);
+    expect(gone.wt).toBe(0);
+  });
+
+  test('annulation ou glissement : même fondu de sortie', () => {
+    const s = run(toMax(), 3000);
+    expect(run(touchCancel(s), 700).wa).toBe(0);
+    expect(run(settleState(s), 700).wa).toBe(0);
+  });
+
+  test('le tap court n\'est pas touché', () => {
+    const s = touchUp(press(initialBreath()));
+    expect(run(s, 1000).wa).toBe(0);
   });
 });

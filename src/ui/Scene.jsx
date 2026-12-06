@@ -11,7 +11,7 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, geometry as G, REF, typography as TY } from './tokens';
 import { HALO, focusHaloRadius, haloGate, haloPhase, haloRadius, haloStep, haloWave } from './halo';
-import { capOf, initialBreath, view as breathView } from './breath';
+import { capOf, initialBreath, view as breathView, WAVE_INK } from './breath';
 import { clamp, drawnDiscs, lensPath, limitEmberR, morph } from './morph';
 import { formatClock, minutesOf } from './format';
 import { outlineColor, tipColor, tipText } from './sessionGeometry';
@@ -242,6 +242,10 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
     return { d: lensPath(e.cx, e.cy, e.r, g.cx, g.cy, g.r), opacity: m.value.lens.opacity };
   });
   const ballProps = useAnimatedProps(() => ({ r: bv.value.ballR, fillOpacity: bv.value.ballOpacity * bg.value }));
+  // vague intérieure (Eric, 06/12) : disque d'encre très léger qui respire dans la bille, jamais au-delà d'elle
+  const waveProps = useAnimatedProps(() => ({
+    r: Math.min(bv.value.waveR, bv.value.ballR), fillOpacity: bv.value.waveOpacity * bg.value,
+  }));
   const dotProps = useAnimatedProps(() => ({ opacity: bv.value.dotOpacity * bg.value }));
   const settingsProps = useAnimatedProps(() => ({ opacity: 0.5 * m.value.settingsOpacity }));
   // les cœurs suivent le centre du disque dessiné (ember pour limit, vert pour focus)
@@ -319,6 +323,7 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
         <APath fill={colors.homeCenter} animatedProps={lensProps} />
         {/* le souffle : la bille au centre de l'intersection, puis le point crème par-dessus */}
         <ACircle cx={BALL.cx} cy={BALL.cy} fill={BALL.fill} animatedProps={ballProps} />
+        <ACircle cx={BALL.cx} cy={BALL.cy} fill={WAVE_INK} animatedProps={waveProps} />
         <ACircle cx={BALL.cx} cy={BALL.cy} r={BALL.dotR} fill={colors.cream} animatedProps={dotProps} />
         {/* focus : le disque pâle au repos, la couleur qui grandit, puis la ligne à atteindre par-dessus */}
         <ACircle testID="focus-pale" r={w.focusPaleR} fill={colors.focus} animatedProps={focusPaleProps} />

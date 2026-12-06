@@ -33,7 +33,15 @@ export const BREATH = {
   ROUNDS: 1,
   DT_MAX: 64,
   SETTLE_MS: 110, // constante de temps du retour express (~400 ms pour tout éteindre)
+  WAVE_OUT_MS: 5000, // souffle intérieur : inspire, du centre au bord de la bille
+  WAVE_PAUSE_MS: 600, // pause au bord
+  WAVE_BACK_MS: 5000, // expire, du bord au centre
+  WAVE_FADE_MS: 600, // fondu d'entrée et de sortie
 };
+
+// Opacité de crête de la vague intérieure (encre sur la crème). Premier jet, à juger sur l'appareil.
+export const WAVE_OPACITY = 0.07;
+export const WAVE_INK = '#2C2620';
 
 const WORLD_TRAVEL = 201 + 40 + 53; // course du bord intérieur : de +53 à -(201+40)
 
@@ -81,7 +89,7 @@ export function initialBreath() {
   return {
     br: 0, v: 0, q: 0, vq: 0, launched: false, op: BREATH.OP,
     down: false, held: false, downT: 0, restAtDown: false,
-    tapT: -1, gain: 1, settle: false,
+    tapT: -1, gain: 1, settle: false, wt: 0, wa: 0,
   };
 }
 
@@ -108,7 +116,19 @@ export function atRest(s) {
 export function isActive(s) {
   'worklet';
   return s.down || s.br > 0 || s.q > 0 || s.tapT >= 0 || s.v !== 0 || s.vq !== 0
-    || Math.abs(s.op - BREATH.OP) > 0.002 || s.settle;
+    || Math.abs(s.op - BREATH.OP) > 0.002 || s.settle || s.wa > 0 || s.wt > 0;
+}
+
+// Rayon de la vague intérieure à l'instant wt (ms) : 0 → R (inspire), pause au bord, R → 0 (expire),
+// en boucle. Éasé (0,5 − 0,5 cos). Ne dépasse jamais R, le rayon de la bille à son maximum.
+export function waveRadius(wt) {
+  'worklet';
+  const B = BREATH;
+  const cycle = B.WAVE_OUT_MS + B.WAVE_PAUSE_MS + B.WAVE_BACK_MS;
+  const t = ((wt % cycle) + cycle) % cycle;
+  if (t < B.WAVE_OUT_MS) {return B.R * ease(t / B.WAVE_OUT_MS);}
+  if (t < B.WAVE_OUT_MS + B.WAVE_PAUSE_MS) {return B.R;}
+  return B.R * (1 - ease((t - B.WAVE_OUT_MS - B.WAVE_PAUSE_MS) / B.WAVE_BACK_MS));
 }
 
 // --- Gestes (coordonnées en repère maquette) ---------------------------------------------
@@ -231,6 +251,14 @@ export function step(s, dtMs) {
   n.op += (opTarget - n.op) * Math.min(1, dt / 350);
   if (!passing && Math.abs(n.op - B.OP) < 0.002) {n.op = B.OP;}
 
+  // 3 bis. souffle intérieur (Eric, 06/12) : tant que le doigt reste posé et que la bille a atteint
+  // sa taille maximale, une vague respire à l'intérieur ; elle s'estompe (600 ms) au relâché,
+  // à l'annulation ou quand un glissement règle le souffle. Rien avant le maximum.
+  const waving = n.down && !n.settle && n.br >= B.R - 0.5;
+  const fade = raw / B.WAVE_FADE_MS;
+  n.wa = waving ? Math.min(1, n.wa + fade) : Math.max(0, n.wa - fade);
+  if (n.wa > 0) {n.wt += raw;} else {n.wt = 0;}
+
   // 4. fin du retour express
   if (n.settle && n.br === 0 && n.q === 0 && n.tapT < 0) {n.settle = false;}
   return n;
@@ -254,8 +282,8 @@ export function view(s, caps) {
     const i = Math.floor(t / B.PULSE_MS);
     if (t >= 0 && i < 2 * B.ROUNDS) {
       const k = Math.sin(Math.PI * ease((t % B.PULSE_MS) / B.PULSE_MS));
-      // limit se rétracte, focus s'élargit : no more / no less (Eric, 06/12)
-      if (i % 2 === 0) {focusDr = B.AMP * k * s.gain;} else {limitDr = -B.AMP * k * s.gain;}
+      // limit d'abord, il se rétracte ; puis focus s'élargit — Eric, 06/12
+      if (i % 2 === 0) {limitDr = -B.AMP * k * s.gain;} else {focusDr = B.AMP * k * s.gain;}
     }
   }
   const o = offsets(s.q, caps);
@@ -267,5 +295,7 @@ export function view(s, caps) {
     focusDx: o.f,
     limitDr,
     focusDr,
+    waveR: Math.min(B.R, waveRadius(s.wt)),
+    waveOpacity: WAVE_OPACITY * s.wa,
   };
 }
