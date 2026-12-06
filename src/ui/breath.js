@@ -37,6 +37,39 @@ export const BREATH = {
 
 const WORLD_TRAVEL = 201 + 40 + 53; // course du bord intérieur : de +53 à -(201+40)
 
+// Un monde en séance ne quitte jamais tout à fait l'écran : son bord intérieur reste à
+// VISIBLE pt du bord de l'écran (course maximale = LENS + CX - VISIBLE). Au repos / fini : pas de plafond.
+export const VISIBLE = { running: 70, paused: 30 };
+
+// Plafond de course (en points) d'un monde selon l'état de sa séance ; Infinity = sorti en entier.
+export function capOf(status) {
+  'worklet';
+  if (status !== 'running' && status !== 'paused') {return Infinity;}
+  const vis = status === 'running' ? VISIBLE.running : VISIBLE.paused;
+  return BREATH.LENS + BREATH.CX - vis;
+}
+
+// Course effective : identique jusqu'à cap - CAP_SOFT, puis exponentielle douce vers cap
+// (dérivée continue, vitesse qui s'éteint : pas d'arrêt sec). Ne dépasse jamais cap.
+export function softCap(off, cap) {
+  'worklet';
+  if (!(cap < Infinity)) {return off;}
+  const k = 40; // longueur sur laquelle le monde ralentit avant son plafond
+  const a = cap - k;
+  if (off <= a) {return off;}
+  return a + k * (1 - Math.exp(-(off - a) / k));
+}
+
+// caps : { l, f } plafonds de course des deux mondes (voir capOf) ; absent = pas de plafond.
+function offsets(q, caps) {
+  'worklet';
+  const off = WORLD_TRAVEL * q;
+  return {
+    l: caps ? softCap(off, caps.l) : off,
+    f: caps ? softCap(off, caps.f) : off,
+  };
+}
+
 export function ease(x) {
   'worklet';
   const k = Math.min(1, Math.max(0, x));
@@ -58,6 +91,8 @@ export function innerEdge(q) {
   return BREATH.LENS + (BREATH.DOFF - BREATH.LENS) * q;
 }
 
+// Les mondes touchent-ils la bille ? Toujours sur les positions NON plafonnées : le plafond
+// ne change que le dessin (un monde resté à l'écran laisse sa transparence à la bille).
 export function worldsTouch(q, br) {
   'worklet';
   return innerEdge(q) > -(br + BREATH.GAP);
@@ -205,7 +240,7 @@ export function step(s, dtMs) {
 
 // ballR : rayon de la bille (ping compris) ; ballOpacity ; dotOpacity ;
 // limitDx / focusDx : décalage des deux disques (et de leurs mots) ; limitDr / focusDr : rayon en plus.
-export function view(s) {
+export function view(s, caps) {
   'worklet';
   const B = BREATH;
   let ballR = s.br;
@@ -222,13 +257,13 @@ export function view(s) {
       if (i % 2 === 0) {focusDr = B.AMP * k * s.gain;} else {limitDr = B.AMP * k * s.gain;}
     }
   }
-  const off = WORLD_TRAVEL * s.q;
+  const o = offsets(s.q, caps);
   return {
     ballR: Math.max(0, ballR),
     ballOpacity: s.op,
     dotOpacity: Math.max(0, 1 - s.br / 14),
-    limitDx: -off,
-    focusDx: off,
+    limitDx: -o.l,
+    focusDx: o.f,
     limitDr,
     focusDr,
   };

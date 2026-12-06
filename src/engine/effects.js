@@ -8,6 +8,7 @@ import * as Notifications from 'expo-notifications';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import haptics from '../utils/haptics';
 import logger from '../utils/logger';
+import { DEFAULT_ACTIVITY } from '../config/activity';
 import { endsAt, remainingSec } from './session';
 
 // Un fichier par monde : même nom côté notification iOS (déclaré dans app.json).
@@ -66,24 +67,25 @@ export async function playEnd(world) {
   }
 }
 
-export function notificationBody(session) {
-  const label = session.durationSec % 60 === 0
-    ? `${session.durationSec / 60} min`
-    : `${session.durationSec} s`;
-  return `${session.world} · ${label}`;
+// Contenu de la notification de fin. iOS met le titre en gras et toujours en premier :
+// le titre reste « held. », le corps dit quoi et combien (« 🎸 guitar · 30 min »).
+export function notificationContent(session, activity) {
+  const act = activity || DEFAULT_ACTIVITY;
+  const minutes = Math.max(1, Math.round(session.durationSec / 60));
+  return {
+    title: 'held.',
+    body: `${act.emoji} ${act.label} · ${minutes} min`,
+    sound: SOUNDS[session.world]?.file,
+  };
 }
 
 // Programme la notification de fin ; renvoie son id (ou null).
-export async function scheduleEnd(session, nowMs = Date.now()) {
+export async function scheduleEnd(session, nowMs = Date.now(), activity) {
   const end = endsAt(session);
   if (end == null) {return null;}
   try {
     return await Notifications.scheduleNotificationAsync({
-      content: {
-        title: 'held.',
-        body: notificationBody(session),
-        sound: SOUNDS[session.world]?.file,
-      },
+      content: notificationContent(session, activity),
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
         seconds: Math.max(1, remainingSec(session, nowMs)),

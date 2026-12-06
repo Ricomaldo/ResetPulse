@@ -25,6 +25,7 @@ export const geometry = {
     focusWordX: 326,
     wordY: 556,
     subWordY: 584,
+    counterY: 618,
   },
   // Le monde à l'arrivée.
   world: { cx: 201, cy: 492, r: 308, heartR: 62, focusLineR: 300, focusPaleR: 96, focusPaleOpacity: 0.35 },
@@ -47,5 +48,6 @@ export const typography = {
   topLine: { size: 15, weight: '700', letterSpacing: 1.5 },
   activity: { size: 30, weight: '800', letterSpacing: -0.5 },
   counter: { size: 84, weight: '300', letterSpacing: -3 },
+  homeCounter: { size: 28, weight: '300', letterSpacing: -0.5 },
   tip: { size: 15, weight: '700' },
 };

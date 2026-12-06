@@ -11,7 +11,7 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, geometry as G, REF, typography as TY } from './tokens';
 import { HALO, focusHaloRadius, haloPhase, haloRadius, haloStep } from './halo';
-import { initialBreath, view as breathView } from './breath';
+import { capOf, initialBreath, view as breathView } from './breath';
 import { clamp, lensPath, limitEmberR, morph } from './morph';
 import { formatClock, minutesOf } from './format';
 import { outlineColor, tipColor, tipText } from './sessionGeometry';
@@ -79,7 +79,7 @@ function RestMinutes({ prefix, minutes }) {
   );
 }
 
-function Label({ x, y, size, weight, spacing = 0, color, center, opacity, children, anim, testID }) {
+function Label({ x, y, size, weight, spacing = 0, color, center, opacity, children, anim, testID, tabular }) {
   const style = {
     position: 'absolute',
     left: center ? x - BOX / 2 : x,
@@ -92,11 +92,25 @@ function Label({ x, y, size, weight, spacing = 0, color, center, opacity, childr
     color,
     textAlign: center ? 'center' : 'left',
     opacity,
+    ...(tabular ? { fontVariant: ['tabular-nums'] } : null),
   };
   return (
     <Animated.Text style={anim ? [style, anim] : style} numberOfLines={1} testID={testID}>
       {children}
     </Animated.Text>
+  );
+}
+
+// Le compteur de séance sous le mot, à l'accueil (28 pt, léger, chiffres de largeur fixe).
+function HomeCounter({ x, status, children, testID }) {
+  const T = TY.homeCounter;
+  return (
+    <Label
+      x={x} y={G.home.counterY} center size={T.size} weight={T.weight} spacing={T.letterSpacing}
+      color={colors.cream} opacity={status === 'paused' ? 0.55 : 1} tabular testID={testID}
+    >
+      {children}
+    </Label>
   );
 }
 
@@ -165,7 +179,12 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
   // Le souffle n'agit qu'autour de l'accueil : sa part s'éteint dès que le glissement s'amorce.
   const ownBreath = useSharedValue(initialBreath());
   const br = breath || ownBreath;
-  const bv = useDerivedValue(() => breathView(br.value));
+  // plafond de course des mondes : un monde en séance ne sort jamais tout à fait (breath.js)
+  const caps = useSharedValue({ l: Infinity, f: Infinity });
+  useEffect(() => {
+    caps.value = { l: capOf(limitStatus), f: capOf(focusStatus) };
+  }, [limitStatus, focusStatus, caps]);
+  const bv = useDerivedValue(() => breathView(br.value, caps.value));
   const bg = useDerivedValue(() => clamp(1 - Math.abs(t.value) * 6, 0, 1));
 
   // limit : à l'arrivée, le disque se retire de son plein (308) vers le rayon de la séance.
@@ -244,6 +263,9 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
 
   const limitCounter = limitStatus === 'finished' ? 'held.' : formatClock(limit.remainingSec);
   const focusCounter = focusStatus === 'finished' ? 'held.' : formatClock(focus.remainingSec);
+  // l'indicateur de séance sous le mot : seulement en marche ou en pause (fini = repos à l'accueil)
+  const limitLive = limitStatus === 'running' || limitStatus === 'paused';
+  const focusLive = focusStatus === 'running' || focusStatus === 'paused';
   const w = G.world;
   const row = rowLayout(dayLog);
   const limitAct = limit.activity || DEFAULT_ACTIVITY;
@@ -312,11 +334,13 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
 
         <Animated.View style={[StyleSheet.absoluteFill, limitWordsStyle]} pointerEvents="none">
           <Label x={G.home.limitWordX} y={G.home.wordY} center size={TY.word.size} weight={TY.word.weight} spacing={TY.word.letterSpacing} color={colors.cream}>limit</Label>
-          <Label x={G.home.limitWordX} y={G.home.subWordY} center size={TY.subWord.size} weight={TY.subWord.weight} color={colors.cream} opacity={0.9}>no more</Label>
+          <Label x={G.home.limitWordX} y={G.home.subWordY} center size={TY.subWord.size} weight={TY.subWord.weight} color={colors.cream} opacity={0.9}>{limitLive ? 'no more than' : 'no more'}</Label>
+          {limitLive ? <HomeCounter x={G.home.limitWordX} status={limitStatus} testID="limit-home-counter">{formatClock(limit.remainingSec)}</HomeCounter> : null}
         </Animated.View>
         <Animated.View style={[StyleSheet.absoluteFill, focusWordsStyle]} pointerEvents="none">
           <Label x={G.home.focusWordX} y={G.home.wordY} center size={TY.word.size} weight={TY.word.weight} spacing={TY.word.letterSpacing} color={colors.cream}>focus</Label>
-          <Label x={G.home.focusWordX} y={G.home.subWordY} center size={TY.subWord.size} weight={TY.subWord.weight} color={colors.cream} opacity={0.9}>no less</Label>
+          <Label x={G.home.focusWordX} y={G.home.subWordY} center size={TY.subWord.size} weight={TY.subWord.weight} color={colors.cream} opacity={0.9}>{focusLive ? 'no less than' : 'no less'}</Label>
+          {focusLive ? <HomeCounter x={G.home.focusWordX} status={focusStatus} testID="focus-home-counter">{formatClock(focus.remainingSec)}</HomeCounter> : null}
         </Animated.View>
 
         {/* arrivée dans limit */}

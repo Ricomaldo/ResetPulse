@@ -144,14 +144,14 @@ test('notification : programmée au start avec le bon texte et le bon son', asyn
   const arg = Notifications.scheduleNotificationAsync.mock.calls[0][0];
   expect(arg.content).toMatchObject({
     title: 'held.',
-    body: 'focus · 30 min',
+    body: '🎸 guitar · 30 min',
     sound: 'inoshirodesign__singing_bowl_strike.wav',
   });
   expect(arg.trigger.seconds).toBe(1800);
   await call(() => hooks.limit.setDuration(900));
   await call(() => hooks.limit.start());
   const arg2 = Notifications.scheduleNotificationAsync.mock.calls[1][0];
-  expect(arg2.content.body).toBe('limit · 15 min');
+  expect(arg2.content.body).toBe('🎸 guitar · 15 min');
   expect(arg2.content.sound).toBe('sgossner__contrabass_pizzicato_c2.wav');
 });
 

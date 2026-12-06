@@ -73,7 +73,8 @@ export function SessionsProvider({ children }) {
   }, []);
 
   const scheduleNotification = useCallback((world, session) => {
-    const promise = effects.scheduleEnd(session, Date.now());
+    // l'activité du monde est lue au moment de programmer (la séance garde son horloge)
+    const promise = loadActivities().then((acts) => effects.scheduleEnd(session, Date.now(), acts[world]));
     pendingIdRef.current[world] = promise;
     promise.then((id) => {
       const current = sessionsRef.current[world];
