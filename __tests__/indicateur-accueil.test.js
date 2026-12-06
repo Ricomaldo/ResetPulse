@@ -26,8 +26,9 @@ const RUN = capOf('running');
 const PAUSE = capOf('paused');
 
 // Bord droit du disque limit et bord gauche du disque focus pour une course donnée (q = 1 : tout sorti).
-const limitRight = (s, caps) => 18 + BREATH.R + view(s, caps).limitDx;
-const focusLeft = (s, caps) => 384 - BREATH.R + view(s, caps).focusDx;
+// Eric, 06/12 : avec le rayon rétréci des mondes (limitDr / focusDr)
+const limitRight = (s, caps) => 18 + BREATH.R + view(s, caps).limitDr + view(s, caps).limitDx;
+const focusLeft = (s, caps) => 384 - (BREATH.R + view(s, caps).focusDr) + view(s, caps).focusDx;
 
 describe('plafond de course des mondes', () => {
   const out = { ...initialBreath(), q: 1 };
@@ -42,8 +43,8 @@ describe('plafond de course des mondes', () => {
   test('idle / fini : inchangé, tout sorti', () => {
     expect(view(out, NONE)).toEqual(view(out));
     expect(view(out).limitDx).toBeCloseTo(-(201 + 40 + 53));
-    expect(limitRight(out, NONE)).toBeCloseTo(-40, 5);
-    expect(focusLeft(out, NONE)).toBeCloseTo(442, 5);
+    expect(limitRight(out, NONE)).toBeCloseTo(-86, 5);
+    expect(focusLeft(out, NONE)).toBeCloseTo(488, 5);
   });
 
   test('running : le bord intérieur ne passe jamais en deçà de 70 pt', () => {
@@ -67,7 +68,7 @@ describe('plafond de course des mondes', () => {
   test('chaque monde est plafonné seul', () => {
     const caps = { l: RUN, f: Infinity };
     expect(limitRight(out, caps)).toBeGreaterThanOrEqual(70);
-    expect(focusLeft(out, caps)).toBeCloseTo(442, 5);
+    expect(focusLeft(out, caps)).toBeCloseTo(488, 5);
     expect(view(out, caps).focusDx).toBeCloseTo(294);
     expect(view(out, caps).limitDx).toBeGreaterThan(-294);
   });

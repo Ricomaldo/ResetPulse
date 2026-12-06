@@ -2,7 +2,7 @@
 // Le doigt à droite mène à limit, à gauche à focus ; en sens inverse, retour à l'accueil.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
 import * as AlternateIcons from 'expo-alternate-app-icons';
@@ -57,9 +57,24 @@ export default function SignatureScreen({ onWorldChange }) {
   const swiping = useSharedValue(false); // ce glissement mène-t-il un monde ? (faux s'il part d'un appui tenu)
   const touchX = useSharedValue(0);
   const touchY = useSharedValue(0);
+  // Eric, 06/12 : la respiration ambiante joue seule à l'accueil — sauf si iOS « Reduce Motion » est actif.
+  const reduceMotion = useSharedValue(false);
+  useEffect(() => {
+    let alive = true;
+    const apply = (on) => { if (alive) {reduceMotion.value = !!on;} };
+    try {
+      const p = AccessibilityInfo.isReduceMotionEnabled();
+      if (p && p.then) {p.then(apply, () => {});}
+    } catch (e) { /* pas d'accessibilité : mouvement permis */ }
+    const sub = AccessibilityInfo.addEventListener
+      ? AccessibilityInfo.addEventListener('reduceMotionChanged', apply) : null;
+    return () => { alive = false; if (sub && sub.remove) {sub.remove();} };
+  }, [reduceMotion]);
   useFrameCallback((frame) => {
-    const next = breathStep(breath.value, frame.timeSincePreviousFrame || 16);
-    if (next !== breath.value) {breath.value = next;} // au repos, rien n'est réécrit
+    // à l'accueil seulement (monde 0, glissement nul) : le souffle fond l'ambiance dès qu'on en part
+    const home = world.value === 0 && Math.abs(t.value) <= 0.001 && !reduceMotion.value;
+    const next = breathStep(breath.value, frame.timeSincePreviousFrame || 16, home);
+    if (next !== breath.value) {breath.value = next;} // éteint et au repos, rien n'est réécrit
   });
 
   // stable : le callback parent est lu par une ref (sinon les gestes seraient reconstruits)
@@ -132,7 +147,8 @@ export default function SignatureScreen({ onWorldChange }) {
       .enabled(!sheet)
       .onEnd((e, success) => {
         if (success === false) {return;}
-        // Eric, 06/12 : à l'accueil, au repos complet, un tap court sur un disque (hors lentille)
+        // Eric, 06/12 : un tap court sur le centre ne fait rien (le tap-ping n'existe plus).
+        // À l'accueil, au repos complet, un tap court sur un disque (hors lentille)
         // mène au monde — même transition que le glissement, sans vibration.
         if (world.value === 0 && Math.abs(t.value) <= 0.001 && atRest(breath.value)) {
           const f = toFrame(e.x, e.y, dims.value.w, dims.value.h);
@@ -188,7 +204,7 @@ export default function SignatureScreen({ onWorldChange }) {
         // Un appui tenu garde le doigt : le glissement ne part qu'après le levé.
         swiping.value = !breath.value.held;
         if (!swiping.value) {return;}
-        breath.value = settleState(breath.value); // bille, mondes et tap retombent vite
+        breath.value = settleState(breath.value); // bille et mondes retombent vite
         startT.value = t.value;
       })
       .onUpdate((e) => {

@@ -280,9 +280,12 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath,
   }));
 
   // Eric, 06/12 : le centre de l'accueil s'appelle aussi le cœur ; c'est l'appui long qui fait respirer
-  // Le conseil du bas n'existe qu'au repos complet : il s'efface (300 ms) dès que la bille naît ou
-  // qu'un tap joue, revient quand tout est retombé ; il suit le glissement comme les mots de l'accueil.
-  const tipRest = useDerivedValue(() => withTiming(atRest(br.value) ? 1 : 0, { duration: 300 }));
+  // Le conseil du bas n'existe qu'au repos complet : il s'efface (300 ms) dès que la bille naît,
+  // revient quand tout est retombé (la respiration ambiante ne le touche pas — Eric, 06/12) ;
+  // il suit le glissement comme les mots de l'accueil. Le drapeau est séparé pour ne pas relancer
+  // l'animation à chaque image de l'ambiante.
+  const restFlag = useDerivedValue(() => (atRest(br.value) ? 1 : 0));
+  const tipRest = useDerivedValue(() => withTiming(restFlag.value, { duration: 300 }));
   const breathTipStyle = useAnimatedStyle(() => ({ opacity: m.value.limitWords.opacity * tipRest.value }));
   const helloStyle = useAnimatedStyle(() => ({ opacity: m.value.helloOpacity }));
   const limitWordsStyle = useAnimatedStyle(() => ({

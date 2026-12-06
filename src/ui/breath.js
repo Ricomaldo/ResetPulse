@@ -1,4 +1,4 @@
-// src/ui/breath.js — le souffle à l'accueil : la bille, le ping du tap, l'écart des deux mondes.
+// src/ui/breath.js — le souffle à l'accueil : la bille, l'écart des deux mondes, la respiration ambiante.
 // Modèle pur, porté de maquettes-2026-12-06-souffle/souffle-accueil.html (réglages validés en dur).
 // Tout vit dans un état immuable : les gestes l'alimentent (touchDown, touchMove, touchUp,
 // settleState), la boucle d'images l'avance (step), la scène le lit (view).
@@ -26,11 +26,13 @@ export const BREATH = {
   SLOW: 0.45,
   DENSE: 0.85,
   OP: 0.4,
-  PING_R: 9,
-  PING_MS: 700,
   AMP: 10,
-  PULSE_MS: 3200,
-  ROUNDS: 1,
+  // Eric, 06/12 : la manifestation joue seule, à l'accueil au repos, en boucle de 16 s :
+  // 9,6 s de silence, limit se retire (3,2 s), focus s'élargit (3,2 s), puis on recommence.
+  AMBIENT_LIMIT_MS: 3200,
+  AMBIENT_FOCUS_MS: 3200,
+  AMBIENT_SILENCE_MS: 9600,
+  AMBIENT_FADE_MS: 400, // fondu de sortie dès que la bille naît
   DT_MAX: 64,
   SETTLE_MS: 110, // constante de temps du retour express (~400 ms pour tout éteindre)
   WAVE_OUT_MS: 5000, // souffle intérieur : inspire, du centre au bord de la bille
@@ -42,6 +44,18 @@ export const BREATH = {
 // Opacité de crête de la vague intérieure (encre sur la crème). Premier jet, à juger sur l'appareil.
 export const WAVE_OPACITY = 0.07;
 export const WAVE_INK = '#2C2620';
+
+// Eric, 06/12 : à l'appui long, les mondes s'écartent ET rétrécissent un peu : leur rayon passe de
+// R (236) à WORLD_SHRINK_R (190) avec l'avancement q, et revient quand q revient à 0.
+export const WORLD_SHRINK_R = 190;
+BREATH.WORLD_SHRINK_R = WORLD_SHRINK_R;
+
+// Rayon d'un monde pour l'avancement q (0 → 236, 1 → 190), même progression que q.
+export function worldRadius(q) {
+  'worklet';
+  const k = Math.min(1, Math.max(0, q));
+  return BREATH.R - (BREATH.R - WORLD_SHRINK_R) * k;
+}
 
 const WORLD_TRAVEL = 201 + 40 + 53; // course du bord intérieur : de +53 à -(201+40)
 
@@ -69,12 +83,15 @@ export function softCap(off, cap) {
 }
 
 // caps : { l, f } plafonds de course des deux mondes (voir capOf) ; absent = pas de plafond.
+// Eric, 06/12 : le plafond se calcule avec le rayon rétréci — le bord intérieur dessiné reste à
+// VISIBLE pt du bord de l'écran : bord = 18 + rayon - course, donc plafond = capOf + (rayon - R).
 function offsets(q, caps) {
   'worklet';
   const off = WORLD_TRAVEL * q;
+  const dr = worldRadius(q) - BREATH.R;
   return {
-    l: caps ? softCap(off, caps.l) : off,
-    f: caps ? softCap(off, caps.f) : off,
+    l: caps ? softCap(off, caps.l + dr) : off,
+    f: caps ? softCap(off, caps.f + dr) : off,
   };
 }
 
@@ -88,15 +105,17 @@ export function initialBreath() {
   'worklet';
   return {
     br: 0, v: 0, q: 0, vq: 0, launched: false, op: BREATH.OP,
-    down: false, held: false, downT: 0, restAtDown: false,
-    tapT: -1, gain: 1, settle: false, wt: 0, wa: 0,
+    down: false, held: false, downT: 0,
+    am: -1, ag: 1, // horloge de la respiration ambiante (ms, -1 = éteinte) et son gain
+    settle: false, wt: 0, wa: 0,
   };
 }
 
-// d : bord intérieur des mondes, compté depuis le centre.
+// d : bord intérieur des mondes, compté depuis le centre. Eric, 06/12 : les mondes rétrécissent
+// en s'écartant, donc le bord rentre d'autant (R - rayon courant).
 export function innerEdge(q) {
   'worklet';
-  return BREATH.LENS + (BREATH.DOFF - BREATH.LENS) * q;
+  return BREATH.LENS + (BREATH.DOFF - BREATH.LENS) * q - (BREATH.R - worldRadius(q));
 }
 
 // Les mondes touchent-ils la bille ? Toujours sur les positions NON plafonnées : le plafond
@@ -106,16 +125,16 @@ export function worldsTouch(q, br) {
   return innerEdge(q) > -(br + BREATH.GAP);
 }
 
-// Le point est-il au repos complet ? (seul cas où un tap court répond)
+// Le point est-il au repos complet ? La respiration ambiante ne compte pas : elle joue au repos.
 export function atRest(s) {
   'worklet';
-  return s.br === 0 && s.q === 0 && s.tapT < 0;
+  return s.br === 0 && s.q === 0;
 }
 
 // Quelque chose bouge-t-il ? Sinon la boucle ne réécrit rien.
 export function isActive(s) {
   'worklet';
-  return s.down || s.br > 0 || s.q > 0 || s.tapT >= 0 || s.v !== 0 || s.vq !== 0
+  return s.down || s.br > 0 || s.q > 0 || s.v !== 0 || s.vq !== 0
     || Math.abs(s.op - BREATH.OP) > 0.002 || s.settle || s.wa > 0 || s.wt > 0;
 }
 
@@ -131,6 +150,31 @@ export function waveRadius(wt) {
   return B.R * (1 - ease((t - B.WAVE_OUT_MS - B.WAVE_PAUSE_MS) / B.WAVE_BACK_MS));
 }
 
+// Durée d'un tour de la respiration ambiante (16 s) : silence, limit, focus.
+export function ambientCycle() {
+  'worklet';
+  return BREATH.AMBIENT_SILENCE_MS + BREATH.AMBIENT_LIMIT_MS + BREATH.AMBIENT_FOCUS_MS;
+}
+
+// Rayons en plus à l'instant am de la respiration ambiante : { limitDr, focusDr }.
+// limit d'abord (se rétracte, -10 pt, crête à mi-phase), puis focus (s'élargit, +10 pt) — même courbe
+// qu'avant (sin(π·ease)). Éteinte (am < 0) : rien.
+export function ambientDr(am, gain) {
+  'worklet';
+  const B = BREATH;
+  if (am < 0) {return { limitDr: 0, focusDr: 0 };}
+  const t = am - B.AMBIENT_SILENCE_MS;
+  if (t < 0) {return { limitDr: 0, focusDr: 0 };}
+  if (t < B.AMBIENT_LIMIT_MS) {
+    return { limitDr: -B.AMP * gain * Math.sin(Math.PI * ease(t / B.AMBIENT_LIMIT_MS)), focusDr: 0 };
+  }
+  const f = t - B.AMBIENT_LIMIT_MS;
+  if (f < B.AMBIENT_FOCUS_MS) {
+    return { limitDr: 0, focusDr: B.AMP * gain * Math.sin(Math.PI * ease(f / B.AMBIENT_FOCUS_MS)) };
+  }
+  return { limitDr: 0, focusDr: 0 };
+}
+
 // --- Gestes (coordonnées en repère maquette) ---------------------------------------------
 
 // Doigt posé. Hors zone, ou doigt déjà posé : rien. Au-delà de l'intersection, toute la bille répond.
@@ -142,50 +186,48 @@ export function touchDown(s, fx, fy) {
   const reach = s.br > BREATH.LENS ? s.br : BREATH.HIT;
   if (dx * dx + dy * dy > reach * reach) {return s;}
   return {
-    ...s, down: true, held: s.br > BREATH.LENS, downT: 0, restAtDown: atRest(s), settle: false,
+    ...s, down: true, held: s.br > BREATH.LENS, downT: 0, settle: false,
   };
 }
 
 // Doigt déplacé de dist points depuis la pose : avant « tenu », au-delà de 10 pt c'est un
-// glissement — la pression est abandonnée (pas de tap), la bille retombe.
+// glissement — la pression est abandonnée, la bille retombe.
 export function touchMove(s, dist) {
   'worklet';
   if (!s.down || s.held || dist <= BREATH.MOVE_TOL) {return s;}
-  return { ...s, down: false, held: false, downT: 0, restAtDown: false };
+  return { ...s, down: false, held: false, downT: 0 };
 }
 
-// Doigt levé. Court (avant « tenu ») et parti du repos : le ping et la réponse démarrent.
+// Doigt levé. Eric, 06/12 : le tap court n'existe plus (ni ping ni réponse) ; on relâche, c'est tout.
 export function touchUp(s) {
   'worklet';
   if (!s.down) {return s;}
-  const fire = !s.held && s.restAtDown;
-  return {
-    ...s, down: false, held: false, downT: 0, restAtDown: false,
-    tapT: fire ? 0 : s.tapT, gain: fire ? 1 : s.gain,
-  };
+  return { ...s, down: false, held: false, downT: 0 };
 }
 
-// Annulation du toucher : pas de tap.
+// Annulation du toucher.
 export function touchCancel(s) {
   'worklet';
   if (!s.down) {return s;}
-  return { ...s, down: false, held: false, downT: 0, restAtDown: false };
+  return { ...s, down: false, held: false, downT: 0 };
 }
 
-// Un glissement commence : bille, mondes et tap retombent vite au repos (~400 ms).
+// Un glissement commence : bille et mondes retombent vite au repos (~400 ms).
 export function settleState(s) {
   'worklet';
   if (!isActive(s)) {return s;}
-  return { ...s, down: false, held: false, downT: 0, restAtDown: false, settle: true };
+  return { ...s, down: false, held: false, downT: 0, settle: true };
 }
 
 // --- Le pas ------------------------------------------------------------------------------
 
 // dtMs : temps réel depuis l'image précédente (les minuteries l'utilisent tel quel ;
 // les mouvements le plafonnent à DT_MAX comme la maquette).
-export function step(s, dtMs) {
+// ambientOn (Eric, 06/12) : l'écran est-il à l'accueil, sans « Reduce Motion » ? Faux (défaut) :
+// la respiration ambiante s'efface puis reste éteinte.
+export function step(s, dtMs, ambientOn = false) {
   'worklet';
-  if (!isActive(s)) {return s;}
+  if (!isActive(s) && !ambientOn && s.am < 0) {return s;}
   const B = BREATH;
   const raw = dtMs > 0 ? dtMs : 0;
   const dt = Math.min(B.DT_MAX, raw);
@@ -215,7 +257,7 @@ export function step(s, dtMs) {
       // naissance : vitesse cible et constante de temps raccourcies (la vitesse reste continue à 53)
       if (n.br < B.LENS) {target *= B.BIRTH_BOOST; tau = B.BIRTH_TAU;}
     } else {
-      if (n.br < B.LENS) {tau = B.BIRTH_TAU;} // un tap court : la bille retombe sans dépasser le ping
+      if (n.br < B.LENS) {tau = B.BIRTH_TAU;} // un doigt levé tôt : la bille retombe vite
       target = -((B.R * 1.25) / B.SHRINK_MS) * Math.max(0.12, Math.min(1, Math.sqrt(n.br / 70)));
     }
     n.v += (target - n.v) * Math.min(1, dt / tau);
@@ -234,17 +276,6 @@ export function step(s, dtMs) {
     if ((n.q === 0 && dir < 0) || (n.q === 1 && dir > 0)) {n.vq = 0;}
   }
 
-  // 2. le tap court : l'appui long (ou un glissement) l'éteint en douceur (~0,4 s)
-  if (n.tapT >= 0) {
-    if ((n.down && n.held) || n.settle) {n.gain = Math.max(0, n.gain - dt / 400);}
-    if (n.gain === 0) {
-      n.tapT = -1; n.gain = 1;
-    } else {
-      n.tapT += raw;
-      if (n.tapT - B.PING_MS * 0.6 >= B.PULSE_MS * 2 * B.ROUNDS) {n.tapT = -1; n.gain = 1;}
-    }
-  }
-
   // 3. densité : dense pendant le passage, translucide sinon
   const passing = n.q > 0 && n.br >= B.LENS && worldsTouch(n.q, n.br);
   const opTarget = passing ? B.DENSE : B.OP;
@@ -260,41 +291,40 @@ export function step(s, dtMs) {
   if (n.wa > 0) {n.wt += raw;} else {n.wt = 0;}
 
   // 4. fin du retour express
-  if (n.settle && n.br === 0 && n.q === 0 && n.tapT < 0) {n.settle = false;}
+  if (n.settle && n.br === 0 && n.q === 0) {n.settle = false;}
+
+  // 5. respiration ambiante (Eric, 06/12) : elle ne tourne qu'au repos complet (bille 0, mondes 0,
+  // doigt levé). Elle repart de son silence à chaque retour au repos ; dès que la bille naît (ou
+  // qu'on quitte l'accueil), son gain fond en ~400 ms puis elle s'éteint.
+  if (ambientOn && !isActive(n)) {
+    if (n.am < 0) {n.am = 0; n.ag = 1;} else {n.am = (n.am + raw) % ambientCycle();}
+  } else if (n.am >= 0) {
+    n.ag = Math.max(0, n.ag - dt / B.AMBIENT_FADE_MS);
+    if (n.ag === 0) {n.am = -1; n.ag = 1;}
+  }
   return n;
 }
 
 // --- Ce qu'on dessine --------------------------------------------------------------------
 
-// ballR : rayon de la bille (ping compris) ; ballOpacity ; dotOpacity ;
-// limitDx / focusDx : décalage des deux disques (et de leurs mots) ; limitDr / focusDr : rayon en plus.
+// ballR : rayon de la bille ; ballOpacity ; dotOpacity ;
+// limitDx / focusDx : décalage des deux disques (et de leurs mots) ; limitDr / focusDr : rayon en plus
+// (rétrécissement des mondes qui s'écartent + respiration ambiante).
 export function view(s, caps) {
   'worklet';
   const B = BREATH;
-  let ballR = s.br;
-  let limitDr = 0;
-  let focusDr = 0;
-  if (s.tapT >= 0) {
-    if (s.tapT < B.PING_MS) {
-      ballR = Math.max(ballR, s.gain * B.PING_R * Math.sin((Math.PI * s.tapT) / B.PING_MS));
-    }
-    const t = s.tapT - B.PING_MS * 0.6; // la réponse arrive juste après le ping
-    const i = Math.floor(t / B.PULSE_MS);
-    if (t >= 0 && i < 2 * B.ROUNDS) {
-      const k = Math.sin(Math.PI * ease((t % B.PULSE_MS) / B.PULSE_MS));
-      // limit d'abord, il se rétracte ; puis focus s'élargit — Eric, 06/12
-      if (i % 2 === 0) {limitDr = -B.AMP * k * s.gain;} else {focusDr = B.AMP * k * s.gain;}
-    }
-  }
+  const amb = ambientDr(s.am, s.ag);
+  // Eric, 06/12 : le rayon des mondes rétrécit de 236 à 190 avec q
+  const shrink = worldRadius(s.q) - B.R;
   const o = offsets(s.q, caps);
   return {
-    ballR: Math.max(0, ballR),
+    ballR: Math.max(0, s.br),
     ballOpacity: s.op,
     dotOpacity: Math.max(0, 1 - s.br / 14),
     limitDx: -o.l,
     focusDx: o.f,
-    limitDr,
-    focusDr,
+    limitDr: amb.limitDr + shrink,
+    focusDr: amb.focusDr + shrink,
     waveR: Math.min(B.R, waveRadius(s.wt)),
     waveOpacity: WAVE_OPACITY * s.wa,
   };
