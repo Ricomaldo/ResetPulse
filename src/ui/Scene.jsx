@@ -160,6 +160,12 @@ function Knockout({ disc, children }) {
 // limit / focus : { durationSec, remainingSec, status, startedCount }
 // limitR / focusR : rayons de la couleur (valeurs partagées, animées par l'écran).
 // breath : état du souffle (valeur partagée, voir breath.js) ; sans lui, l'accueil reste au repos.
+// Ligne du jour masquée (Eric, 06/12). On ne sait pas encore si on la garde.
+// Si on la garde, il lui faut une cible derrière : un écran de la journée, pas encore conçu.
+// Sans elle, l'outil ne s'adresse qu'à la séance présente.
+// Le journal continue d'enregistrer les séances tenues.
+export const SHOW_DAY_ROW = false;
+
 export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath }) {
   const ownLimitR = useSharedValue(G.world.r);
   const ownFocusR = useSharedValue(G.world.heartR);
@@ -345,7 +351,7 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
         <Label x={201} y={268} center size={TY.question.size} weight={TY.question.weight} color={colors.inkSoft} anim={helloStyle}>for your attention?</Label>
 
         {/* la ligne du jour : toujours là (accueil et mondes), hors du glissement ; rien tant qu'il n'y a pas de séance */}
-        {row.length ? (
+        {SHOW_DAY_ROW && row.length ? (
           <View style={StyleSheet.absoluteFill} pointerEvents="none" testID="day-row">
             <Svg width={REF.width} height={REF.height} viewBox={`0 0 ${REF.width} ${REF.height}`} opacity={0.9}>
               {row.map((d) => <DayMark key={d.key} d={d} fresh={d.endedAt > mountedAt} />)}

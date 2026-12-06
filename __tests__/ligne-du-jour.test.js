@@ -159,7 +159,8 @@ describe('journal dans le provider', () => {
     expect(saved.entries[0].world).toBe('focus');
   });
 
-  test('le journal sauvegardé revient ; celui d\'hier est jeté', async () => {
+  // Ligne du jour masquée : voir SHOW_DAY_ROW dans src/ui/Scene.jsx
+  test.skip('le journal sauvegardé revient ; celui d\'hier est jeté', async () => {
     const yesterday = T0 - 24 * 3600 * 1000;
     await AsyncStorage.setItem(dayLog.DAYLOG_KEY, JSON.stringify({
       date: '2026-12-04',
@@ -175,7 +176,8 @@ describe('journal dans le provider', () => {
   });
 });
 
-describe('la ligne de l\'accueil', () => {
+// Ligne du jour masquée : voir SHOW_DAY_ROW dans src/ui/Scene.jsx
+describe.skip('la ligne de l\'accueil', () => {
   const seed = (entries) => AsyncStorage.setItem(dayLog.DAYLOG_KEY, JSON.stringify({ date: '2026-12-05', entries }));
   const E = (world, durationSec) => ({ world, activity: null, durationSec, endedAt: T0 - 1000 });
 

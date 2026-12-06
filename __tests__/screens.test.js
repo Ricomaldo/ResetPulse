@@ -86,7 +86,8 @@ test('focus : couleur, disque pâle, ligne suivent le centre du disque vert dess
   await act(async () => full.unmount());
 });
 
-test('la ligne du jour est dessinée quel que soit t (accueil, limit, focus), vide : rien', async () => {
+// Ligne du jour masquée : voir SHOW_DAY_ROW dans src/ui/Scene.jsx
+test.skip('la ligne du jour est dessinée quel que soit t (accueil, limit, focus), vide : rien', async () => {
   const dayLog = [{ world: 'limit', activity: null, durationSec: 600, endedAt: 1 }];
   for (const t of [0, 1, -1]) {
     let r;
