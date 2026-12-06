@@ -3,10 +3,10 @@
 // Formes : react-native-svg dans le repère 402 × 874 des maquettes (slice).
 // Textes : calques RN dans le même repère (position/opacité animées sans risque).
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
-  useAnimatedProps, useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue,
+  Easing, useAnimatedProps, useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue, withTiming,
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, geometry as G, REF, typography as TY } from './tokens';
@@ -24,6 +24,7 @@ const FOCUS_PREFIX = 'FOCUS  ·  NO LESS THAN ';
 const BALL = { cx: 201, cy: 560, dotR: 7, fill: '#FFFDF8' };
 
 const ACircle = Animated.createAnimatedComponent(Circle);
+const ROW_MS = 600; // une nouvelle entrée du jour grandit, les autres glissent à leur place
 const APath = Animated.createAnimatedComponent(Path);
 
 function counterProps(status) {
@@ -99,6 +100,26 @@ function Label({ x, y, size, weight, spacing = 0, color, center, opacity, childr
       {children}
     </Animated.Text>
   );
+}
+
+// Une marque de la ligne du jour : à sa place (cx glisse en ROW_MS si la rangée se recentre),
+// et si elle est toute neuve, grandit de 0 à son rayon (ease-out). Seule la séance qui vient de
+// finir grandit ; les marques déjà là au montage se posent directement.
+function DayMark({ d, fresh }) {
+  const cx = useSharedValue(d.cx);
+  const grow = useSharedValue(fresh ? 0 : 1);
+  const ease = { duration: ROW_MS, easing: Easing.out(Easing.cubic) };
+  useEffect(() => { cx.value = withTiming(d.cx, ease); }, [d.cx]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (fresh) { grow.value = withTiming(1, ease); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const props = useAnimatedProps(() => ({ cx: cx.value, r: d.r * grow.value, opacity: grow.value }));
+  return d.world === 'limit'
+    ? <ACircle testID="day-disc-limit" cy={d.cy} fill={colors.limit} animatedProps={props} />
+    : (
+      <ACircle
+        testID="day-ring-focus" cy={d.cy} fill="none"
+        stroke={colors.focusDeep} strokeWidth={ROW.ringWidth} animatedProps={props}
+      />
+    );
 }
 
 // Le compteur de séance sous le mot, à l'accueil (28 pt, léger, chiffres de largeur fixe).
@@ -194,9 +215,12 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
     cy: m.value.ember.cy,
     r: limitEmberR(m.value.ember.r, t.value, lr.value),
   }));
-  const focusDisc = useDerivedValue(() => ({ cx: G.world.cx, cy: G.world.cy, r: fr.value * focusStarted }));
   // la géométrie dessinée, une seule fois : disque limit, disque focus, lentille, cœurs et halos
   const drawn = useDerivedValue(() => drawnDiscs(t.value, lr.value, bg.value, bv.value));
+  // tout le monde focus (disque pâle, couleur, ligne, halo, cœur) suit le centre du disque vert dessiné
+  const focusDisc = useDerivedValue(() => ({
+    cx: drawn.value.green.cx, cy: drawn.value.green.cy, r: fr.value * focusStarted,
+  }));
   const emberProps = useAnimatedProps(() => ({
     cx: drawn.value.ember.cx, cy: drawn.value.ember.cy, r: drawn.value.ember.r,
     opacity: m.value.ember.opacity,
@@ -233,9 +257,14 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
     r: Math.min(focusHaloRadius(haloPhase(focusHalo.value.t, HALO.FOCUS_PERIOD_MS), fr.value), drawn.value.green.r),
     fillOpacity: HALO.OPACITY * focusHalo.value.g * m.value.focusHeartOpacity * haloGate(t.value),
   }));
-  const focusPaleProps = useAnimatedProps(() => ({ opacity: m.value.focusPaleOpacity * (1 - focusStarted) }));
-  const focusFillProps = useAnimatedProps(() => ({ r: fr.value, opacity: m.value.focusHeartOpacity * focusStarted }));
+  const focusPaleProps = useAnimatedProps(() => ({
+    cx: drawn.value.green.cx, cy: drawn.value.green.cy, opacity: m.value.focusPaleOpacity * (1 - focusStarted),
+  }));
+  const focusFillProps = useAnimatedProps(() => ({
+    cx: drawn.value.green.cx, cy: drawn.value.green.cy, r: fr.value, opacity: m.value.focusHeartOpacity * focusStarted,
+  }));
   const focusLineProps = useAnimatedProps(() => ({
+    cx: drawn.value.green.cx, cy: drawn.value.green.cy,
     opacity: m.value.focusLineOpacity, stroke: outlineColor(fr.value),
   }));
 
@@ -266,6 +295,7 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
   const focusLive = focusStatus === 'running' || focusStatus === 'paused';
   const w = G.world;
   const row = rowLayout(dayLog);
+  const mountedAt = useRef(Date.now()).current;
   const limitAct = limit.activity || DEFAULT_ACTIVITY;
   const focusAct = focus.activity || DEFAULT_ACTIVITY;
 
@@ -285,11 +315,11 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
         <ACircle cx={BALL.cx} cy={BALL.cy} fill={BALL.fill} animatedProps={ballProps} />
         <ACircle cx={BALL.cx} cy={BALL.cy} r={BALL.dotR} fill={colors.cream} animatedProps={dotProps} />
         {/* focus : le disque pâle au repos, la couleur qui grandit, puis la ligne à atteindre par-dessus */}
-        <ACircle cx={w.cx} cy={w.cy} r={w.focusPaleR} fill={colors.focus} animatedProps={focusPaleProps} />
+        <ACircle testID="focus-pale" r={w.focusPaleR} fill={colors.focus} animatedProps={focusPaleProps} />
         {/* le halo focus : du bord de la couleur à la ligne, sous la couleur */}
         <ACircle fill={HALO.FILL} animatedProps={focusHaloProps} />
-        <ACircle cx={w.cx} cy={w.cy} fill={colors.focus} animatedProps={focusFillProps} />
-        <ACircle cx={w.cx} cy={w.cy} r={w.focusLineR} fill="none" strokeWidth={2} animatedProps={focusLineProps} />
+        <ACircle testID="focus-fill" fill={colors.focus} animatedProps={focusFillProps} />
+        <ACircle testID="focus-line" r={w.focusLineR} fill="none" strokeWidth={2} animatedProps={focusLineProps} />
         {/* le halo limit : sous les cœurs, sur la couleur */}
         <ACircle fill={HALO.FILL} animatedProps={limitHaloProps} />
         {/* les cœurs */}
@@ -314,20 +344,13 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath 
         <Label x={201} y={240} center size={TY.question.size} weight={TY.question.weight} color={colors.inkSoft} anim={helloStyle}>what do you want</Label>
         <Label x={201} y={268} center size={TY.question.size} weight={TY.question.weight} color={colors.inkSoft} anim={helloStyle}>for your attention?</Label>
 
-        {/* la ligne du jour : rien du tout tant qu'il n'y a pas de séance */}
+        {/* la ligne du jour : toujours là (accueil et mondes), hors du glissement ; rien tant qu'il n'y a pas de séance */}
         {row.length ? (
-          <Animated.View style={[StyleSheet.absoluteFill, helloStyle]} pointerEvents="none" testID="day-row">
+          <View style={StyleSheet.absoluteFill} pointerEvents="none" testID="day-row">
             <Svg width={REF.width} height={REF.height} viewBox={`0 0 ${REF.width} ${REF.height}`} opacity={0.9}>
-              {row.map((d, i) => (d.world === 'limit'
-                ? <Circle key={i} testID="day-disc-limit" cx={d.cx} cy={d.cy} r={d.r} fill={colors.limit} />
-                : (
-                  <Circle
-                    key={i} testID="day-ring-focus" cx={d.cx} cy={d.cy} r={d.r} fill="none"
-                    stroke={colors.focusDeep} strokeWidth={ROW.ringWidth}
-                  />
-                )))}
+              {row.map((d) => <DayMark key={d.key} d={d} fresh={d.endedAt > mountedAt} />)}
             </Svg>
-          </Animated.View>
+          </View>
         ) : null}
 
         <Animated.View style={[StyleSheet.absoluteFill, limitWordsStyle]} pointerEvents="none">

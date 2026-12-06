@@ -64,3 +64,37 @@ test('App : l\'écran du glissement se monte sous le provider avec 30:00', async
   expect(r.root.findAllByProps({ testID: 'signature-root' }).length).toBeGreaterThan(0);
   await act(async () => r.unmount());
 });
+
+// ——— le monde focus suit le disque vert dessiné ———
+const { drawnDiscs } = require('../src/ui/morph');
+const byId = (r, id) => r.root.findAll((n) => n.props && n.props.testID === id && n.props.animatedProps)[0];
+
+test('focus : couleur, disque pâle, ligne suivent le centre du disque vert dessiné', async () => {
+  const half = await render(-0.5, LIMIT, FOCUS);
+  const g = drawnDiscs(-0.5, 308, 0, { limitDx: 0, limitDr: 0, focusDx: 0, focusDr: 0 }).green;
+  ['focus-fill', 'focus-pale', 'focus-line'].forEach((id) => {
+    expect(byId(half, id).props.animatedProps.cx).toBeCloseTo(g.cx);
+    expect(byId(half, id).props.animatedProps.cy).toBeCloseTo(g.cy);
+  });
+  expect(g.cx).not.toBeCloseTo(201);
+  await act(async () => half.unmount());
+  const full = await render(-1, LIMIT, FOCUS);
+  ['focus-fill', 'focus-pale', 'focus-line'].forEach((id) => {
+    expect(byId(full, id).props.animatedProps.cx).toBeCloseTo(201);
+    expect(byId(full, id).props.animatedProps.cy).toBeCloseTo(492);
+  });
+  await act(async () => full.unmount());
+});
+
+test('la ligne du jour est dessinée quel que soit t (accueil, limit, focus), vide : rien', async () => {
+  const dayLog = [{ world: 'limit', activity: null, durationSec: 600, endedAt: 1 }];
+  for (const t of [0, 1, -1]) {
+    let r;
+    await act(async () => { r = TestRenderer.create(<Scene t={{ value: t }} limit={LIMIT} focus={FOCUS} dayLog={dayLog} />); });
+    expect(r.root.findAll((n) => n.props && n.props.testID === 'day-row' && typeof n.type !== 'string')).toHaveLength(1);
+    await act(async () => r.unmount());
+  }
+  const r = await render(1, LIMIT, FOCUS);
+  expect(r.root.findAll((n) => n.props && n.props.testID === 'day-row')).toHaveLength(0);
+  await act(async () => r.unmount());
+});

@@ -36,6 +36,7 @@ function Probe() {
 }
 const all = (id) => renderer.root.findAll((n) => n.props && n.props.testID === id && typeof n.type !== 'string');
 const circles = (id) => renderer.root.findAllByType(Circle).filter((n) => n.props.testID === id);
+const ap = (n) => n.props.animatedProps; // cx, r, opacity animés de la marque
 const has = (id) => all(id).length > 0;
 const find = (id) => all(id)[0];
 
@@ -194,13 +195,42 @@ describe('la ligne de l\'accueil', () => {
     expect(disc).toHaveLength(2);
     expect(ring).toHaveLength(1);
     expect(disc[0].props.fill).toBe('#DD6B3C');
-    expect(disc[0].props.r).toBe(6);
-    expect(disc[1].props.r).toBe(14);
+    expect(ap(disc[0]).r).toBe(6);
+    expect(ap(disc[1]).r).toBe(14);
     expect(ring[0].props.fill).toBe('none');
     expect(ring[0].props.stroke).toBe('#4F8556');
     expect(ring[0].props.strokeWidth).toBe(4);
-    expect(ring[0].props.cx).toBe(201);
+    expect(ap(ring[0]).cx).toBe(201);
     expect(ring[0].props.cy).toBe(826);
+  });
+
+  test('toujours là : accueil et les deux mondes, au même endroit', async () => {
+    await seed([E('limit', 600), E('focus', 600)]);
+    await mount();
+    await flush();
+    const xs = () => circles('day-disc-limit').concat(circles('day-ring-focus')).map((n) => [ap(n).cx, n.props.cy]);
+    const home = xs();
+    await swipeTo('limit');
+    expect(has('day-row')).toBe(true);
+    expect(xs()).toEqual(home);
+    await swipeTo('focus'); // retour à l'accueil
+    await swipeTo('focus');
+    expect(has('day-row')).toBe(true);
+    expect(xs()).toEqual(home);
+  });
+
+  test('une séance qui finit ajoute sa marque, qui grandit ; les anciennes ne bougent pas de style', async () => {
+    await seed([E('limit', 600)]);
+    await mount();
+    await flush();
+    expect(circles('day-disc-limit')).toHaveLength(1);
+    expect(ap(circles('day-disc-limit')[0]).r).toBeGreaterThan(0); // déjà là : posée direct
+    await act(async () => { hooks.focus.setDuration(120); });
+    await act(async () => { hooks.focus.start(); });
+    await advance(121 * 1000);
+    expect(circles('day-ring-focus')).toHaveLength(1);
+    expect(circles('day-disc-limit')).toHaveLength(1);
+    expect(ap(circles('day-disc-limit')[0]).opacity).toBe(1);
   });
 
   test('dix dernières seulement', async () => {
@@ -208,6 +238,19 @@ describe('la ligne de l\'accueil', () => {
     await mount();
     await flush();
     expect(circles('day-disc-limit').length + circles('day-ring-focus').length).toBe(10);
+  });
+});
+
+describe('rowLayout : clés stables, rangée recentrée', () => {
+  const E = (world, endedAt) => ({ world, activity: null, durationSec: 600, endedAt });
+  test('ajouter une entrée garde les clés des anciennes et recentre', () => {
+    const before = dayLog.rowLayout([E('limit', 1), E('focus', 2)]);
+    const after = dayLog.rowLayout([E('limit', 1), E('focus', 2), E('limit', 3)]);
+    expect(after.slice(0, 2).map((d) => d.key)).toEqual(before.map((d) => d.key));
+    expect(before.map((d) => d.cx)).toEqual([186, 216]);
+    expect(after.map((d) => d.cx)).toEqual([171, 201, 231]);
+    expect(new Set(after.map((d) => d.key)).size).toBe(3);
+    expect(dayLog.rowLayout([E('limit', 5), E('limit', 5)]).map((d) => d.key)).toHaveLength(2);
   });
 });
 

@@ -58,7 +58,18 @@ export function discRadius(durationSec) {
 export function rowLayout(entries) {
   const shown = (entries || []).slice(-ROW.max);
   const x0 = ROW.cx - ((shown.length - 1) * ROW.spacing) / 2;
-  return shown.map((e, i) => ({
-    world: e.world, cx: x0 + i * ROW.spacing, cy: ROW.cy, r: discRadius(e.durationSec),
-  }));
+  const seen = {};
+  return shown.map((e, i) => {
+    // clé stable d'une entrée (indépendante de sa place dans la rangée) : sa fin, son monde, sa durée
+    const base = `${e.endedAt}:${e.world}:${e.durationSec}`;
+    seen[base] = (seen[base] || 0) + 1;
+    return {
+      key: `${base}:${seen[base]}`,
+      endedAt: e.endedAt,
+      world: e.world,
+      cx: x0 + i * ROW.spacing,
+      cy: ROW.cy,
+      r: discRadius(e.durationSec),
+    };
+  });
 }
