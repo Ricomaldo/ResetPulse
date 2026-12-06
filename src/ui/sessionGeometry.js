@@ -100,3 +100,16 @@ export function hitTarget(fx, fy, status) {
     && Math.abs(fy - RESET_HIT.cy) <= RESET_HIT.halfH) {return 'reset';}
   return null;
 }
+
+// Tap court sur un disque de l'accueil (Eric, 06/12) : hors de l'intersection seulement.
+// Orange seul → 'limit' ; vert seul → 'focus' ; lentille (centre compris) ou hors des deux → null.
+export function homeDiscTarget(fx, fy) {
+  'worklet';
+  const h = G.home;
+  const dy = fy - h.cy;
+  const inLimit = (fx - h.limitCx) * (fx - h.limitCx) + dy * dy <= h.r * h.r;
+  const inFocus = (fx - h.focusCx) * (fx - h.focusCx) + dy * dy <= h.r * h.r;
+  if (inLimit && !inFocus) {return 'limit';}
+  if (inFocus && !inLimit) {return 'focus';}
+  return null;
+}

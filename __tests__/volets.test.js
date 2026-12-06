@@ -8,7 +8,7 @@ import * as Notifications from 'expo-notifications';
 import { SessionsProvider, useSession } from '../src/engine/SessionsProvider';
 import SignatureScreen from '../src/ui/SignatureScreen';
 import { ACTIVITIES_KEY } from '../src/ui/useActivities';
-import { fromFrame, hitTarget } from '../src/ui/sessionGeometry';
+import { fromFrame, hitTarget, homeDiscTarget } from '../src/ui/sessionGeometry';
 import { MINUTE_ITEM, minuteOfOffset, offsetOfMinute } from '../src/ui/wheel';
 import { ACTIVITIES } from '../src/config/activities';
 
@@ -115,6 +115,36 @@ describe('zones tactiles du repos', () => {
     expect(ACTIVITIES.map((a) => a.label)).toEqual(
       ['guitar', 'work', 'reading', 'break', 'tidying', 'drawing', 'games', 'phone', 'writing'],
     );
+  });
+});
+
+describe('tap sur un disque de l\'accueil (Eric, 06/12)', () => {
+  test('orange seul → limit, vert seul → focus, lentille / centre / dehors → rien', () => {
+    expect(homeDiscTarget(60, 560)).toBe('limit');
+    expect(homeDiscTarget(340, 560)).toBe('focus');
+    expect(homeDiscTarget(201, 400)).toBeNull(); // lentille
+    expect(homeDiscTarget(201, 560)).toBeNull(); // centre
+    expect(homeDiscTarget(201, 100)).toBeNull(); // hors des deux
+  });
+  test('un tap sur le disque orange mène à limit, sur le vert à focus', async () => {
+    const onWorldChange = jest.fn();
+    await act(async () => {
+      renderer = TestRenderer.create(<SessionsProvider><Probe /><SignatureScreen onWorldChange={onWorldChange} /></SessionsProvider>);
+    });
+    await tapAtFrame(60, 560);
+    expect(onWorldChange).toHaveBeenLastCalledWith('limit');
+    await swipeTo('focus'); // retour à l'accueil
+    expect(onWorldChange).toHaveBeenLastCalledWith(null);
+    await tapAtFrame(340, 560);
+    expect(onWorldChange).toHaveBeenLastCalledWith('focus');
+  });
+  test('un tap dans la lentille ne bouge pas', async () => {
+    const onWorldChange = jest.fn();
+    await act(async () => {
+      renderer = TestRenderer.create(<SessionsProvider><Probe /><SignatureScreen onWorldChange={onWorldChange} /></SessionsProvider>);
+    });
+    await tapAtFrame(201, 400);
+    expect(onWorldChange).not.toHaveBeenCalled();
   });
 });
 

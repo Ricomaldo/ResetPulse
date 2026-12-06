@@ -11,7 +11,7 @@ import haptics from '../utils/haptics';
 import logger from '../utils/logger';
 import { chooseAppIcon, currentAppIconName } from './appIcons';
 import {
-  initialBreath, settleState, step as breathStep, touchCancel, touchDown, touchMove, touchUp,
+  atRest, initialBreath, settleState, step as breathStep, touchCancel, touchDown, touchMove, touchUp,
 } from './breath';
 import Scene from './Scene';
 import Sheet from './Sheet';
@@ -19,7 +19,7 @@ import useActivities from './useActivities';
 import { minutesOf } from './format';
 import { clamp, decideSnap } from './morph';
 import { colors } from './tokens';
-import { focusRadius, hitTarget, limitRadius, toFrame } from './sessionGeometry';
+import { focusRadius, hitTarget, homeDiscTarget, limitRadius, toFrame } from './sessionGeometry';
 import useSessionRadius from './useSessionRadius';
 import useStartedCount from './useStartedCount';
 
@@ -107,6 +107,20 @@ export default function SignatureScreen({ onWorldChange }) {
     .enabled(!sheet)
     .onEnd((e, success) => {
       if (success === false) {return;}
+      // Eric, 06/12 : à l'accueil, au repos complet, un tap court sur un disque (hors lentille)
+      // mène au monde — même transition que le glissement, sans vibration.
+      if (world.value === 0 && Math.abs(t.value) <= 0.001 && atRest(breath.value)) {
+        const f = toFrame(e.x, e.y, width, height);
+        const disc = homeDiscTarget(f.x, f.y);
+        if (disc) {
+          const target = disc === 'limit' ? 1 : -1;
+          world.value = target;
+          t.value = withTiming(target, { duration: SNAP_MS }, (finished) => {
+            if (finished) {runOnJS(reached)(target);}
+          });
+          return;
+        }
+      }
       runOnJS(onTap)(e.x, e.y, world.value);
     });
 
