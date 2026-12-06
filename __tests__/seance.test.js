@@ -130,14 +130,14 @@ describe('géométrie de la séance', () => {
     expect(tipText('running', 3)).toBe('touch the heart to pause');
     expect(tipText('running', 4)).toBeNull();
     expect(tipText('paused', 50)).toBe('reset');
-    expect(tipText('finished', 1)).toBe('reset');
+    expect(tipText('finished', 1)).toBe('touch the heart to reset');
   });
   test('zones tactiles : cœur élargi, reset seulement en pause', () => {
     expect(hitTarget(201, 492, 'idle')).toBe('heart');
     expect(hitTarget(201 + 79, 492, 'idle')).toBe('heart');
     expect(hitTarget(201 + 120, 492, 'idle')).toBeNull();
     expect(hitTarget(201, 615, 'paused')).toBe('reset');
-    expect(hitTarget(201, 615, 'finished')).toBe('reset');
+    expect(hitTarget(201, 615, 'finished')).toBeNull();
     expect(hitTarget(201, 492, 'finished')).toBe('heart');
     expect(hitTarget(201, 615, 'running')).toBeNull();
   });
@@ -255,13 +255,13 @@ describe('astuces et reset', () => {
 });
 
 describe('la fin', () => {
-  test('à la fin, « reset » remet la séance au repos', async () => {
+  test('à la fin, le cœur remet la séance au repos', async () => {
     await mount();
     await swipeTo('limit');
     await tapHeart();
     await act(async () => { jest.advanceTimersByTime(1800 * 1000 + 1500); });
     expect(hooks.limit.session.status).toBe('finished');
-    await tapReset();
+    await tapHeart();
     expect(hooks.limit.session.status).toBe('idle');
   });
 
@@ -276,7 +276,7 @@ describe('la fin', () => {
     expect(all).not.toContain('00:00');
     expect(all).not.toContain('touch the heart to start');
     expect(all).not.toContain('touch the heart to pause');
-    expect(all).toContain('reset'); // « reset » aussi à la fin (Eric, 06/12)
+    expect(all).toContain('touch the heart to reset');
     await tapHeart();
     expect(hooks.limit.session.status).toBe('idle');
     expect(texts('limit')).toContain('30:00');

@@ -45,13 +45,14 @@ export const TIPS_MAX_SESSIONS = 3;
 export const TIP_START = 'touch the heart to start';
 export const TIP_PAUSE = 'touch the heart to pause';
 export const TIP_RESET = 'reset';
+export const TIP_FINISHED = 'touch the heart to reset';
 
 // Quelle astuce ? null : rien. startedCount : séances lancées depuis toujours.
 export function tipText(status, startedCount) {
   if (status === 'running') {return startedCount <= TIPS_MAX_SESSIONS ? TIP_PAUSE : null;}
   if (status === 'paused') {return TIP_RESET;}
-  // fin : « reset » comme en pause, même place, même style (Eric, 06/12)
-  if (status === 'finished') {return TIP_RESET;}
+  // Eric, 06/12 : le cœur est la seule commande de la séance ; à la fin, il remet au repos
+  if (status === 'finished') {return TIP_FINISHED;}
   return TIP_START;
 }
 
@@ -95,7 +96,7 @@ export function hitTarget(fx, fy, status) {
   const dx = fx - G.world.cx;
   const dy = fy - G.world.cy;
   if (dx * dx + dy * dy <= HEART_HIT_R * HEART_HIT_R) {return 'heart';}
-  if ((status === 'paused' || status === 'finished') // « reset » aussi à la fin (Eric, 06/12)
+  if (status === 'paused'
     && Math.abs(fx - RESET_HIT.cx) <= RESET_HIT.halfW
     && Math.abs(fy - RESET_HIT.cy) <= RESET_HIT.halfH) {return 'reset';}
   return null;
