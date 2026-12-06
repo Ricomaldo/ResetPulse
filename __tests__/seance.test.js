@@ -130,7 +130,7 @@ describe('géométrie de la séance', () => {
     expect(tipText('running', 3)).toBe('touch the heart to pause');
     expect(tipText('running', 4)).toBeNull();
     expect(tipText('paused', 50)).toBe('reset');
-    expect(tipText('finished', 1)).toBe('touch the heart to come back');
+    expect(tipText('finished', 1)).toBeNull();
   });
   test('zones tactiles : cœur élargi, reset seulement en pause', () => {
     expect(hitTarget(201, 492, 'idle')).toBe('heart');
@@ -291,7 +291,7 @@ describe('la fin', () => {
     expect(all).not.toContain('00:00');
     expect(all).not.toContain('touch the heart to start');
     expect(all).not.toContain('touch the heart to pause');
-    expect(all).toContain('touch the heart to come back');
+    expect(all).not.toContain('touch the heart to come back');
     await tapHeart();
     expect(hooks.limit.session.status).toBe('idle');
     expect(texts('limit')).toContain('30:00');
@@ -318,24 +318,7 @@ describe('la fin', () => {
     expect(hooks.focus.session.status).toBe('idle');
   });
 
-  test('« and now? » : après la fin, jusqu\'à une autre séance ; plus d une heure, la question revient', async () => {
-    await mount();
-    expect(texts()).toContain('what do you want');
-    await swipeTo('limit');
-    await tapHeart();
-    await act(async () => { jest.advanceTimersByTime(1800 * 1000 + 1500); });
-    expect(texts()).toContain('and now?');
-    expect(texts()).not.toContain('what do you want');
-    await tapHeart(); // retour à l'accueil
-    expect(texts()).toContain('and now?');
-    // une autre séance (focus) démarre : la question habituelle revient
-    await swipeTo('focus');
-    await tapHeart();
-    expect(texts()).toContain('what do you want');
-    expect(texts()).not.toContain('and now?');
-  });
-
-  test('« and now? » survit au redémarrage, sauf au-delà d\'une heure', async () => {
+  test('« and now? » retiré : rien non plus à la réouverture, ni avant ni après une heure', async () => {
     await mount();
     await swipeTo('limit');
     await tapHeart();
@@ -343,10 +326,19 @@ describe('la fin', () => {
     await act(async () => { renderer.unmount(); });
     await act(async () => { jest.advanceTimersByTime(10 * 60 * 1000); });
     await mount();
-    expect(texts()).toContain('and now?');
-    await act(async () => { renderer.unmount(); });
-    await act(async () => { jest.advanceTimersByTime(61 * 60 * 1000); });
+    expect(texts()).not.toContain('and now?');
+    expect(texts()).toContain('what do you want');
+  });
+
+  test('« and now? » retiré (Eric, 06/12) : la question habituelle reste, avant et après la séance', async () => {
     await mount();
+    await swipeTo('limit');
+    await tapHeart();
+    await act(async () => { jest.advanceTimersByTime(1800 * 1000 + 1500); });
+    expect(texts()).not.toContain('and now?');
+    expect(texts()).toContain('what do you want');
+    await tapHeart(); // retour à l'accueil
+    expect(texts()).not.toContain('and now?');
     expect(texts()).toContain('what do you want');
   });
 

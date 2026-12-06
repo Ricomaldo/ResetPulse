@@ -17,6 +17,9 @@ export const DEFAULT_DURATION_SEC = 30 * 60;
 // de l'app) la question habituelle revient. On garde l'instant de fin de la dernière séance finie.
 export const ENDED_KEY = '@signature:last-ended';
 export const AND_NOW_MS = 3600000;
+// Eric, 06/12 : and now? retiré, la question est intrusive ; après la séance, l'app se tait.
+// Code conservé derrière ce drapeau (rien ne s'affiche tant qu'il est false).
+export const SHOW_AND_NOW = false;
 // Une fin n'est "en direct" (son + haptique) que si elle date de moins de ça.
 const FRESH_END_MS = 2500;
 
@@ -246,7 +249,7 @@ export function SessionsProvider({ children }) {
   }, [act]);
 
   const value = {
-    sessions, now, ready, anyRunning, dayLog, andNow, start, pause, resume, reset, setDuration,
+    sessions, now, ready, anyRunning, dayLog, andNow: SHOW_AND_NOW && andNow, start, pause, resume, reset, setDuration,
   };
   return <SessionsContext.Provider value={value}>{children}</SessionsContext.Provider>;
 }
