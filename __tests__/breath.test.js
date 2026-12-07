@@ -50,7 +50,7 @@ describe('breath : le souffle à l\'accueil', () => {
     const after = step(s, 16);
     expect(Math.abs(after.v - s.v)).toBeLessThan(0.01);
     expect(maxJump).toBeLessThan(0.02);
-    expect(BREATH.GROW_MS).toBe(12000);
+    expect(BREATH.BMAX).toBe(300);
   });
 
   test('« tenu » après 380 ms sans bouger', () => {
@@ -71,21 +71,49 @@ describe('breath : le souffle à l\'accueil', () => {
     expect(s.q).toBeGreaterThan(0);
   });
 
-  test('ralenti pendant le passage : la bille grandit plus lentement tant que les mondes la touchent', () => {
-    // même rayon, mondes qui touchent (q = 0.1) ou qui ont quitté la bille (q = 1)
-    const base = { ...press(initialBreath()), br: 100, launched: true };
-    const touching = run({ ...base, q: 0.1 }, 1500);
-    const free = run({ ...base, q: 1 }, 1500);
-    expect(worldsTouch(0.1, 100)).toBe(true);
-    expect(worldsTouch(touching.q, 100)).toBe(true);
-    expect(worldsTouch(1, 100)).toBe(false);
-    expect(touching.v).toBeLessThan(free.v * 0.6);
-    expect(touching.v / free.v).toBeGreaterThan(0.3);
-    // Eric, 07/12 : le crème foncé devient l'ouverture — 0,85 sur les mondes, opaque dans le vide
-    expect(touching.op).toBeCloseTo(BREATH.OP, 2);
-    expect(free.op).toBeCloseTo(BREATH.VOID, 2);
+  // Eric, 07/12 : un seul pouls, la respiration de 10 s — inspire : le vide vers 5 s, le maximum 300 vers 10 s
+  // (sans le ralentissement du passage, retiré : il aurait repoussé ces deux cibles)
+  test('inspire : mondes sortis (le vide) à 5 s ±0,5, bille à 300 à 10 s ±0,5, la bille opaque dans le vide', () => {
+    let s = press(initialBreath());
+    let tOut = null; let tFirstFree = null; let tMax = null; let tFill = null;
+    const times = [];
+    for (let t = 16; t <= 12000; t += 16) {
+      s = step(s, 16);
+      if (tFill == null && s.br >= BREATH.LENS) {tFill = t;}
+      if (tOut == null && s.q >= 0.99) {tOut = t;}
+      if (tFirstFree == null && s.q > 0 && s.br >= BREATH.LENS && !worldsTouch(s.q, s.br)) {tFirstFree = t;}
+      if (tMax == null && s.br >= BREATH.BMAX - 0.5) {tMax = t;}
+      expect(s.br).toBeLessThanOrEqual(BREATH.BMAX);
+      times.push(s.br);
+    }
+    console.log('inspire mesuré', { tFill, tFirstFree, tOut, tMax });
+    expect(tFill).toBeLessThan(900);
+    expect(Math.abs(tOut - 5000)).toBeLessThanOrEqual(500);
+    expect(Math.abs(tMax - 10000)).toBeLessThanOrEqual(500);
+    expect(tFirstFree).toBeLessThan(tOut); // les mondes lâchent la bille avant d'être tout à fait sortis
+    expect(s.br).toBe(BREATH.BMAX);
+    expect(s.q).toBe(1);
+    // la bille ne recule jamais ; opaque dans le vide
+    for (let i = 1; i < times.length; i += 1) {expect(times[i]).toBeGreaterThanOrEqual(times[i - 1]);}
+    // opacité 1.0 du vide jusqu'au maximum : pas de retombée à 0,85 quand la bille retouche le bord des mondes
+    let o = press(initialBreath());
+    let inV = false;
+    for (let t = 0; t < 12000; t += 16) {
+      o = step(o, 16);
+      if (o.q > 0 && o.br >= BREATH.LENS && !worldsTouch(o.q, o.br)) {inV = true;}
+      if (inV && o.op > 0.999) {inV = 'opaque';}
+      if (inV === 'opaque') {expect(o.op).toBeGreaterThan(0.999);}
+    }
+    expect(inV).toBe('opaque');
+    expect(o.br).toBe(BREATH.BMAX);
+    expect(o.op).toBeCloseTo(BREATH.VOID, 6);
+    const mid = run(press(initialBreath()), 6000);
+    expect(mid.op).toBeCloseTo(BREATH.VOID, 2);
     expect(BREATH.OP).toBe(0.85);
     expect(BREATH.VOID).toBe(1);
+    // sans doigt posé pendant le passage : la bille et les mondes sont à l'écart
+    expect(worldsTouch(0.1, 100)).toBe(true);
+    expect(worldsTouch(1, 100)).toBe(false);
   });
 
   test('le bord intérieur va de +53 à -(201+40)', () => {
@@ -97,39 +125,63 @@ describe('breath : le souffle à l\'accueil', () => {
     expect(v.focusDx).toBe(294);
   });
 
-  test('retour au relâché : la bille et les mondes reviennent au repos', () => {
-    let s = run(press(initialBreath()), 12000);
-    expect(s.q).toBeGreaterThan(0.2);
+  // Eric, 07/12 : expire — tout revient ensemble en 5 s ±0,5, éasé, jusqu'au bout
+  test('expire : depuis le maximum, bille et mondes reviennent ensemble au repos en 5 s ±0,5', () => {
+    let s = run(press(initialBreath()), 11000);
+    expect(s.br).toBe(BREATH.BMAX);
+    expect(s.q).toBe(1);
     s = touchUp(s);
     expect(s.down).toBe(false);
-    s = run(s, 600);
-    expect(s.v).toBeLessThan(0);
-    s = run(s, 20000);
+    expect(s.back).toBe(true);
+    let t = 0; let prevBr = s.br; let prevQ = s.q;
+    while ((s.back || s.br > 0 || s.q > 0) && t < 9000) {
+      s = step(s, 16); t += 16;
+      expect(s.br).toBeLessThanOrEqual(prevBr + 1e-9); // jamais de rebond
+      expect(s.q).toBeLessThanOrEqual(prevQ + 1e-9);
+      prevBr = s.br; prevQ = s.q;
+    }
+    console.log('retour mesuré (ms)', t);
+    expect(Math.abs(t - 5000)).toBeLessThanOrEqual(500);
     expect(s.br).toBe(0);
     expect(s.q).toBe(0);
     expect(s.launched).toBe(false);
+    s = run(s, 600);
     expect(s.op).toBe(BREATH.OP);
     expect(step(s, 16)).toBe(s);
   });
 
-  test('un nouvel appui pendant le retour reprend la croissance depuis la taille courante', () => {
+  test('retour depuis le vide (5 s) : toujours 5 s ; un levé précoce revient plus vite', () => {
+    const back = (ms) => {
+      let s = touchUp(run(press(initialBreath()), ms));
+      let t = 0;
+      while ((s.back || s.br > 0 || s.q > 0) && t < 9000) {s = step(s, 16); t += 16;}
+      return t;
+    };
+    expect(Math.abs(back(5000) - 5000)).toBeLessThanOrEqual(500);
+    expect(back(300)).toBeLessThan(1500);
+  });
+
+  // Eric, 07/12 : pas de rebond — un appui pendant le retour est ignoré jusqu'au repos complet
+  test('un appui pendant le retour est ignoré ; après le repos complet, un nouvel appui marche', () => {
     let s = touchUp(run(press(initialBreath()), 8000));
     s = run(s, 1500);
     const before = s.br;
     expect(before).toBeGreaterThan(5);
-    // pendant le retour, toute la bille répond (au-delà de l'intersection)
-    s = press(s);
-    expect(s.down).toBe(true);
+    const again = touchDown(s, CX, CY);
+    expect(again).toBe(s);
+    expect(again.down).toBe(false);
     s = run(s, 1500);
-    expect(s.br).toBeGreaterThan(before);
+    expect(s.br).toBeLessThan(before); // le retour continue jusqu'au bout
+    s = run(s, 6000);
+    expect(s.br).toBe(0);
+    expect(s.q).toBe(0);
+    expect(touchDown(s, CX, CY).down).toBe(true);
   });
 
-  test('au-delà de 53, toute la bille répond et l\'appui est « tenu » aussitôt', () => {
+  test('au-delà de 53 aucun appui n\'est accepté (la bille n\'est jamais « reprise »)', () => {
     const big = { ...initialBreath(), br: 120 };
-    const s = touchDown(big, CX + 100, CY);
-    expect(s.down).toBe(true);
-    expect(s.held).toBe(true);
-    expect(touchDown(big, CX + 130, CY)).toBe(big);
+    expect(touchDown(big, CX, CY)).toBe(big);
+    expect(touchDown(big, CX + 100, CY)).toBe(big);
   });
 
   test('plus de tap court : ni ping ni réponse, le centre ne fait rien (Eric, 06/12)', () => {
@@ -194,36 +246,33 @@ describe('breath : le souffle à l\'accueil', () => {
     expect(a.br).toBeCloseTo(b.br, 10);
   });
 
-  test('la bille ne dépasse pas 236', () => {
-    const s = run({ ...press(initialBreath()), br: 235, q: 1 }, 20000);
-    expect(s.br).toBeLessThanOrEqual(236);
+  test('la bille ne dépasse pas 300', () => {
+    const s = run({ ...press(initialBreath()), br: 299, q: 1, lt: BREATH.OUT_MS, launched: true }, 20000);
+    expect(s.br).toBeLessThanOrEqual(300);
   });
 });
 
-describe('breath : le souffle intérieur (Eric, 06/12)', () => {
-  const R = BREATH.R;
+describe('breath : le souffle intérieur (Eric, 07/12 : un seul pouls, la respiration de 10 s)', () => {
+  const MAX = BREATH.BMAX;
   // tient le doigt jusqu'à ce que la bille atteigne son maximum
   function toMax() {
     let s = press(initialBreath());
-    for (let i = 0; i < 2000 && s.br < R - 0.5; i += 1) {s = step(s, 16);}
+    for (let i = 0; i < 2000 && s.br < MAX - 0.5; i += 1) {s = step(s, 16);}
     return s;
   }
 
-  // Eric, 07/12 : la vague vit dès le vide, dans la bille telle qu'elle est
-  function toVoid() {
-    let s = press(initialBreath());
-    for (let i = 0; i < 2000 && !(s.q > 0 && s.br >= BREATH.LENS && !worldsTouch(s.q, s.br)); i += 1) {s = step(s, 16);}
-    return s;
-  }
-
-  // Eric, 07/12 : la vague naît avec la bille et meurt avec le relâché
-  test('la vague naît avec la bille : présente peu après l\'appui, bien avant le vide', () => {
+  test('la vague naît quand la bille a rempli la lentille (br >= 53), pas avant, pas au vide', () => {
     expect(step(initialBreath(), 16).wa).toBe(0); // rien avant la pose
     let s = press(initialBreath());
-    s = run(s, 300);
-    expect(s.br).toBeGreaterThan(0);
-    expect(s.q).toBe(0); // le vide n'est pas là
-    expect(s.wa).toBeGreaterThan(0.3);
+    let tStart = null;
+    for (let t = 16; t < 4000; t += 16) {
+      s = step(s, 16);
+      if (s.wa > 0 && tStart == null) {tStart = t; expect(s.br).toBeGreaterThanOrEqual(BREATH.LENS);}
+      if (s.br < BREATH.LENS) {expect(s.wa).toBe(0);}
+    }
+    console.log('vague : départ à (ms)', tStart);
+    expect(tStart).toBeLessThan(1000); // après l'occupation (~0,8 s), bien avant le vide (~5 s)
+    expect(s.q).toBeGreaterThan(0);
     expect(view(s).waveR).toBeLessThanOrEqual(view(s).ballR + 1e-9);
   });
 
@@ -247,60 +296,54 @@ describe('breath : le souffle intérieur (Eric, 06/12)', () => {
     for (let i = 0; i < 400; i += 1) { s = step(s, 16); expect(s.wa).toBe(0); }
   });
 
-  test('la vague est active pendant le vide, avant la taille maximale, et reste dans la bille', () => {
-    const v0 = toVoid();
-    expect(v0.br).toBeLessThan(R - 0.5);
-    let s = v0;
-    let seenWave = false;
-    for (let i = 0; i < 60; i += 1) {
-      s = step(s, 16);
-      if (s.br >= R - 0.5) {break;}
-      if (s.wa > 0) {seenWave = true;}
-      expect(view(s).waveR).toBeLessThanOrEqual(view(s).ballR + 1e-9);
-    }
-    expect(seenWave).toBe(true);
-    const later = run(v0, 700);
-    expect(later.wa).toBeGreaterThan(0);
-    // au bord du cycle, la vague touche le bord actuel de la bille, jamais au-delà
-    const edge = { ...later, wt: 5300 };
-    expect(view(edge).waveR).toBeCloseTo(view(edge).ballR, 5);
-  });
-
-  test('la vague fond en entrée sur 600 ms', () => {
-    const s = press(initialBreath());
-    expect(s.wa).toBe(0);
+  test('la vague fond en entrée sur 600 ms, avec l\'opacité de la règle (0,40 × smoothstep)', () => {
+    let s = press(initialBreath());
+    while (s.wa === 0) {s = step(s, 16);}
     const a = run(s, 300);
     expect(a.wa).toBeGreaterThan(0.3);
     expect(a.wa).toBeLessThan(1);
-    const b = run(s, 700);
+    const b = { ...run(s, 700), wt: 1000 };
     expect(b.wa).toBe(1);
-    b.wt = 1000; // la vue, à un instant du cycle où l'opacité est montée
-    // Eric, 07/12 : crème, crête 0,40, l'opacité suit le rayon (smoothstep sur les 30 % premiers)
     expect(WAVE_OPACITY).toBe(0.4);
     expect(WAVE_FILL).toBe('#FFFDF8');
     expect(view(b).waveOpacity).toBeGreaterThan(0);
     expect(view(b).waveOpacity).toBeLessThan(WAVE_OPACITY);
-    expect(view({ ...b, wt: 5300 }).waveOpacity).toBeCloseTo(WAVE_OPACITY, 5); // au bord
+    expect(view({ ...b, wt: 5000 }).waveOpacity).toBeCloseTo(WAVE_OPACITY, 5); // au bord
     expect(view({ ...b, wt: 0 }).waveOpacity).toBe(0); // au centre
-    // monte à l'aller, redescend au retour
     expect(view({ ...b, wt: 1000 }).waveOpacity).toBeLessThan(view({ ...b, wt: 2000 }).waveOpacity);
-    expect(view({ ...b, wt: 10000 }).waveOpacity).toBeLessThan(view({ ...b, wt: 8500 }).waveOpacity);
+    expect(view({ ...b, wt: 9000 }).waveOpacity).toBeLessThan(view({ ...b, wt: 7500 }).waveOpacity);
   });
 
-  test('rayon dans [0, 236] : sort du centre, pause au bord, revient', () => {
+  test('période 10 s : 5 s du centre au bord, 5 s en retour, sans pause', () => {
+    expect(BREATH.WAVE_OUT_MS + BREATH.WAVE_BACK_MS).toBe(10000);
     expect(waveRadius(0)).toBe(0);
-    expect(waveRadius(2500)).toBeCloseTo(R / 2, 5);
-    expect(waveRadius(5000)).toBeCloseTo(R, 5);
-    expect(waveRadius(5300)).toBe(R);
-    expect(waveRadius(5600)).toBeCloseTo(R, 5);
-    expect(waveRadius(8100)).toBeCloseTo(R / 2, 5);
-    expect(waveRadius(10600)).toBeCloseTo(0, 5);
-    expect(waveRadius(10600 + 2500)).toBeCloseTo(R / 2, 5); // boucle
+    expect(waveRadius(2500)).toBeCloseTo(MAX / 2, 5);
+    expect(waveRadius(5000)).toBeCloseTo(MAX, 5);
+    expect(waveRadius(5001)).toBeLessThan(MAX); // pas de pause au bord
+    expect(waveRadius(7500)).toBeCloseTo(MAX / 2, 5);
+    expect(waveRadius(10000)).toBeCloseTo(0, 5);
+    expect(waveRadius(10000 + 2500)).toBeCloseTo(MAX / 2, 5); // boucle
     for (let t = 0; t < 22000; t += 37) {
       const r = waveRadius(t);
       expect(r).toBeGreaterThanOrEqual(0);
-      expect(r).toBeLessThanOrEqual(R);
+      expect(r).toBeLessThanOrEqual(MAX);
     }
+    // en marche réelle : de la pose de la vague au bord, 5 s ; puis au centre, 5 s de plus
+    let s = press(initialBreath());
+    while (s.wa === 0) {s = step(s, 16);}
+    const w0 = s.wt;
+    const edge = run(s, 5000 - w0);
+    expect(view({ ...edge, wt: 5000 }).waveR).toBeCloseTo(view(edge).ballR, 5);
+    expect(view({ ...s, wt: 10000 }).waveR).toBeCloseTo(0, 5);
+  });
+
+  test('la vague reste dans la bille, jusqu\'à son bord actuel', () => {
+    let s = press(initialBreath());
+    for (let i = 0; i < 1400; i += 1) {
+      s = step(s, 16);
+      expect(view(s).waveR).toBeLessThanOrEqual(view(s).ballR + 1e-9);
+    }
+    expect(view({ ...s, wt: 5000 }).waveR).toBeCloseTo(view(s).ballR, 5);
   });
 
   test('la vue suit le cycle tant que le doigt reste posé', () => {
@@ -308,9 +351,9 @@ describe('breath : le souffle intérieur (Eric, 06/12)', () => {
     s = { ...s, wt: 0 };
     const out = run(s, 2500);
     expect(view(out).waveR).toBeGreaterThan(0);
-    expect(view(out).waveR).toBeLessThan(R);
-    const edge = run(s, 5200);
-    expect(view(edge).waveR).toBeGreaterThan(R - 1);
+    expect(view(out).waveR).toBeLessThan(MAX);
+    const edge = run(s, 5000);
+    expect(view(edge).waveR).toBeGreaterThan(MAX - 1);
     expect(run(s, 15000).down).toBe(true);
   });
 
@@ -342,7 +385,7 @@ describe('breath : le souffle intérieur (Eric, 06/12)', () => {
 describe('appui long : tenu tant que le doigt est posé', () => {
   test('60 s de doigt posé : bille au maximum, vague en cycles, rien ne retombe avant le levé', () => {
     let s = press(initialBreath());
-    const cycle = BREATH.WAVE_OUT_MS + BREATH.WAVE_PAUSE_MS + BREATH.WAVE_BACK_MS;
+    const cycle = BREATH.WAVE_OUT_MS + BREATH.WAVE_BACK_MS;
     let reachedMax = false;
     let maxSeenAt = 0;
     let crests = 0;
@@ -351,14 +394,14 @@ describe('appui long : tenu tant que le doigt est posé', () => {
       s = step(s, 16);
       expect(s.down).toBe(true);
       expect(s.held || ms < 380).toBe(true);
-      if (!reachedMax && s.br >= BREATH.R - 0.5) {reachedMax = true; maxSeenAt = ms;}
+      if (!reachedMax && s.br >= BREATH.BMAX - 0.5) {reachedMax = true; maxSeenAt = ms;}
       if (reachedMax) {
-        expect(s.br).toBeGreaterThanOrEqual(BREATH.R - 0.5);
+        expect(s.br).toBeGreaterThanOrEqual(BREATH.BMAX - 0.5);
         expect(s.q).toBeGreaterThan(0.99);
         if (ms - maxSeenAt > 700) {expect(s.wa).toBe(1);} // la vague est visible (fondu fini en 600 ms)
         const v = view(s);
-        expect(v.ballR).toBeGreaterThanOrEqual(BREATH.R - 0.5);
-        const high = v.waveR > BREATH.R - 1;
+        expect(v.ballR).toBeGreaterThanOrEqual(BREATH.BMAX - 0.5);
+        const high = v.waveR > BREATH.BMAX - 1;
         if (high && !wasHigh) {crests += 1;}
         wasHigh = high;
       }
@@ -392,7 +435,7 @@ describe('appui long : tenu tant que le doigt est posé', () => {
       ms += dt; i += 1;
     }
     expect(s.down).toBe(true);
-    expect(s.br).toBeGreaterThanOrEqual(BREATH.R - 0.5);
+    expect(s.br).toBeGreaterThanOrEqual(BREATH.BMAX - 0.5);
     expect(s.wa).toBe(1);
   });
 });
@@ -432,14 +475,14 @@ describe('respiration ambiante (Eric, 06/12)', () => {
     return cur;
   }
 
-  test('constantes : 9,6 s + 3,2 s + 3,2 s = 16 s', () => {
-    expect(SIL).toBe(9600);
+  test('constantes : 13,6 s + 3,2 s + 3,2 s = 20 s (deux respirations)', () => {
+    expect(SIL).toBe(13600);
     expect(LIM).toBe(3200);
     expect(FOC).toBe(3200);
-    expect(ambientCycle()).toBe(16000);
+    expect(ambientCycle()).toBe(20000);
   });
 
-  test('démarre par son silence : rien pendant 9,6 s', () => {
+  test('démarre par son silence : rien pendant 13,6 s', () => {
     let s = step(initialBreath(), 16, true);
     expect(s.am).toBe(0);
     let max = 0;
@@ -459,7 +502,7 @@ describe('respiration ambiante (Eric, 06/12)', () => {
     expect(dr(SIL + LIM + FOC / 2).limitDr).toBe(0);
     expect(dr(SIL + LIM + FOC - 1).focusDr).toBeCloseTo(0, 3);
     // jamais les deux à la fois, bornes respectées
-    for (let am = 0; am < 16000; am += 20) {
+    for (let am = 0; am < 20000; am += 20) {
       const v = dr(am);
       expect(v.limitDr).toBeLessThanOrEqual(0);
       expect(v.limitDr).toBeGreaterThanOrEqual(-10.0001);

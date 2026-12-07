@@ -6,7 +6,10 @@
 
 // Repère 402 × 874 (voir tokens.js).
 export const BREATH = {
-  R: 236, // rayon des mondes ; la bille finit aussi grande
+  R: 236, // rayon des mondes à l'accueil
+  // Eric, 07/12 : un seul pouls, la respiration de 10 s (5 s d'inspire, 5 s d'expire), la même période que
+  // le halo de séance. La bille finit à 300, le rayon du cadre de séance.
+  BMAX: 300,
   CX: 201,
   CY: 560,
   LENS: 53, // demi-largeur de l'intersection
@@ -15,32 +18,41 @@ export const BREATH = {
   HIT: 46, // zone du point, autour du centre
   HOLD_MS: 380,
   MOVE_TOL: 10,
-  GROW_MS: 12000,
-  SHRINK_MS: 7000,
+  // Eric, 07/12 : inspire. La bille naît vite (BIRTH_*), puis grandit vers BMAX en sinus : GROW_MS règle
+  // l'arrivée à 300 vers 10 s après la pose. Les mondes partent à START_D et voyagent OUT_MS (cosinus :
+  // départ et arrivée doux) : ils sont sortis, le vide, vers 5 s après la pose. Le ralentissement
+  // « SLOW » du passage est retiré : il aurait repoussé le vide et le maximum hors de leurs cibles.
+  GROW_MS: 13000,
   START_D: 106, // diamètre de la bille qui lance les mondes
-  OUT_MS: 6000,
-  BACK_MS: 7000,
+  OUT_MS: 4500,
   TAU: 450,
   BIRTH_BOOST: 2.5, // dans la lentille (br < LENS) le pouce cache la bille : elle naît plus vite
   BIRTH_TAU: 200,
-  SLOW: 0.45,
+  // Eric, 07/12 : expire. Au relâché, tout revient ensemble en RETURN_MS (cosinus), depuis le plus
+  // avancé des deux (bille / 300 ou mondes) ; la durée est proportionnelle à ce qu'il y a à revenir
+  // (au moins RETURN_MIN_FRAC) pour qu'un levé précoce ne bloque pas 5 s. Pas de rebond : un nouvel
+  // appui est ignoré tant que tout n'est pas revenu (bille 0, mondes 0).
+  RETURN_MS: 5000,
+  RETURN_MIN_FRAC: 0.15,
   // Eric, 07/12 : le crème foncé devient l'ouverture — la bille est la matière du cadre de séance
   // (colors.frame). OP : opacité tant que les mondes la touchent (au repos, dans la lentille, pendant le
   // passage : elle est dessinée au-dessus d'eux) ; VOID : pleinement opaque une fois qu'ils l'ont lâchée.
   OP: 0.85,
   VOID: 1.0,
   AMP: 10,
-  // Eric, 06/12 : la manifestation joue seule, à l'accueil au repos, en boucle de 16 s :
-  // 9,6 s de silence, limit se retire (3,2 s), focus s'élargit (3,2 s), puis on recommence.
+  // Eric, 07/12 : un seul pouls, la respiration de 10 s. La manifestation joue seule, à l'accueil au
+  // repos, en boucle de deux respirations (20 s) : 13,6 s de silence, limit se retire (3,2 s), focus
+  // s'élargit (3,2 s), puis on recommence.
   AMBIENT_LIMIT_MS: 3200,
   AMBIENT_FOCUS_MS: 3200,
-  AMBIENT_SILENCE_MS: 9600,
+  AMBIENT_SILENCE_MS: 13600,
   AMBIENT_FADE_MS: 400, // fondu de sortie dès que la bille naît
   DT_MAX: 64,
   SETTLE_MS: 110, // constante de temps du retour express (~400 ms pour tout éteindre)
-  WAVE_OUT_MS: 5000, // souffle intérieur : inspire, du centre au bord de la bille
-  WAVE_PAUSE_MS: 600, // pause au bord
-  WAVE_BACK_MS: 5000, // expire, du bord au centre
+  // Eric, 07/12 : un seul pouls, la respiration de 10 s. Souffle intérieur : 5 s du centre au bord
+  // actuel de la bille, 5 s en retour, sans pause ; il naît quand la bille a rempli la lentille.
+  WAVE_OUT_MS: 5000,
+  WAVE_BACK_MS: 5000,
   WAVE_FADE_MS: 600, // fondu d'entrée
   WAVE_FADE_OUT_MS: 250, // fondu de sortie, au relâché / annulation / glissement
 };
@@ -140,8 +152,9 @@ export function ease(x) {
 export function initialBreath() {
   'worklet';
   return {
-    br: 0, v: 0, q: 0, vq: 0, launched: false, op: BREATH.OP,
+    br: 0, v: 0, q: 0, launched: false, lt: 0, op: BREATH.OP,
     down: false, held: false, downT: 0,
+    back: false, rt: 0, rdur: 0, br0: 0, q0: 0, // le retour au relâché (voir release)
     am: -1, ag: 1, // horloge de la respiration ambiante (ms, -1 = éteinte) et son gain
     settle: false, wt: 0, wa: 0,
   };
@@ -170,23 +183,22 @@ export function atRest(s) {
 // Quelque chose bouge-t-il ? Sinon la boucle ne réécrit rien.
 export function isActive(s) {
   'worklet';
-  return s.down || s.br > 0 || s.q > 0 || s.v !== 0 || s.vq !== 0
+  return s.down || s.br > 0 || s.q > 0 || s.v !== 0 || s.back
     || Math.abs(s.op - BREATH.OP) > 0.002 || s.settle || s.wa > 0 || s.wt > 0;
 }
 
-// Rayon de la vague intérieure à l'instant wt (ms) : 0 → R (inspire), pause au bord, R → 0 (expire),
-// en boucle. Éasé (0,5 − 0,5 cos). Ne dépasse jamais R, le rayon de la bille à son maximum.
+// Rayon de la vague intérieure à l'instant wt (ms) : 0 → BMAX (inspire, 5 s), BMAX → 0 (expire, 5 s),
+// en boucle, sans pause. Éasé (0,5 − 0,5 cos). La vue le ramène au bord actuel de la bille.
 export function waveRadius(wt) {
   'worklet';
   const B = BREATH;
-  const cycle = B.WAVE_OUT_MS + B.WAVE_PAUSE_MS + B.WAVE_BACK_MS;
+  const cycle = B.WAVE_OUT_MS + B.WAVE_BACK_MS;
   const t = ((wt % cycle) + cycle) % cycle;
-  if (t < B.WAVE_OUT_MS) {return B.R * ease(t / B.WAVE_OUT_MS);}
-  if (t < B.WAVE_OUT_MS + B.WAVE_PAUSE_MS) {return B.R;}
-  return B.R * (1 - ease((t - B.WAVE_OUT_MS - B.WAVE_PAUSE_MS) / B.WAVE_BACK_MS));
+  if (t < B.WAVE_OUT_MS) {return B.BMAX * ease(t / B.WAVE_OUT_MS);}
+  return B.BMAX * (1 - ease((t - B.WAVE_OUT_MS) / B.WAVE_BACK_MS));
 }
 
-// Durée d'un tour de la respiration ambiante (16 s) : silence, limit, focus.
+// Durée d'un tour de la respiration ambiante (20 s : deux respirations) : silence, limit, focus.
 export function ambientCycle() {
   'worklet';
   return BREATH.AMBIENT_SILENCE_MS + BREATH.AMBIENT_LIMIT_MS + BREATH.AMBIENT_FOCUS_MS;
@@ -213,16 +225,30 @@ export function ambientDr(am, gain) {
 
 // --- Gestes (coordonnées en repère maquette) ---------------------------------------------
 
-// Doigt posé. Hors zone, ou doigt déjà posé : rien. Au-delà de l'intersection, toute la bille répond.
+// Eric, 07/12 : au relâché (ou abandon), tout revient ensemble en RETURN_MS, éasé, depuis l'état courant.
+// Pas de rebond : touchDown ignore l'appui tant que le retour n'est pas fini.
+function release(s) {
+  'worklet';
+  const B = BREATH;
+  const base = { ...s, down: false, held: false, downT: 0 };
+  if (s.br === 0 && s.q === 0) {return { ...base, back: false, launched: false, lt: 0 };}
+  const frac = Math.min(1, Math.max(s.br / B.BMAX, s.q));
+  return {
+    ...base, back: true, rt: 0, rdur: B.RETURN_MS * Math.max(B.RETURN_MIN_FRAC, frac),
+    br0: s.br, q0: s.q, v: 0, launched: false, lt: 0,
+  };
+}
+
+// Doigt posé. Hors zone, doigt déjà posé, ou bille / mondes pas encore revenus au repos : rien.
 export function touchDown(s, fx, fy) {
   'worklet';
-  if (s.down) {return s;}
+  if (s.down || s.back || s.br > 0 || s.q > 0) {return s;}
   const dx = fx - BREATH.CX;
   const dy = fy - BREATH.CY;
-  const reach = s.br > BREATH.LENS ? s.br : BREATH.HIT;
+  const reach = BREATH.HIT;
   if (dx * dx + dy * dy > reach * reach) {return s;}
   return {
-    ...s, down: true, held: s.br > BREATH.LENS, downT: 0, settle: false,
+    ...s, down: true, held: false, downT: 0, settle: false,
   };
 }
 
@@ -231,28 +257,28 @@ export function touchDown(s, fx, fy) {
 export function touchMove(s, dist) {
   'worklet';
   if (!s.down || s.held || dist <= BREATH.MOVE_TOL) {return s;}
-  return { ...s, down: false, held: false, downT: 0 };
+  return release(s);
 }
 
 // Doigt levé. Eric, 06/12 : le tap court n'existe plus (ni ping ni réponse) ; on relâche, c'est tout.
 export function touchUp(s) {
   'worklet';
   if (!s.down) {return s;}
-  return { ...s, down: false, held: false, downT: 0 };
+  return release(s);
 }
 
 // Annulation du toucher.
 export function touchCancel(s) {
   'worklet';
   if (!s.down) {return s;}
-  return { ...s, down: false, held: false, downT: 0 };
+  return release(s);
 }
 
 // Un glissement commence : bille et mondes retombent vite au repos (~400 ms).
 export function settleState(s) {
   'worklet';
   if (!isActive(s)) {return s;}
-  return { ...s, down: false, held: false, downT: 0, settle: true };
+  return { ...s, down: false, held: false, downT: 0, settle: true, back: false };
 }
 
 // --- Le pas ------------------------------------------------------------------------------
@@ -275,58 +301,56 @@ export function step(s, dtMs, ambientOn = false) {
     if (n.downT >= B.HOLD_MS) {n.held = true;}
   }
 
+  // un état hors geste (bille ou mondes sortis, doigt levé, pas de retour en cours) : le retour part
+  if (!n.down && !n.back && !n.settle && (n.br > 0 || n.q > 0)) {Object.assign(n, release(n));}
+
   if (n.settle) {
     // retour express : tout décroît ensemble, sans à-coup
     const f = Math.exp(-dt / B.SETTLE_MS);
-    n.br *= f; n.q *= f; n.v = 0; n.vq = 0; n.launched = false;
+    n.br *= f; n.q *= f; n.v = 0; n.launched = false; n.lt = 0; n.back = false;
     if (n.br < 0.05) {n.br = 0;}
     if (n.q < 0.0005) {n.q = 0;}
-  } else {
-    const holding = n.down; // la bille commence dès que le doigt se pose
-    let target;
+  } else if (n.back) {
+    // Eric, 07/12 : expire — bille et mondes reviennent ensemble, éasés, jusqu'au bout
+    n.rt += dt;
+    const k = 1 - ease(n.rt / n.rdur);
+    n.br = n.br0 * k;
+    n.q = n.q0 * k;
+    n.v = 0;
+    if (n.rt >= n.rdur) {n.br = 0; n.q = 0; n.back = false; n.launched = false; n.lt = 0;}
+  } else if (n.down) {
+    // Eric, 07/12 : inspire — la bille naît vite puis grandit vers BMAX (300), le vide vers 5 s,
+    // le maximum vers 10 s après la pose
+    let target = (B.BMAX * Math.PI) / (2 * B.GROW_MS)
+      * Math.max(0.06, Math.sqrt(Math.max(0, 1 - (n.br / B.BMAX) ** 2)));
     let tau = B.TAU;
-    if (holding) {
-      target = (B.R * Math.PI) / (2 * B.GROW_MS)
-        * Math.max(0.06, Math.sqrt(Math.max(0, 1 - (n.br / B.R) ** 2)));
-      // ralenti pendant le passage : de l'intersection remplie jusqu'à ce que les mondes la lâchent
-      if (n.br >= B.LENS && worldsTouch(n.q, n.br)) {target *= B.SLOW;}
-      // naissance : vitesse cible et constante de temps raccourcies (la vitesse reste continue à 53)
-      if (n.br < B.LENS) {target *= B.BIRTH_BOOST; tau = B.BIRTH_TAU;}
-    } else {
-      if (n.br < B.LENS) {tau = B.BIRTH_TAU;} // un doigt levé tôt : la bille retombe vite
-      target = -((B.R * 1.25) / B.SHRINK_MS) * Math.max(0.12, Math.min(1, Math.sqrt(n.br / 70)));
-    }
+    // naissance : vitesse cible et constante de temps raccourcies (la vitesse reste continue à 53)
+    if (n.br < B.LENS) {target *= B.BIRTH_BOOST; tau = B.BIRTH_TAU;}
     n.v += (target - n.v) * Math.min(1, dt / tau);
-    n.br = Math.min(B.R, Math.max(0, n.br + n.v * dt));
-    if (n.br === 0 && !holding) {n.v = 0;}
+    n.br = Math.min(B.BMAX, Math.max(0, n.br + n.v * dt));
 
-    // les mondes ont leur propre mouvement : ils partent à 106 pt de bille, reviennent au relâché
-    if (holding && n.br * 2 >= B.START_D) {n.launched = true;}
-    if (!holding) {n.launched = false;}
-    const dir = n.launched ? 1 : -1;
-    const dur = n.launched ? B.OUT_MS : B.BACK_MS;
-    const left = n.launched ? 1 - n.q : n.q;
-    const tq = dir * (1 / dur) * Math.max(0.04, Math.min(1, left / 0.12)); // arrivée adoucie
-    n.vq += (tq - n.vq) * Math.min(1, dt / B.TAU); // départ adouci
-    n.q = Math.min(1, Math.max(0, n.q + n.vq * dt));
-    if ((n.q === 0 && dir < 0) || (n.q === 1 && dir > 0)) {n.vq = 0;}
+    // les mondes ont leur propre mouvement : ils partent à 106 pt de bille et voyagent OUT_MS, éasés
+    if (n.br * 2 >= B.START_D) {n.launched = true;}
+    if (n.launched) {n.lt += dt;}
+    n.q = ease(n.lt / B.OUT_MS);
   }
 
   // 3. densité (Eric, 07/12 : le crème foncé devient l'ouverture) : OP tant que les mondes touchent la
   // bille, VOID (opaque) dès qu'ils l'ont lâchée
-  const inVoid = n.q > 0 && n.br >= B.LENS && !worldsTouch(n.q, n.br);
+  // Eric, 07/12 : une fois les mondes sortis (q ~ 1) le vide reste opaque jusqu'au relâché, même quand
+  // la bille (> 281) retouche leur bord théorique
+  const out = n.q >= 0.99 && !n.back && n.br >= B.LENS;
+  const inVoid = out || (n.q > 0 && n.br >= B.LENS && !worldsTouch(n.q, n.br));
   const opTarget = inVoid ? B.VOID : B.OP;
   n.op += (opTarget - n.op) * Math.min(1, dt / 350);
   if (!inVoid && Math.abs(n.op - B.OP) < 0.002) {n.op = B.OP;}
 
-  // 3 bis. souffle intérieur — Eric, 07/12 : la vague naît avec la bille et meurt avec le relâché.
-  // Elle vit dès que le doigt est posé (l'appui compte comme tenu) et que la bille existe (br > 0), du
-  // centre au bord ACTUEL de la bille. Entrée en 600 ms ; sortie en 250 ms au relâché, à l'annulation
-  // ou quand un glissement règle le souffle. Cause du bug « elle survit au relâché » : le fondu de
-  // sortie réutilisait les 600 ms de l'entrée (vague encore bien visible pendant que la bille
-  // rétrécit) ; et « elle démarre tard » : la condition exigeait le vide. Le relâché met down à faux,
-  // donc la vague ne repart pas pendant le retour.
-  const waving = n.down && !n.settle && n.br > 0;
+  // 3 bis. souffle intérieur — Eric, 07/12 : un seul pouls, la respiration de 10 s. La vague naît quand la
+  // bille a rempli la lentille (br >= 53, après l'occupation, pas au vide) et que le doigt est posé ;
+  // elle va du centre au bord ACTUEL de la bille en 5 s et revient en 5 s. Entrée en 600 ms ; sortie en
+  // 250 ms au relâché, à l'annulation ou quand un glissement règle le souffle. Le relâché met down à
+  // faux, donc la vague ne repart pas pendant le retour.
+  const waving = n.down && !n.settle && n.br >= B.LENS;
   n.wa = waving
     ? Math.min(1, n.wa + raw / B.WAVE_FADE_MS)
     : Math.max(0, n.wa - raw / B.WAVE_FADE_OUT_MS);
@@ -369,8 +393,8 @@ export function view(s, caps) {
     focusDr: amb.focusDr + shrink,
     // Eric, 07/12 : la vague vit dès le vide, dans la bille telle qu'elle est : du centre au bord
     // ACTUEL de la bille (elle la suit tant qu'elle grandit), jamais au-delà
-    waveR: Math.max(0, s.br) * (waveRadius(s.wt) / B.R),
+    waveR: Math.max(0, s.br) * (waveRadius(s.wt) / B.BMAX),
     // opacité qui suit la progression du rayon : monte à l'aller, redescend au retour
-    waveOpacity: WAVE_OPACITY * smoothstep(waveRadius(s.wt) / (B.R * WAVE_RISE)) * s.wa,
+    waveOpacity: WAVE_OPACITY * smoothstep(waveRadius(s.wt) / (B.BMAX * WAVE_RISE)) * s.wa,
   };
 }
