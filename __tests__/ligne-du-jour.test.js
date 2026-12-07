@@ -303,5 +303,8 @@ describe('conseil du bas de l\'accueil', () => {
     const tip = all('breath-tip')[0];
     expect(tip).toBeTruthy();
     expect(tip.props.children).toBe('hold the heart to breathe');
+    const swipe = all('swipe-tip')[0];
+    expect(swipe).toBeTruthy();
+    expect(swipe.props.children).toBe('swipe to enter');
   });
 });

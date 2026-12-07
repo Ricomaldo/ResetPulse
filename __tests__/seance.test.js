@@ -119,7 +119,7 @@ describe('géométrie de la séance', () => {
     expect(tipColor(62)).toBe(colors.inkSoft);
   });
   test('astuces : repos, marche (3 premières séances), pause, fin', () => {
-    expect(tipText('idle', 0)).toBe('touch the heart to start');
+    expect(tipText('idle', 0)).toBe('touch the heart to engage');
     expect(tipText('running', 1)).toBe('touch the heart to pause');
     expect(tipText('running', 3)).toBe('touch the heart to pause');
     expect(tipText('running', 4)).toBeNull();
@@ -211,9 +211,9 @@ describe('le cœur', () => {
 });
 
 describe('astuces et reset', () => {
-  test('repos : « touch the heart to start »', async () => {
+  test('repos : « touch the heart to engage »', async () => {
     await mount();
-    expect(texts()).toContain('touch the heart to start');
+    expect(texts()).toContain('touch the heart to engage');
   });
 
   test('en marche, l\'astuce de pause paraît pendant les 3 premières séances, puis plus rien', async () => {
@@ -228,7 +228,7 @@ describe('astuces et reset', () => {
     await tapHeart(); // 4e séance
     expect(hooks.limit.session.status).toBe('running');
     expect(texts('limit')).not.toContain('touch the heart to pause');
-    expect(texts('limit')).not.toContain('touch the heart to start');
+    expect(texts('limit')).not.toContain('touch the heart to engage');
   });
 
   test('en pause, « reset » remet la séance au repos', async () => {
@@ -243,7 +243,7 @@ describe('astuces et reset', () => {
     await tapReset();
     expect(hooks.limit.session.status).toBe('idle');
     expect(hooks.limit.remainingSec).toBe(1800);
-    expect(texts()).toContain('touch the heart to start');
+    expect(texts()).toContain('touch the heart to engage');
     expect(texts()).not.toContain('reset');
   });
 });
@@ -283,7 +283,7 @@ describe('la fin', () => {
     expect(all).toContain('enough.');
     expect(all).not.toContain('held.');
     expect(all).not.toContain('00:00');
-    expect(all).not.toContain('touch the heart to start');
+    expect(all).not.toContain('touch the heart to engage');
     expect(all).not.toContain('touch the heart to pause');
     expect(all).not.toContain('touch the heart to come back');
     await tapHeart();
@@ -308,7 +308,7 @@ describe('la fin', () => {
     expect(hooks.focus.session.status).toBe('idle');
     expect(onWorldChange).not.toHaveBeenCalled();
     // Eric, 07/12 : on reste dans le monde ; l'astuce de repos revient
-    expect(texts('focus')).toContain('touch the heart to start');
+    expect(texts('focus')).toContain('touch the heart to engage');
   });
 
   test('« and now? » retiré : rien non plus à la réouverture, ni avant ni après une heure', async () => {

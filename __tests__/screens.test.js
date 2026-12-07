@@ -35,7 +35,7 @@ test('limit : ligne du haut avec la durée, activité, compteur mm:ss, astuce', 
   expect(all).toContain('LIMIT  ·  NO MORE THAN 30 MIN');
   expect(all).toContain('🎸 guitar');
   expect(all).toContain('30:00');
-  expect(all).toContain('touch the heart to start');
+  expect(all).toContain('touch the heart to engage');
   await act(async () => r.unmount());
 });
 

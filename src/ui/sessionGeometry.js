@@ -35,7 +35,7 @@ export function tipColor(r) {
 }
 
 export const TIPS_MAX_SESSIONS = 3;
-export const TIP_START = 'touch the heart to start';
+export const TIP_START = 'touch the heart to engage';
 export const TIP_PAUSE = 'touch the heart to pause';
 export const TIP_RESET = 'reset';
 

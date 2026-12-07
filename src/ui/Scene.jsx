@@ -419,7 +419,9 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath,
         )}
 
         {/* la ligne du jour : toujours là (accueil et mondes), hors du glissement ; rien tant qu'il n'y a pas de séance */}
-        <Label x={201} y={826} center size={TY.tip.size} weight={TY.tip.weight} color={colors.inkSoft} anim={breathTipStyle} testID="breath-tip">hold the heart to breathe</Label>
+        {/* Eric, 07/12 : l'engagement se pose au départ dans les deux mondes ; le glissement fait seulement entrer */}
+        <Label x={201} y={804} center size={TY.tip.size} weight={TY.tip.weight} color={colors.inkSoft} anim={breathTipStyle} testID="breath-tip">hold the heart to breathe</Label>
+        <Label x={201} y={826} center size={TY.tip.size} weight={TY.tip.weight} color={colors.inkSoft} anim={breathTipStyle} testID="swipe-tip">swipe to enter</Label>
 
         {SHOW_DAY_ROW && row.length ? (
           <View style={StyleSheet.absoluteFill} pointerEvents="none" testID="day-row">
