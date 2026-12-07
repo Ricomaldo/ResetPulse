@@ -209,16 +209,46 @@ describe('breath : le souffle intérieur (Eric, 06/12)', () => {
     return s;
   }
 
-  test('aucune vague avant la taille maximale', () => {
-    const s = run(press(initialBreath()), 6000);
-    expect(s.br).toBeLessThan(R - 0.5);
-    expect(s.wa).toBe(0);
-    expect(view(s).waveOpacity).toBe(0);
+  // Eric, 07/12 : la vague vit dès le vide, dans la bille telle qu'elle est
+  function toVoid() {
+    let s = press(initialBreath());
+    for (let i = 0; i < 2000 && !(s.q > 0 && s.br >= BREATH.LENS && !worldsTouch(s.q, s.br)); i += 1) {s = step(s, 16);}
+    return s;
+  }
+
+  test('aucune vague avant le vide', () => {
+    let s = press(initialBreath());
+    for (let i = 0; i < 2000; i += 1) {
+      const inVoid = s.q > 0 && s.br >= BREATH.LENS && !worldsTouch(s.q, s.br);
+      if (inVoid) {break;}
+      expect(s.wa).toBe(0);
+      expect(view(s).waveOpacity).toBe(0);
+      s = step(s, 16);
+    }
   });
 
-  test('la vague démarre au maximum et fond en entrée sur 600 ms', () => {
-    const s = toMax();
-    expect(s.br).toBeGreaterThanOrEqual(R - 0.5);
+  test('la vague est active pendant le vide, avant la taille maximale, et reste dans la bille', () => {
+    const v0 = toVoid();
+    expect(v0.br).toBeLessThan(R - 0.5);
+    let s = v0;
+    let seenWave = false;
+    for (let i = 0; i < 60; i += 1) {
+      s = step(s, 16);
+      if (s.br >= R - 0.5) {break;}
+      if (s.wa > 0) {seenWave = true;}
+      expect(view(s).waveR).toBeLessThanOrEqual(view(s).ballR + 1e-9);
+    }
+    expect(seenWave).toBe(true);
+    const later = run(v0, 700);
+    expect(later.wa).toBeGreaterThan(0);
+    // au bord du cycle, la vague touche le bord actuel de la bille, jamais au-delà
+    const edge = { ...later, wt: 5300 };
+    expect(view(edge).waveR).toBeCloseTo(view(edge).ballR, 5);
+  });
+
+  test('la vague démarre au vide et fond en entrée sur 600 ms', () => {
+    const s = toVoid();
+    expect(s.wa).toBeLessThan(0.1);
     const a = run(s, 300);
     expect(a.wa).toBeGreaterThan(0.3);
     expect(a.wa).toBeLessThan(1);

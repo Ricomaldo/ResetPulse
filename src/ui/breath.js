@@ -318,10 +318,11 @@ export function step(s, dtMs, ambientOn = false) {
   n.op += (opTarget - n.op) * Math.min(1, dt / 350);
   if (!inVoid && Math.abs(n.op - B.OP) < 0.002) {n.op = B.OP;}
 
-  // 3 bis. souffle intérieur (Eric, 06/12) : tant que le doigt reste posé et que la bille a atteint
-  // sa taille maximale, une vague respire à l'intérieur ; elle s'estompe (600 ms) au relâché,
-  // à l'annulation ou quand un glissement règle le souffle. Rien avant le maximum.
-  const waving = n.down && !n.settle && n.br >= B.R - 0.5;
+  // 3 bis. souffle intérieur (Eric, 06/12) : tant que le doigt reste posé, une vague respire à
+  // l'intérieur ; elle s'estompe (600 ms) au relâché, à l'annulation ou quand un glissement règle
+  // le souffle. Eric, 07/12 : la vague vit dès le vide, dans la bille telle qu'elle est (elle
+  // démarre avec la pleine opacité de la bille, pas au maximum). Rien avant le vide.
+  const waving = n.down && !n.settle && inVoid;
   const fade = raw / B.WAVE_FADE_MS;
   n.wa = waving ? Math.min(1, n.wa + fade) : Math.max(0, n.wa - fade);
   if (n.wa > 0) {n.wt += raw;} else {n.wt = 0;}
@@ -361,8 +362,10 @@ export function view(s, caps) {
     focusDx: o.f,
     limitDr: amb.limitDr + shrink,
     focusDr: amb.focusDr + shrink,
-    waveR: Math.min(B.R, waveRadius(s.wt)),
-    // opacité qui suit le rayon : monte à l'aller, redescend au retour (Eric, 07/12)
+    // Eric, 07/12 : la vague vit dès le vide, dans la bille telle qu'elle est : du centre au bord
+    // ACTUEL de la bille (elle la suit tant qu'elle grandit), jamais au-delà
+    waveR: Math.max(0, s.br) * (waveRadius(s.wt) / B.R),
+    // opacité qui suit la progression du rayon : monte à l'aller, redescend au retour
     waveOpacity: WAVE_OPACITY * smoothstep(waveRadius(s.wt) / (B.R * WAVE_RISE)) * s.wa,
   };
 }
