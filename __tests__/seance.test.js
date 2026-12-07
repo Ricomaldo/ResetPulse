@@ -292,7 +292,7 @@ describe('la fin', () => {
     expect(texts('limit')).not.toContain('enough.');
   });
 
-  test('à la fin, le cœur ramène à l\'accueil : repos, monde 0, onWorldChange(null)', async () => {
+  test('à la fin, le cœur remet au repos sur place : monde inchangé, pas de onWorldChange', async () => {
     const onWorldChange = jest.fn();
     await act(async () => {
       renderer = TestRenderer.create(
@@ -306,10 +306,9 @@ describe('la fin', () => {
     onWorldChange.mockClear();
     await tapHeart();
     expect(hooks.focus.session.status).toBe('idle');
-    expect(onWorldChange).toHaveBeenCalledWith(null);
-    // une seconde touche au même endroit ne relance rien : on est à l'accueil
-    await tapHeart();
-    expect(hooks.focus.session.status).toBe('idle');
+    expect(onWorldChange).not.toHaveBeenCalled();
+    // Eric, 07/12 : on reste dans le monde ; l'astuce de repos revient
+    expect(texts('focus')).toContain('touch the heart to start');
   });
 
   test('« and now? » retiré : rien non plus à la réouverture, ni avant ni après une heure', async () => {

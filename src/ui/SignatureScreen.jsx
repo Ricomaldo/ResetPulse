@@ -89,13 +89,7 @@ export default function SignatureScreen({ onWorldChange }) {
   // fin → repos. En pause, « reset » (sous le cœur) ramène au repos.
   // Le geste garde sa première fermeture : on lit toujours l'état frais par la ref.
   const latest = useRef(null);
-  const goHome = useCallback(() => {
-    world.value = 0;
-    t.value = withTiming(0, { duration: SNAP_MS }, (finished) => {
-      if (finished) {runOnJS(reached)(0);}
-    });
-  }, [reached, t, world]);
-  latest.current = { limit, focus, tips, width, height, goHome };
+  latest.current = { limit, focus, tips, width, height };
   const onTap = useCallback(async (x, y, w) => {
     const { limit: lim, focus: foc, tips, width, height } = latest.current;
     if (w === 0) {
@@ -131,10 +125,8 @@ export default function SignatureScreen({ onWorldChange }) {
     } else if (status === 'paused') {
       hook.resume();
     } else if (status === 'finished') {
-      // Eric, 06/12 : à la fin, le cœur remet au repos ET ramène à l'accueil, avec exactement le
-      // snap du glissement (t → 0, monde 0, reached(0) à l'arrivée)
+      // Eric, 07/12 : pas de navigation dans le cœur ; à la fin il remet au repos, sur place
       hook.reset();
-      latest.current.goHome();
     }
   }, []);
 
