@@ -6,7 +6,6 @@ import { colors, geometry as G, REF } from './tokens';
 const FULL_R = 308;
 const HEART_R = 62;
 const COUNTER_SWITCH_R = 215;
-const OUTLINE_SWITCH_R = 298;
 // Le texte sous le cœur (y = 620) est sur la couleur quand le rayon dépasse sa distance au centre.
 const TIP_ON_COLOR_R = 136;
 
@@ -27,12 +26,6 @@ export function counterColor(world, r) {
   'worklet';
   if (world === 'limit') {return r > COUNTER_SWITCH_R ? colors.cream : colors.ink;}
   return r < COUNTER_SWITCH_R ? colors.ink : colors.cream;
-}
-
-// Focus : la ligne passe en crème quand la couleur la rejoint.
-export function outlineColor(r) {
-  'worklet';
-  return r > OUTLINE_SWITCH_R ? colors.cream : colors.focusLine;
 }
 
 // Texte sous le cœur : crème sur la couleur, encre douce sur la crème.

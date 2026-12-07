@@ -69,21 +69,41 @@ test('App : l\'écran du glissement se monte sous le provider avec 30:00', async
 const { drawnDiscs } = require('../src/ui/morph');
 const byId = (r, id) => r.root.findAll((n) => n.props && n.props.testID === id && n.props.animatedProps)[0];
 
-test('focus : couleur, disque pâle, ligne suivent le centre du disque vert dessiné', async () => {
+test('focus : couleur, disque pâle, cadre suivent le centre du disque vert dessiné', async () => {
   const half = await render(-0.5, LIMIT, FOCUS);
   const g = drawnDiscs(-0.5, 308, 0, { limitDx: 0, limitDr: 0, focusDx: 0, focusDr: 0 }).green;
-  ['focus-fill', 'focus-pale', 'focus-line'].forEach((id) => {
+  ['focus-fill', 'focus-pale', 'focus-frame'].forEach((id) => {
     expect(byId(half, id).props.animatedProps.cx).toBeCloseTo(g.cx);
     expect(byId(half, id).props.animatedProps.cy).toBeCloseTo(g.cy);
   });
   expect(g.cx).not.toBeCloseTo(201);
   await act(async () => half.unmount());
   const full = await render(-1, LIMIT, FOCUS);
-  ['focus-fill', 'focus-pale', 'focus-line'].forEach((id) => {
+  ['focus-fill', 'focus-pale', 'focus-frame'].forEach((id) => {
     expect(byId(full, id).props.animatedProps.cx).toBeCloseTo(201);
     expect(byId(full, id).props.animatedProps.cy).toBeCloseTo(492);
   });
   await act(async () => full.unmount());
+});
+
+// Eric, 07/12 : le cadre crème permanent (limit 308, focus 300), la ligne cible a disparu
+test('cadre crème : présent sur les deux mondes au bon rayon, invisible à l\'accueil, plus de ligne focus', async () => {
+  const lim = await render(1, LIMIT, FOCUS);
+  expect(byId(lim, 'limit-frame').props.r).toBe(308);
+  expect(byId(lim, 'limit-frame').props.fill).toBe('#E3DACB');
+  expect(byId(lim, 'limit-frame').props.animatedProps.opacity).toBe(1);
+  expect(byId(lim, 'limit-frame').props.animatedProps.cx).toBeCloseTo(201);
+  await act(async () => lim.unmount());
+  const foc = await render(-1, LIMIT, FOCUS);
+  expect(byId(foc, 'focus-frame').props.r).toBe(300);
+  expect(byId(foc, 'focus-frame').props.fill).toBe('#E3DACB');
+  expect(byId(foc, 'focus-frame').props.animatedProps.opacity).toBe(1);
+  expect(foc.root.findAll((n) => n.props && n.props.testID === 'focus-line')).toHaveLength(0);
+  await act(async () => foc.unmount());
+  const home = await render(0, LIMIT, FOCUS);
+  expect(byId(home, 'limit-frame').props.animatedProps.opacity).toBe(0);
+  expect(byId(home, 'focus-frame').props.animatedProps.opacity).toBe(0);
+  await act(async () => home.unmount());
 });
 
 // Ligne du jour masquée : voir SHOW_DAY_ROW dans src/ui/Scene.jsx

@@ -10,11 +10,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, geometry as G, REF, typography as TY } from './tokens';
-import { HALO, focusHaloRadius, haloGate, haloPhase, haloRadius, haloStep, haloWave } from './halo';
+import { HALO, focusHaloRadius, haloGate, haloPhase, haloStep, haloWave, limitWaveRing } from './halo';
 import { atRest, capOf, initialBreath, view as breathView, wordGroupTransform, WAVE_INK } from './breath';
 import { clamp, drawnDiscs, lensPath, limitEmberR, morph } from './morph';
 import { formatClock, minutesOf } from './format';
-import { outlineColor, tipColor, tipText } from './sessionGeometry';
+import { tipColor, tipText } from './sessionGeometry';
 import { DEFAULT_ACTIVITY } from '../config/activity';
 import { ROW, rowLayout } from '../engine/dayLog';
 
@@ -285,27 +285,34 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath,
   const focusHeartProps = useAnimatedProps(() => ({
     cx: drawn.value.green.cx, cy: drawn.value.green.cy, opacity: m.value.focusHeartOpacity,
   }));
-  // le halo limit : de ton cœur au bord courant de la couleur (focus : du bord à la ligne, sous la couleur) ;
-  // centré sur le disque dessiné, jamais plus grand que lui, visible seulement une fois le monde atteint
-  const limitHaloProps = useAnimatedProps(() => ({
-    cx: drawn.value.ember.cx, cy: drawn.value.ember.cy,
-    r: Math.min(haloRadius(haloPhase(limitHalo.value.t, HALO.LIMIT_PERIOD_MS), lr.value), drawn.value.ember.r),
-    fillOpacity: HALO.OPACITY * haloWave(haloPhase(limitHalo.value.t, HALO.LIMIT_PERIOD_MS)) * limitHalo.value.g * m.value.limitHeartOpacity * haloGate(t.value),
-  }));
+  // le halo limit (Eric, 07/12) : une couronne qui entre par le bord courant de la couleur et grandit vers
+  // le cœur (cercle sans remplissage) ; centrée sur le disque dessiné, jamais au-delà de son bord, visible
+  // seulement une fois le monde atteint. Le halo focus : du bord de la couleur à la cible, sous la couleur.
+  const limitHaloProps = useAnimatedProps(() => {
+    const u = haloPhase(limitHalo.value.t, HALO.LIMIT_PERIOD_MS);
+    const ring = limitWaveRing(u, Math.min(lr.value, drawn.value.ember.r));
+    return {
+      cx: drawn.value.ember.cx, cy: drawn.value.ember.cy, r: ring.r, strokeWidth: ring.width,
+      strokeOpacity: HALO.OPACITY * haloWave(u) * limitHalo.value.g * m.value.limitHeartOpacity * haloGate(t.value),
+    };
+  });
   const focusHaloProps = useAnimatedProps(() => ({
     cx: drawn.value.green.cx, cy: drawn.value.green.cy,
     r: Math.min(focusHaloRadius(haloPhase(focusHalo.value.t, HALO.FOCUS_PERIOD_MS), fr.value), drawn.value.green.r),
     fillOpacity: HALO.OPACITY * haloWave(haloPhase(focusHalo.value.t, HALO.FOCUS_PERIOD_MS)) * focusHalo.value.g * m.value.focusHeartOpacity * haloGate(t.value),
+  }));
+  // le cadre crème permanent (Eric, 07/12) : suit le centre du disque dessiné et s'efface avec le monde (invisible à l'accueil)
+  const limitFrameProps = useAnimatedProps(() => ({
+    cx: drawn.value.ember.cx, cy: drawn.value.ember.cy, opacity: m.value.limitHeartOpacity,
+  }));
+  const focusFrameProps = useAnimatedProps(() => ({
+    cx: drawn.value.green.cx, cy: drawn.value.green.cy, opacity: m.value.focusHeartOpacity,
   }));
   const focusPaleProps = useAnimatedProps(() => ({
     cx: drawn.value.green.cx, cy: drawn.value.green.cy, opacity: m.value.focusPaleOpacity * (1 - focusStarted),
   }));
   const focusFillProps = useAnimatedProps(() => ({
     cx: drawn.value.green.cx, cy: drawn.value.green.cy, r: fr.value, opacity: m.value.focusHeartOpacity * focusStarted,
-  }));
-  const focusLineProps = useAnimatedProps(() => ({
-    cx: drawn.value.green.cx, cy: drawn.value.green.cy,
-    opacity: m.value.focusLineOpacity, stroke: outlineColor(fr.value),
   }));
 
   // Eric, 06/12 : le centre de l'accueil s'appelle aussi le cœur ; c'est l'appui long qui fait respirer
@@ -369,6 +376,9 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath,
         viewBox={`0 0 ${REF.width} ${REF.height}`}
         preserveAspectRatio="xMidYMid slice"
       >
+        {/* les cadres crème permanents, sous la couleur : limit 308, focus 300 */}
+        <ACircle testID="limit-frame" r={w.r} fill={colors.frame} animatedProps={limitFrameProps} />
+        <ACircle testID="focus-frame" r={w.focusLineR} fill={colors.frame} animatedProps={focusFrameProps} />
         <ACircle fill={colors.limit} animatedProps={emberProps} />
         <ACircle fill={colors.focus} animatedProps={greenProps} />
         <APath fill={colors.homeCenter} animatedProps={lensProps} />
@@ -381,9 +391,8 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath,
         {/* le halo focus : du bord de la couleur à la ligne, sous la couleur */}
         <ACircle fill={HALO.FILL} animatedProps={focusHaloProps} />
         <ACircle testID="focus-fill" fill={colors.focus} animatedProps={focusFillProps} />
-        <ACircle testID="focus-line" r={w.focusLineR} fill="none" strokeWidth={2} animatedProps={focusLineProps} />
-        {/* le halo limit : sous les cœurs, sur la couleur */}
-        <ACircle fill={HALO.FILL} animatedProps={limitHaloProps} />
+        {/* le halo limit : une couronne entrant par le bord, sous les cœurs, sur la couleur */}
+        <ACircle testID="limit-wave" fill="none" stroke={HALO.FILL} animatedProps={limitHaloProps} />
         {/* les cœurs */}
         <ACircle r={w.heartR} fill={colors.limitDeep} animatedProps={limitHeartProps} />
         <ACircle r={w.heartR} fill={colors.focusDeep} animatedProps={focusHeartProps} />

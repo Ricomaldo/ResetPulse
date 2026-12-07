@@ -9,6 +9,7 @@ export const colors = {
   focus: '#86B37A',
   focusDeep: '#4F8556',
   focusLine: '#BDD1B0', // 50/50 focus + cream : la ligne à atteindre, plus claire que le vert de l'accueil
+  frame: '#E3DACB', // le cadre crème permanent des mondes (Eric, 07/12)
   homeCenter: '#8F5E2E',
 };
 

@@ -8,7 +8,9 @@ export const HALO = {
   FOCUS_PERIOD_MS: 10000, // une vague à sens unique par période, même rythme que limit
   LIMIT_PERIOD_MS: 10000,
   FADE_MS: 400, // éteint / rallumé en ~400 ms, sans saut
-  OPACITY: 0.4,
+  OPACITY: 0.4, // crête de l'onde (Eric, 07/12)
+  FADE_IN: 0.15, // part du cycle où l'onde apparaît (smoothstep), Eric 07/12
+  FADE_OUT: 0.4, // part du cycle où l'onde disparaît (smoothstep), Eric 07/12
   FILL: '#FFFDF8',
   HEART_R: G.world.heartR,
   LINE_R: G.world.focusLineR,
@@ -21,23 +23,29 @@ export function haloPhase(timeMs, periodMs) {
   return 0.5 - 0.5 * Math.cos(Math.PI * x);
 }
 
-// Opacité d'une vague (0 → 1) : monte sur les premiers 15 %, redescend sur les derniers 25 %,
-// donc invisible à l'instant où elle repart.
+// Opacité d'une vague (0 → 1), Eric 07/12 : smoothstep à l'entrée sur les premiers 15 % du cycle,
+// smoothstep à la sortie sur les derniers 40 % ; invisible à l'instant où elle repart.
+function smooth(x) {
+  'worklet';
+  const c = Math.min(1, Math.max(0, x));
+  return c * c * (3 - 2 * c);
+}
 export function haloWave(u) {
   'worklet';
   const p = Math.min(1, Math.max(0, u));
-  const up = Math.min(1, p / 0.15);
-  const down = Math.min(1, (1 - p) / 0.25);
-  return up * down;
+  return smooth(p / HALO.FADE_IN) * smooth((1 - p) / HALO.FADE_OUT);
 }
 
-// Halo limit : naît au bord courant de la couleur (edge) et file vers le cœur.
-export function haloRadius(u, edge) {
+// Halo limit (Eric, 07/12) : une couronne qui entre par le bord courant de la couleur (edge) et grandit
+// vers le cœur. Le front intérieur va de edge à 62 ; la couronne est l'anneau entre le front et le bord
+// (cercle sans remplissage : rayon moyen, épaisseur = edge − front) ; largeur nulle à u = 0, jamais au-delà du bord.
+export function limitWaveRing(u, edge) {
   'worklet';
   const h = HALO.HEART_R;
   const e = Math.max(h, edge);
   const p = Math.min(1, Math.max(0, u));
-  return e - (e - h) * p;
+  const inner = e - (e - h) * p;
+  return { inner, r: (e + inner) / 2, width: e - inner };
 }
 
 // Halo focus : naît au bord courant de la couleur (edge) et file vers la ligne cible.

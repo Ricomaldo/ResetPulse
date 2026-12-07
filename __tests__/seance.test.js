@@ -9,7 +9,7 @@ import { SessionsProvider, useSession } from '../src/engine/SessionsProvider';
 import SignatureScreen from '../src/ui/SignatureScreen';
 import { TIPS_KEY } from '../src/ui/useStartedCount';
 import {
-  counterColor, focusRadius, fromFrame, hitTarget, limitRadius, outlineColor, tipColor, tipText,
+  counterColor, focusRadius, fromFrame, hitTarget, limitRadius, tipColor, tipText,
 } from '../src/ui/sessionGeometry';
 import { colors } from '../src/ui/tokens';
 
@@ -113,12 +113,6 @@ describe('géométrie de la séance', () => {
     expect(counterColor('focus', 214)).toBe(colors.ink);
     expect(counterColor('focus', 215)).toBe(colors.cream);
     expect(counterColor('focus', 308)).toBe(colors.cream);
-  });
-  test('couleur de la ligne focus : crème au-delà de 298', () => {
-    expect(outlineColor(62)).toBe(colors.focusLine);
-    expect(outlineColor(298)).toBe(colors.focusLine);
-    expect(outlineColor(299)).toBe(colors.cream);
-    expect(outlineColor(308)).toBe(colors.cream);
   });
   test('couleur de l\'astuce : crème sur la couleur, encre douce sur la crème', () => {
     expect(tipColor(308)).toBe(colors.cream);
