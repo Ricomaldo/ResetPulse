@@ -41,7 +41,8 @@ export const BREATH = {
   WAVE_OUT_MS: 5000, // souffle intérieur : inspire, du centre au bord de la bille
   WAVE_PAUSE_MS: 600, // pause au bord
   WAVE_BACK_MS: 5000, // expire, du bord au centre
-  WAVE_FADE_MS: 600, // fondu d'entrée et de sortie
+  WAVE_FADE_MS: 600, // fondu d'entrée
+  WAVE_FADE_OUT_MS: 250, // fondu de sortie, au relâché / annulation / glissement
 };
 
 // Eric, 07/12 : le crème foncé devient l'ouverture — la vague intérieure prend le style du « battement »
@@ -318,13 +319,17 @@ export function step(s, dtMs, ambientOn = false) {
   n.op += (opTarget - n.op) * Math.min(1, dt / 350);
   if (!inVoid && Math.abs(n.op - B.OP) < 0.002) {n.op = B.OP;}
 
-  // 3 bis. souffle intérieur (Eric, 06/12) : tant que le doigt reste posé, une vague respire à
-  // l'intérieur ; elle s'estompe (600 ms) au relâché, à l'annulation ou quand un glissement règle
-  // le souffle. Eric, 07/12 : la vague vit dès le vide, dans la bille telle qu'elle est (elle
-  // démarre avec la pleine opacité de la bille, pas au maximum). Rien avant le vide.
-  const waving = n.down && !n.settle && inVoid;
-  const fade = raw / B.WAVE_FADE_MS;
-  n.wa = waving ? Math.min(1, n.wa + fade) : Math.max(0, n.wa - fade);
+  // 3 bis. souffle intérieur — Eric, 07/12 : la vague naît avec la bille et meurt avec le relâché.
+  // Elle vit dès que le doigt est posé (l'appui compte comme tenu) et que la bille existe (br > 0), du
+  // centre au bord ACTUEL de la bille. Entrée en 600 ms ; sortie en 250 ms au relâché, à l'annulation
+  // ou quand un glissement règle le souffle. Cause du bug « elle survit au relâché » : le fondu de
+  // sortie réutilisait les 600 ms de l'entrée (vague encore bien visible pendant que la bille
+  // rétrécit) ; et « elle démarre tard » : la condition exigeait le vide. Le relâché met down à faux,
+  // donc la vague ne repart pas pendant le retour.
+  const waving = n.down && !n.settle && n.br > 0;
+  n.wa = waving
+    ? Math.min(1, n.wa + raw / B.WAVE_FADE_MS)
+    : Math.max(0, n.wa - raw / B.WAVE_FADE_OUT_MS);
   if (n.wa > 0) {n.wt += raw;} else {n.wt = 0;}
 
   // 4. fin du retour express

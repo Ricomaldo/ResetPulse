@@ -216,15 +216,35 @@ describe('breath : le souffle intérieur (Eric, 06/12)', () => {
     return s;
   }
 
-  test('aucune vague avant le vide', () => {
+  // Eric, 07/12 : la vague naît avec la bille et meurt avec le relâché
+  test('la vague naît avec la bille : présente peu après l\'appui, bien avant le vide', () => {
+    expect(step(initialBreath(), 16).wa).toBe(0); // rien avant la pose
     let s = press(initialBreath());
-    for (let i = 0; i < 2000; i += 1) {
-      const inVoid = s.q > 0 && s.br >= BREATH.LENS && !worldsTouch(s.q, s.br);
-      if (inVoid) {break;}
-      expect(s.wa).toBe(0);
+    s = run(s, 300);
+    expect(s.br).toBeGreaterThan(0);
+    expect(s.q).toBe(0); // le vide n'est pas là
+    expect(s.wa).toBeGreaterThan(0.3);
+    expect(view(s).waveR).toBeLessThanOrEqual(view(s).ballR + 1e-9);
+  });
+
+  test('relâché ou annulation : opacité 0 en 250 ms, et elle reste à 0 pendant tout le retour', () => {
+    const base = run(press(initialBreath()), 4000);
+    expect(base.wa).toBe(1);
+    [touchUp, touchCancel, settleState].forEach((end) => {
+      let s = run(end(base), 256);
       expect(view(s).waveOpacity).toBe(0);
-      s = step(s, 16);
-    }
+      for (let ms = 0; ms < 16000; ms += 16) {
+        s = step(s, 16);
+        expect(view(s).waveOpacity).toBe(0);
+        expect(s.wa).toBe(0);
+      }
+      expect(s.br).toBe(0);
+    });
+    // relâché tôt, bille petite : même chose
+    const early = run(press(initialBreath()), 300);
+    let s = run(touchUp(early), 256);
+    expect(view(s).waveOpacity).toBe(0);
+    for (let i = 0; i < 400; i += 1) { s = step(s, 16); expect(s.wa).toBe(0); }
   });
 
   test('la vague est active pendant le vide, avant la taille maximale, et reste dans la bille', () => {
@@ -246,14 +266,15 @@ describe('breath : le souffle intérieur (Eric, 06/12)', () => {
     expect(view(edge).waveR).toBeCloseTo(view(edge).ballR, 5);
   });
 
-  test('la vague démarre au vide et fond en entrée sur 600 ms', () => {
-    const s = toVoid();
-    expect(s.wa).toBeLessThan(0.1);
+  test('la vague fond en entrée sur 600 ms', () => {
+    const s = press(initialBreath());
+    expect(s.wa).toBe(0);
     const a = run(s, 300);
     expect(a.wa).toBeGreaterThan(0.3);
     expect(a.wa).toBeLessThan(1);
     const b = run(s, 700);
     expect(b.wa).toBe(1);
+    b.wt = 1000; // la vue, à un instant du cycle où l'opacité est montée
     // Eric, 07/12 : crème, crête 0,40, l'opacité suit le rayon (smoothstep sur les 30 % premiers)
     expect(WAVE_OPACITY).toBe(0.4);
     expect(WAVE_FILL).toBe('#FFFDF8');
@@ -293,22 +314,22 @@ describe('breath : le souffle intérieur (Eric, 06/12)', () => {
     expect(run(s, 15000).down).toBe(true);
   });
 
-  test('au relâché la vague s\'estompe en 600 ms puis s\'éteint', () => {
+  test('au relâché la vague s\'estompe en 250 ms puis s\'éteint', () => {
     const s = run(toMax(), 3000);
     expect(s.wa).toBe(1);
     const up = touchUp(s);
-    const mid = run(up, 300);
+    const mid = run(up, 112);
     expect(mid.wa).toBeLessThan(1);
     expect(mid.wa).toBeGreaterThan(0);
-    const gone = run(up, 700);
+    const gone = run(up, 256);
     expect(gone.wa).toBe(0);
     expect(gone.wt).toBe(0);
   });
 
   test('annulation ou glissement : même fondu de sortie', () => {
     const s = run(toMax(), 3000);
-    expect(run(touchCancel(s), 700).wa).toBe(0);
-    expect(run(settleState(s), 700).wa).toBe(0);
+    expect(run(touchCancel(s), 256).wa).toBe(0);
+    expect(run(settleState(s), 256).wa).toBe(0);
   });
 
   test('un levé immédiat ne lève aucune vague', () => {
