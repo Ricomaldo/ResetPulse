@@ -1,6 +1,6 @@
 import {
   ambientCycle, atRest, BREATH, initialBreath, innerEdge, settleState, step, touchCancel, touchDown, touchMove, touchUp, view,
-  waveRadius, WAVE_OPACITY, WORLD_SHRINK_R, worldRadius, worldsTouch,
+  waveRadius, WAVE_FILL, WAVE_OPACITY, WORLD_SHRINK_R, worldRadius, worldsTouch,
 } from '../src/ui/breath';
 
 const { CX, CY } = BREATH;
@@ -81,9 +81,11 @@ describe('breath : le souffle à l\'accueil', () => {
     expect(worldsTouch(1, 100)).toBe(false);
     expect(touching.v).toBeLessThan(free.v * 0.6);
     expect(touching.v / free.v).toBeGreaterThan(0.3);
-    // densité du passage
-    expect(touching.op).toBeGreaterThan(0.8);
-    expect(free.op).toBeLessThan(0.45);
+    // Eric, 07/12 : le crème foncé devient l'ouverture — 0,85 sur les mondes, opaque dans le vide
+    expect(touching.op).toBeCloseTo(BREATH.OP, 2);
+    expect(free.op).toBeCloseTo(BREATH.VOID, 2);
+    expect(BREATH.OP).toBe(0.85);
+    expect(BREATH.VOID).toBe(1);
   });
 
   test('le bord intérieur va de +53 à -(201+40)', () => {
@@ -222,7 +224,16 @@ describe('breath : le souffle intérieur (Eric, 06/12)', () => {
     expect(a.wa).toBeLessThan(1);
     const b = run(s, 700);
     expect(b.wa).toBe(1);
-    expect(view(b).waveOpacity).toBeCloseTo(WAVE_OPACITY, 5);
+    // Eric, 07/12 : crème, crête 0,40, l'opacité suit le rayon (smoothstep sur les 30 % premiers)
+    expect(WAVE_OPACITY).toBe(0.4);
+    expect(WAVE_FILL).toBe('#FFFDF8');
+    expect(view(b).waveOpacity).toBeGreaterThan(0);
+    expect(view(b).waveOpacity).toBeLessThan(WAVE_OPACITY);
+    expect(view({ ...b, wt: 5300 }).waveOpacity).toBeCloseTo(WAVE_OPACITY, 5); // au bord
+    expect(view({ ...b, wt: 0 }).waveOpacity).toBe(0); // au centre
+    // monte à l'aller, redescend au retour
+    expect(view({ ...b, wt: 1000 }).waveOpacity).toBeLessThan(view({ ...b, wt: 2000 }).waveOpacity);
+    expect(view({ ...b, wt: 10000 }).waveOpacity).toBeLessThan(view({ ...b, wt: 8500 }).waveOpacity);
   });
 
   test('rayon dans [0, 236] : sort du centre, pause au bord, revient', () => {

@@ -30,7 +30,7 @@ export const geometry = {
     counterY: 618,
   },
   // Le monde à l'arrivée.
-  world: { cx: 201, cy: 492, r: 308, heartR: 62, focusLineR: 300, focusPaleR: 96, focusPaleOpacity: 0.35 },
+  world: { cx: 201, cy: 492, r: 308, heartR: 62, focusLineR: 300 },
   // Textes de l'arrivée.
   topLine: { x: 34, y: 124 },
   activity: { x: 32, y: 164 },

@@ -111,7 +111,6 @@ export function morph(t) {
     limitHeartOpacity: limitIsChosen ? heart : 0,
     focusHeartOpacity: limitIsChosen ? 0 : heart,
     focusLineOpacity: focusState,
-    focusPaleOpacity: W.focusPaleOpacity * focusState,
     limitArrivalOpacity: limitIsChosen ? arrival : 0,
     focusArrivalOpacity: limitIsChosen ? 0 : arrival,
   };

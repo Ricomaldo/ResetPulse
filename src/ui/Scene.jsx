@@ -11,7 +11,7 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, geometry as G, REF, typography as TY } from './tokens';
 import { HALO, focusHaloRadius, haloGate, haloPhase, haloStep, haloWave, limitWaveRing } from './halo';
-import { atRest, capOf, initialBreath, view as breathView, wordGroupTransform, WAVE_INK } from './breath';
+import { atRest, capOf, initialBreath, view as breathView, wordGroupTransform, WAVE_FILL } from './breath';
 import { clamp, drawnDiscs, lensPath, limitEmberR, morph } from './morph';
 import { formatClock, minutesOf } from './format';
 import { tipColor, tipText } from './sessionGeometry';
@@ -21,7 +21,7 @@ import { ROW, rowLayout } from '../engine/dayLog';
 const LIMIT_PREFIX = 'LIMIT  ·  NO MORE THAN ';
 const FOCUS_PREFIX = 'FOCUS  ·  NO LESS THAN ';
 
-const BALL = { cx: 201, cy: 560, dotR: 7, fill: '#FFFDF8' };
+const BALL = { cx: 201, cy: 560, dotR: 7, fill: colors.frame };
 
 const ACircle = Animated.createAnimatedComponent(Circle);
 const ROW_MS = 600; // une nouvelle entrée du jour grandit, les autres glissent à leur place
@@ -272,7 +272,7 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath,
     return { d: lensPath(e.cx, e.cy, e.r, g.cx, g.cy, g.r), opacity: m.value.lens.opacity };
   });
   const ballProps = useAnimatedProps(() => ({ r: bv.value.ballR, fillOpacity: bv.value.ballOpacity * bg.value }));
-  // vague intérieure (Eric, 06/12) : disque d'encre très léger qui respire dans la bille, jamais au-delà d'elle
+  // vague intérieure (Eric, 06/12) : disque crème (style battement de séance, Eric 07/12) qui respire dans la bille, jamais au-delà d'elle
   const waveProps = useAnimatedProps(() => ({
     r: Math.min(bv.value.waveR, bv.value.ballR), fillOpacity: bv.value.waveOpacity * bg.value,
   }));
@@ -307,9 +307,6 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath,
   }));
   const focusFrameProps = useAnimatedProps(() => ({
     cx: drawn.value.green.cx, cy: drawn.value.green.cy, opacity: m.value.focusHeartOpacity,
-  }));
-  const focusPaleProps = useAnimatedProps(() => ({
-    cx: drawn.value.green.cx, cy: drawn.value.green.cy, opacity: m.value.focusPaleOpacity * (1 - focusStarted),
   }));
   const focusFillProps = useAnimatedProps(() => ({
     cx: drawn.value.green.cx, cy: drawn.value.green.cy, r: fr.value, opacity: m.value.focusHeartOpacity * focusStarted,
@@ -384,10 +381,9 @@ export default function Scene({ t, limit, focus, limitR, focusR, dayLog, breath,
         <APath fill={colors.homeCenter} animatedProps={lensProps} />
         {/* le souffle : la bille au centre de l'intersection, puis le point crème par-dessus */}
         <ACircle cx={BALL.cx} cy={BALL.cy} fill={BALL.fill} animatedProps={ballProps} />
-        <ACircle cx={BALL.cx} cy={BALL.cy} fill={WAVE_INK} animatedProps={waveProps} />
+        <ACircle cx={BALL.cx} cy={BALL.cy} fill={WAVE_FILL} animatedProps={waveProps} />
         <ACircle cx={BALL.cx} cy={BALL.cy} r={BALL.dotR} fill={colors.cream} animatedProps={dotProps} />
-        {/* focus : le disque pâle au repos, la couleur qui grandit, puis la ligne à atteindre par-dessus */}
-        <ACircle testID="focus-pale" r={w.focusPaleR} fill={colors.focus} animatedProps={focusPaleProps} />
+        {/* focus (Eric, 07/12) : à vide, rien que le cadre et le cœur — plus de disque pâle ; la couleur grandit ensuite */}
         {/* le halo focus : du bord de la couleur à la ligne, sous la couleur */}
         <ACircle fill={HALO.FILL} animatedProps={focusHaloProps} />
         <ACircle testID="focus-fill" fill={colors.focus} animatedProps={focusFillProps} />

@@ -24,8 +24,11 @@ export const BREATH = {
   BIRTH_BOOST: 2.5, // dans la lentille (br < LENS) le pouce cache la bille : elle naît plus vite
   BIRTH_TAU: 200,
   SLOW: 0.45,
-  DENSE: 0.85,
-  OP: 0.4,
+  // Eric, 07/12 : le crème foncé devient l'ouverture — la bille est la matière du cadre de séance
+  // (colors.frame). OP : opacité tant que les mondes la touchent (au repos, dans la lentille, pendant le
+  // passage : elle est dessinée au-dessus d'eux) ; VOID : pleinement opaque une fois qu'ils l'ont lâchée.
+  OP: 0.85,
+  VOID: 1.0,
   AMP: 10,
   // Eric, 06/12 : la manifestation joue seule, à l'accueil au repos, en boucle de 16 s :
   // 9,6 s de silence, limit se retire (3,2 s), focus s'élargit (3,2 s), puis on recommence.
@@ -41,9 +44,18 @@ export const BREATH = {
   WAVE_FADE_MS: 600, // fondu d'entrée et de sortie
 };
 
-// Opacité de crête de la vague intérieure (encre sur la crème). Premier jet, à juger sur l'appareil.
-export const WAVE_OPACITY = 0.07;
-export const WAVE_INK = '#2C2620';
+// Eric, 07/12 : le crème foncé devient l'ouverture — la vague intérieure prend le style du « battement »
+// de séance : crème #FFFDF8, crête 0,40 ; son opacité monte avec le rayon (smoothstep sur les premiers
+// WAVE_RISE du rayon max) à l'aller et redescend au retour. À juger sur l'appareil.
+export const WAVE_OPACITY = 0.4;
+export const WAVE_FILL = '#FFFDF8';
+export const WAVE_RISE = 0.3;
+
+function smoothstep(x) {
+  'worklet';
+  const c = Math.min(1, Math.max(0, x));
+  return c * c * (3 - 2 * c);
+}
 
 // Eric, 06/12 : à l'appui long, les mondes s'écartent ET rétrécissent un peu : leur rayon passe de
 // R (236) à WORLD_SHRINK_R (190) avec l'avancement q, et revient quand q revient à 0.
@@ -299,11 +311,12 @@ export function step(s, dtMs, ambientOn = false) {
     if ((n.q === 0 && dir < 0) || (n.q === 1 && dir > 0)) {n.vq = 0;}
   }
 
-  // 3. densité : dense pendant le passage, translucide sinon
-  const passing = n.q > 0 && n.br >= B.LENS && worldsTouch(n.q, n.br);
-  const opTarget = passing ? B.DENSE : B.OP;
+  // 3. densité (Eric, 07/12 : le crème foncé devient l'ouverture) : OP tant que les mondes touchent la
+  // bille, VOID (opaque) dès qu'ils l'ont lâchée
+  const inVoid = n.q > 0 && n.br >= B.LENS && !worldsTouch(n.q, n.br);
+  const opTarget = inVoid ? B.VOID : B.OP;
   n.op += (opTarget - n.op) * Math.min(1, dt / 350);
-  if (!passing && Math.abs(n.op - B.OP) < 0.002) {n.op = B.OP;}
+  if (!inVoid && Math.abs(n.op - B.OP) < 0.002) {n.op = B.OP;}
 
   // 3 bis. souffle intérieur (Eric, 06/12) : tant que le doigt reste posé et que la bille a atteint
   // sa taille maximale, une vague respire à l'intérieur ; elle s'estompe (600 ms) au relâché,
@@ -349,6 +362,7 @@ export function view(s, caps) {
     limitDr: amb.limitDr + shrink,
     focusDr: amb.focusDr + shrink,
     waveR: Math.min(B.R, waveRadius(s.wt)),
-    waveOpacity: WAVE_OPACITY * s.wa,
+    // opacité qui suit le rayon : monte à l'aller, redescend au retour (Eric, 07/12)
+    waveOpacity: WAVE_OPACITY * smoothstep(waveRadius(s.wt) / (B.R * WAVE_RISE)) * s.wa,
   };
 }

@@ -90,10 +90,10 @@ describe('plafond de course des mondes', () => {
 
   test('le passage ignore les plafonds : même ralenti et même densité qu\'avant', () => {
     expect(worldsTouch(1, 150)).toBe(false); // positions non plafonnées : bord à -241
-    // mondes sortis (q = 1), bille à 150 : translucide, comme avant les plafonds
-    let s = { ...initialBreath(), q: 1, br: 150, down: true, held: true, launched: true, op: BREATH.DENSE };
+    // mondes sortis (q = 1), bille à 150 : opaque (Eric, 07/12)
+    let s = { ...initialBreath(), q: 1, br: 150, down: true, held: true, launched: true, op: BREATH.OP };
     for (let i = 0; i < 200; i += 1) {s = step(s, 16);}
-    expect(s.op).toBeCloseTo(BREATH.OP, 2);
+    expect(s.op).toBeCloseTo(BREATH.VOID, 2); // Eric, 07/12 : opaque dans le vide
   });
 });
 

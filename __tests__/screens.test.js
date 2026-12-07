@@ -69,17 +69,17 @@ test('App : l\'écran du glissement se monte sous le provider avec 30:00', async
 const { drawnDiscs } = require('../src/ui/morph');
 const byId = (r, id) => r.root.findAll((n) => n.props && n.props.testID === id && n.props.animatedProps)[0];
 
-test('focus : couleur, disque pâle, cadre suivent le centre du disque vert dessiné', async () => {
+test('focus : couleur, cadre suivent le centre du disque vert dessiné', async () => {
   const half = await render(-0.5, LIMIT, FOCUS);
   const g = drawnDiscs(-0.5, 308, 0, { limitDx: 0, limitDr: 0, focusDx: 0, focusDr: 0 }).green;
-  ['focus-fill', 'focus-pale', 'focus-frame'].forEach((id) => {
+  ['focus-fill', 'focus-frame'].forEach((id) => {
     expect(byId(half, id).props.animatedProps.cx).toBeCloseTo(g.cx);
     expect(byId(half, id).props.animatedProps.cy).toBeCloseTo(g.cy);
   });
   expect(g.cx).not.toBeCloseTo(201);
   await act(async () => half.unmount());
   const full = await render(-1, LIMIT, FOCUS);
-  ['focus-fill', 'focus-pale', 'focus-frame'].forEach((id) => {
+  ['focus-fill', 'focus-frame'].forEach((id) => {
     expect(byId(full, id).props.animatedProps.cx).toBeCloseTo(201);
     expect(byId(full, id).props.animatedProps.cy).toBeCloseTo(492);
   });
@@ -87,6 +87,12 @@ test('focus : couleur, disque pâle, cadre suivent le centre du disque vert dess
 });
 
 // Eric, 07/12 : le cadre crème permanent (limit 308, focus 300), la ligne cible a disparu
+test('focus à vide : plus de disque pâle (Eric, 07/12)', async () => {
+  const r = await render(-1, LIMIT, FOCUS);
+  expect(r.root.findAll((n) => n.props && n.props.testID === 'focus-pale')).toHaveLength(0);
+  await act(async () => r.unmount());
+});
+
 test('cadre crème : présent sur les deux mondes au bon rayon, invisible à l\'accueil, plus de ligne focus', async () => {
   const lim = await render(1, LIMIT, FOCUS);
   expect(byId(lim, 'limit-frame').props.r).toBe(308);

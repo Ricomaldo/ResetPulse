@@ -37,7 +37,7 @@ describe('morph : géométrie du glissement', () => {
     expect(m.lens.opacity).toBe(0);
     expect(m.focusHeartOpacity).toBe(1);
     expect(m.focusLineOpacity).toBe(1);
-    expect(m.focusPaleOpacity).toBeCloseTo(0.35);
+    expect(m.focusPaleOpacity).toBeUndefined(); // Eric, 07/12 : plus de disque pâle
     expect(m.focusArrivalOpacity).toBe(1);
     expect(m.limitArrivalOpacity).toBe(0);
     expect(m.limitHeartOpacity).toBe(0);
